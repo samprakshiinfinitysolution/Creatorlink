@@ -5,7 +5,8 @@ import {
     getSigningSecret,
     generateOAuthState,
     consumeOAuthState,
-    getVerifiedOriginFromState
+    getVerifiedOriginFromState,
+    normalizeOAuthOrigin
 } from "./instagramOAuthState.helper.js";
 import InstagramOAuthState from "./instagramOAuthState.model.js";
 import { encryptToken, decryptToken } from "../../../utils/helpers/encryption.helper.js";
@@ -18,22 +19,51 @@ const getFrontendBaseUrl = () => {
     return (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, "");
 };
 
+const META_RATE_LIMIT_CODES = new Set([4, 17, 32, 613]);
+const RETRY_DELAY_MS_BY_FAILURE_COUNT = [
+    1 * 60 * 60 * 1000,   // 1st consecutive failure: 1 hour
+    6 * 60 * 60 * 1000,   // 2nd consecutive failure: 6 hours
+    24 * 60 * 60 * 1000   // 3rd+ consecutive failures: 24 hours
+];
+
+const sanitizeSyncErrorMessage = (err) => {
+    const raw =
+        (typeof err?.userFriendlyReason === "string" && err.userFriendlyReason.trim()) ||
+        (typeof err?.message === "string" && err.message.trim()) ||
+        "Instagram sync failed.";
+    return raw
+        .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
+        .replace(/EA[A-Za-z0-9_-]{10,}/g, "[REDACTED_TOKEN]")
+        .slice(0, 300);
+};
+
+const computeNextRetryDate = (consecutiveFailures, now = new Date()) => {
+    const idx = Math.min(Math.max(Number(consecutiveFailures) || 1, 1), RETRY_DELAY_MS_BY_FAILURE_COUNT.length) - 1;
+    const delayMs = RETRY_DELAY_MS_BY_FAILURE_COUNT[idx];
+    return new Date(now.getTime() + delayMs);
+};
+
 /**
  * Classifies a Meta Graph API error payload into a standardized diagnostic object.
- * Identifies token invalidation (Code 190) and categorizes known subcodes without exposing secrets.
+ * Identifies token invalidation (Code 190), rate limits (HTTP 429 / Codes 4, 17, 32, 613),
+ * and categorizes known subcodes without exposing secrets.
  *
  * @param {Object} errorPayload - Raw error object from Meta response (data.error or response body).
- * @returns {Object} Normalized classification with isInvalidToken, code, subcode, and userFriendlyReason.
+ * @param {number|null} [httpStatus=null] - Optional HTTP status code from Meta response.
+ * @returns {Object} Normalized classification with isInvalidToken, isRateLimited, code, subcode, and userFriendlyReason.
  */
-const classifyMetaError = (errorPayload) => {
+const classifyMetaError = (errorPayload, httpStatus = null) => {
+    const isHttp429 = Number(httpStatus) === 429;
+
     if (!errorPayload || typeof errorPayload !== "object") {
         return {
             isInvalidToken: false,
+            isRateLimited: isHttp429,
             code: null,
             subcode: null,
-            type: "UnknownError",
-            metaMessage: "Unknown Meta API error.",
-            userFriendlyReason: "Meta API request failed."
+            type: isHttp429 ? "RateLimitException" : "UnknownError",
+            metaMessage: isHttp429 ? "Meta Graph API rate limit reached." : "Unknown Meta API error.",
+            userFriendlyReason: isHttp429 ? "Meta API rate limit reached. Please retry later." : "Meta API request failed."
         };
     }
 
@@ -43,6 +73,7 @@ const classifyMetaError = (errorPayload) => {
     const type = typeof rawError.type === "string" ? rawError.type.trim() : "OAuthException";
     const metaMessage = typeof rawError.message === "string" ? rawError.message.trim() : "";
     const fbtraceId = typeof rawError.fbtrace_id === "string" ? rawError.fbtrace_id.trim() : null;
+    const isRateLimited = isHttp429 || (code !== null && META_RATE_LIMIT_CODES.has(code));
 
     // Strict detection: Code 190 represents OAuth token invalidation / revocation / expiration.
     // Explicitly reject permission errors (Code 10), parameter errors (Code 100), rate limits, etc.
@@ -61,6 +92,7 @@ const classifyMetaError = (errorPayload) => {
 
         return {
             isInvalidToken: true,
+            isRateLimited: false,
             code,
             subcode,
             type,
@@ -72,13 +104,16 @@ const classifyMetaError = (errorPayload) => {
 
     return {
         isInvalidToken: false,
+        isRateLimited,
         code,
         subcode,
         type,
         metaMessage,
-        userFriendlyReason: code === 10
-            ? "Application does not have permission or capability for this action."
-            : (metaMessage || "Meta API request failed."),
+        userFriendlyReason: isRateLimited
+            ? "Meta API rate limit reached. Please try again later."
+            : (code === 10
+                ? "Application does not have permission or capability for this action."
+                : (metaMessage || "Meta API request failed.")),
         fbtraceId
     };
 };
@@ -131,7 +166,7 @@ const isTransactionUnsupportedError = (err) => {
  * @returns {Promise<Object>} Normalized classification result.
  */
 const handleMetaGraphApiError = async (errorPayload, context = {}) => {
-    const classification = classifyMetaError(errorPayload);
+    const classification = classifyMetaError(errorPayload, context.httpStatus ?? null);
     const operation = context.operation || "MetaGraphApi";
 
     // Safe diagnostic logging: NEVER print access tokens, secrets, or encryption keys
@@ -141,6 +176,7 @@ const handleMetaGraphApiError = async (errorPayload, context = {}) => {
         type: classification.type,
         message: classification.metaMessage,
         isInvalidToken: classification.isInvalidToken,
+        isRateLimited: classification.isRateLimited,
         fbtraceId: classification.fbtraceId
     });
 
@@ -191,7 +227,7 @@ const generateInstagramConnectUrl = async (creatorId, origin = "settings") => {
     }
 
     // 1. Generate high-entropy, signed OAuth state and record in MongoDB for single-use verification
-    const cleanOrigin = origin === "onboarding" ? "onboarding" : "settings";
+    const cleanOrigin = normalizeOAuthOrigin(origin);
     const state = await generateOAuthState(creatorId, cleanOrigin);
 
     // 2. Construct the exact Unified Login authorization URL
@@ -413,14 +449,18 @@ const fetchInstagramAccountProfile = async (instagramAccountId, accessToken, con
         if (data && typeof data === "object" && data.error) {
             classification = await handleMetaGraphApiError(data.error, {
                 ...context,
+                httpStatus: response?.status,
                 instagramAccountId: cleanAccountId,
                 operation: "fetchInstagramAccountProfile"
             });
+        } else if (response?.status === 429) {
+            classification = classifyMetaError(null, 429);
         }
 
         const metaError = new Error("Meta API rejected the request to fetch Instagram profile.");
         metaError.operation = "fetchInstagramAccountProfile";
         metaError.status = response?.status;
+        metaError.isRateLimited = Boolean(classification?.isRateLimited || response?.status === 429);
         if (data && typeof data === "object" && data.error) {
             metaError.metaCode = data.error.code;
             metaError.metaSubcode = data.error.error_subcode;
@@ -428,6 +468,8 @@ const fetchInstagramAccountProfile = async (instagramAccountId, accessToken, con
             metaError.fbtraceId = data.error.fbtrace_id;
             metaError.isInvalidToken = classification?.isInvalidToken || false;
             metaError.userFriendlyReason = classification?.userFriendlyReason || "";
+        } else if (metaError.isRateLimited) {
+            metaError.userFriendlyReason = classification?.userFriendlyReason || "Meta API rate limit reached.";
         }
         throw metaError;
     }
@@ -572,14 +614,18 @@ const fetchRecentInstagramMedia = async (instagramAccountId, accessToken, contex
             if (data && typeof data === "object" && data.error) {
                 classification = await handleMetaGraphApiError(data.error, {
                     ...context,
+                    httpStatus: response?.status,
                     instagramAccountId: cleanAccountId,
                     operation: "fetchRecentInstagramMedia"
                 });
+            } else if (response?.status === 429) {
+                classification = classifyMetaError(null, 429);
             }
 
             const metaError = new Error("Meta API rejected the request to fetch Instagram media.");
             metaError.operation = "fetchRecentInstagramMedia";
             metaError.status = response?.status;
+            metaError.isRateLimited = Boolean(classification?.isRateLimited || response?.status === 429);
             if (data && typeof data === "object" && data.error) {
                 metaError.metaCode = data.error.code;
                 metaError.metaSubcode = data.error.error_subcode;
@@ -587,6 +633,8 @@ const fetchRecentInstagramMedia = async (instagramAccountId, accessToken, contex
                 metaError.fbtraceId = data.error.fbtrace_id;
                 metaError.isInvalidToken = classification?.isInvalidToken || false;
                 metaError.userFriendlyReason = classification?.userFriendlyReason || "";
+            } else if (metaError.isRateLimited) {
+                metaError.userFriendlyReason = classification?.userFriendlyReason || "Meta API rate limit reached.";
             }
             throw metaError;
         }
@@ -779,7 +827,7 @@ const persistInstagramConnection = async ({
     claimContext = null
 }) => {
     const frontendBaseUrl = getFrontendBaseUrl();
-    const targetRoute = origin === "onboarding" ? "onboarding" : "settings";
+    const targetRoute = normalizeOAuthOrigin(origin);
 
     // 1. Strict input validation before any database operations
     if (!creatorId) {
@@ -816,11 +864,15 @@ const persistInstagramConnection = async ({
         };
     }
 
-    // 2. Account conflict checks
+    const incomingInstagramUserId = profileData.instagramUserId.trim();
+    let existingCreatorAccount = null;
+    let previousInstagramUserId = "";
+
+    // 2. Account conflict checks & existing account identity lookup
     try {
         // 2A. Cross-creator conflict check: ensure this Instagram account isn't already bound to another creator
         const conflictingAccount = await InstagramAccount.findOne({
-            instagramUserId: profileData.instagramUserId.trim(),
+            instagramUserId: incomingInstagramUserId,
             creator: { $ne: creatorId }
         });
 
@@ -835,16 +887,23 @@ const persistInstagramConnection = async ({
             };
         }
 
-        // 2B. Same-creator different account check: prevent silent overwrite of an existing connected account
-        const existingCreatorAccount = await InstagramAccount.findOne({
-            creator: creatorId,
-            status: "CONNECTED"
+        // 2B. Read creator's existing Instagram account before updating:
+        // - Prevent silent overwrite when a different Instagram account is currently CONNECTED.
+        // - Detect account identity switches (by stable instagramUserId) from DISCONNECTED/EXPIRED prior accounts.
+        existingCreatorAccount = await InstagramAccount.findOne({
+            creator: creatorId
         });
+
+        previousInstagramUserId =
+            existingCreatorAccount && typeof existingCreatorAccount.instagramUserId === "string"
+                ? existingCreatorAccount.instagramUserId.trim()
+                : "";
 
         if (
             existingCreatorAccount &&
-            existingCreatorAccount.instagramUserId &&
-            existingCreatorAccount.instagramUserId.trim() !== profileData.instagramUserId.trim()
+            existingCreatorAccount.status === "CONNECTED" &&
+            previousInstagramUserId &&
+            previousInstagramUserId !== incomingInstagramUserId
         ) {
             const conflictMessage = `You already have @${existingCreatorAccount.username || "another account"} connected. Please disconnect it first before connecting a different account.`;
             return {
@@ -866,6 +925,10 @@ const persistInstagramConnection = async ({
             )}`
         };
     }
+
+    const hasAccountIdentityChanged = Boolean(
+        previousInstagramUserId && previousInstagramUserId !== incomingInstagramUserId
+    );
 
     // 3. Encrypt access token using existing AES-256-GCM helper (never store plaintext tokens)
     let encryptedToken;
@@ -914,8 +977,9 @@ const persistInstagramConnection = async ({
     // If new calculation is available, persist it.
     // If explicitly unavailable (e.g. successful API call returned 0 eligible posts or 0 followers),
     // mark metrics as unavailable (null).
-    // If engagementMetrics is null (e.g. media API network error during OAuth connect),
-    // preserve previously saved Engagement Rate and averages (do NOT overwrite).
+    // If engagementMetrics is null (e.g. media API network error during OAuth connect):
+    //   - When switching to a different Instagram user ID, reset stale engagement fields to null so Account A's metrics are never retained on Account B.
+    //   - When reconnecting the same Instagram user ID, preserve previously saved Engagement Rate and averages.
     if (engagementMetrics && engagementMetrics.isAvailable) {
         igSetFields.engagementRate = engagementMetrics.engagementRate;
         igSetFields.averageLikes = engagementMetrics.averageLikes;
@@ -930,6 +994,14 @@ const persistInstagramConnection = async ({
         igSetFields.averageComments = null;
         igSetFields.engagementPostCount = typeof engagementMetrics.engagementPostCount === "number" ? engagementMetrics.engagementPostCount : 0;
         igSetFields.engagementLastSyncedAt = new Date();
+
+        profileSetFields.engagementRate = null;
+    } else if (hasAccountIdentityChanged) {
+        igSetFields.engagementRate = null;
+        igSetFields.averageLikes = null;
+        igSetFields.averageComments = null;
+        igSetFields.engagementPostCount = null;
+        igSetFields.engagementLastSyncedAt = null;
 
         profileSetFields.engagementRate = null;
     }
@@ -1349,7 +1421,7 @@ const processInstagramOAuthCallback = async ({
         const consumed = await consumeOAuthState(state.trim());
         creatorId = consumed.creatorId;
         if (consumed.origin) {
-            origin = consumed.origin === "onboarding" ? "onboarding" : "settings";
+            origin = normalizeOAuthOrigin(consumed.origin);
             targetRoute = origin;
         }
     } catch (stateErr) {
@@ -1710,6 +1782,29 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
             throw createApiError(400, "No stored Instagram credentials found. Please reconnect your account.");
         }
 
+        if (account.tokenExpiresAt) {
+            const expiryDate = new Date(account.tokenExpiresAt);
+            if (!Number.isNaN(expiryDate.getTime()) && expiryDate.getTime() <= Date.now()) {
+                const expiredReason = "Instagram access token has expired. Please reconnect your account.";
+                try {
+                    await InstagramAccount.updateOne(
+                        { _id: account._id },
+                        {
+                            $set: {
+                                status: "EXPIRED",
+                                disconnectionReason: expiredReason
+                            }
+                        }
+                    );
+                } catch (expDbErr) {
+                    console.error("[Instagram Refresh Expiry Update Error]:", expDbErr.message);
+                }
+                const expErr = createApiError(401, expiredReason);
+                expErr.isInvalidToken = true;
+                throw expErr;
+            }
+        }
+
         // Decrypt access token
         let decryptedToken;
         try {
@@ -1731,7 +1826,15 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
             profileData = await fetchInstagramAccountProfile(account.instagramUserId, decryptedToken, context);
         } catch (profileErr) {
             if (profileErr?.isInvalidToken || profileErr?.metaCode === 190) {
-                throw createApiError(401, "Instagram connection has expired or been revoked. Please reconnect.");
+                const err = createApiError(401, "Instagram connection has expired or been revoked. Please reconnect.");
+                err.isInvalidToken = true;
+                throw err;
+            }
+            if (profileErr?.isRateLimited) {
+                const err = createApiError(429, profileErr.userFriendlyReason || "Meta API rate limit reached. Please try again later.");
+                err.isRateLimited = true;
+                err.metaCode = profileErr.metaCode ?? null;
+                throw err;
             }
             throw createApiError(502, profileErr.userFriendlyReason || profileErr.message || "Failed to fetch profile metrics from Instagram.");
         }
@@ -1742,7 +1845,15 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
             mediaResult = await fetchRecentInstagramMedia(account.instagramUserId, decryptedToken, context);
         } catch (mediaErr) {
             if (mediaErr?.isInvalidToken || mediaErr?.metaCode === 190) {
-                throw createApiError(401, "Instagram connection has expired or been revoked. Please reconnect.");
+                const err = createApiError(401, "Instagram connection has expired or been revoked. Please reconnect.");
+                err.isInvalidToken = true;
+                throw err;
+            }
+            if (mediaErr?.isRateLimited) {
+                const err = createApiError(429, mediaErr.userFriendlyReason || "Meta API rate limit reached. Please try again later.");
+                err.isRateLimited = true;
+                err.metaCode = mediaErr.metaCode ?? null;
+                throw err;
             }
             throw createApiError(502, mediaErr.userFriendlyReason || mediaErr.message || "Failed to fetch recent media from Instagram.");
         }
@@ -1755,11 +1866,16 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
         const engagementMetrics = calculateInstagramEngagement(postsToCalculate, followersCount);
 
         // 4. Prepare updates
+        const syncTime = new Date();
         const igUpdateFields = {
             followersCount: Math.floor(followersCount),
             mediaCount: Math.floor(mediaCount),
             needsProfileSync: false,
-            lastSyncedAt: new Date()
+            lastSyncedAt: syncTime,
+            lastSyncAttemptAt: syncTime,
+            nextSyncRetryAt: null,
+            consecutiveSyncFailures: 0,
+            lastSyncError: ""
         };
 
         const profileUpdateFields = {
@@ -2025,33 +2141,73 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
 
 /**
  * Automatically synchronizes stale connected Instagram accounts.
- * Safe for external scheduling (cron/worker) or configurable in-process timer.
- * Respects token status (only CONNECTED), catches Code 190, avoids duplicate concurrent processing.
+ * Safe for external scheduling (cron/worker) or coordinated job runner.
+ * Respects token status (only CONNECTED), catches Code 190, handles Meta rate limits,
+ * enforces retry cooldowns, sorts oldest-first, and avoids duplicate concurrent processing.
  *
- * @param {Object} options - Sync options
+ * @param {Object} [options={}] - Sync options
+ * @param {number} [options.staleThresholdHours=24]
+ * @param {number} [options.batchLimit=50]
+ * @param {number} [options.delayMs=500]
+ * @param {Function} [options.onAccountProcessed]
  * @returns {Promise<Object>} Aggregated synchronization report
  */
-const syncStaleInstagramAccounts = async ({ staleThresholdHours = 24, batchLimit = 50 } = {}) => {
-    const thresholdDate = new Date(Date.now() - staleThresholdHours * 60 * 60 * 1000);
+const syncStaleInstagramAccounts = async ({
+    staleThresholdHours = 24,
+    batchLimit = 50,
+    delayMs = 500,
+    onAccountProcessed
+} = {}) => {
+    const cleanThresholdHours = Number.isFinite(Number(staleThresholdHours)) && Number(staleThresholdHours) > 0
+        ? Number(staleThresholdHours)
+        : 24;
+    const cleanBatchLimit = Number.isInteger(Number(batchLimit)) && Number(batchLimit) > 0
+        ? Number(batchLimit)
+        : 50;
+    const cleanDelayMs = Number.isFinite(Number(delayMs)) && Number(delayMs) >= 0
+        ? Number(delayMs)
+        : 500;
+
+    const now = new Date();
+    const thresholdDate = new Date(now.getTime() - cleanThresholdHours * 60 * 60 * 1000);
+
     const staleAccounts = await InstagramAccount.find({
         status: "CONNECTED",
-        $or: [
-            { lastSyncedAt: { $lt: thresholdDate } },
-            { lastSyncedAt: null },
-            { engagementLastSyncedAt: { $lt: thresholdDate } },
-            { engagementLastSyncedAt: null }
+        $and: [
+            {
+                $or: [
+                    { lastSyncedAt: { $lt: thresholdDate } },
+                    { lastSyncedAt: null },
+                    { lastSyncedAt: { $exists: false } },
+                    { engagementLastSyncedAt: { $lt: thresholdDate } },
+                    { engagementLastSyncedAt: null },
+                    { engagementLastSyncedAt: { $exists: false } }
+                ]
+            },
+            {
+                $or: [
+                    { nextSyncRetryAt: null },
+                    { nextSyncRetryAt: { $exists: false } },
+                    { nextSyncRetryAt: { $lte: now } }
+                ]
+            }
         ]
-    }).limit(batchLimit);
+    })
+        .sort({ lastSyncedAt: 1, _id: 1 })
+        .limit(cleanBatchLimit);
 
     const results = {
         total: staleAccounts.length,
         synced: 0,
         failed: 0,
-        skipped: 0
+        skipped: 0,
+        rateLimited: false
     };
 
-    for (const account of staleAccounts) {
+    for (let i = 0; i < staleAccounts.length; i++) {
+        const account = staleAccounts[i];
         const creatorKey = account.creator.toString();
+
         if (activeRefreshLocks.has(creatorKey)) {
             results.skipped++;
             continue;
@@ -2062,11 +2218,64 @@ const syncStaleInstagramAccounts = async ({ staleThresholdHours = 24, batchLimit
             results.synced++;
         } catch (err) {
             results.failed++;
-            console.error(`[AutoSync] Failed to sync account for creator ${creatorKey}:`, err.message);
+            const attemptNow = new Date();
+            const safeErrMsg = sanitizeSyncErrorMessage(err);
+            const isExpiredError = Boolean(err?.isInvalidToken || err?.statusCode === 401);
+
+            try {
+                if (isExpiredError) {
+                    await InstagramAccount.updateOne(
+                        { _id: account._id },
+                        {
+                            $set: {
+                                lastSyncAttemptAt: attemptNow,
+                                nextSyncRetryAt: null,
+                                lastSyncError: safeErrMsg
+                            }
+                        }
+                    );
+                } else {
+                    const prevFailures = Number.isFinite(Number(account.consecutiveSyncFailures))
+                        ? Number(account.consecutiveSyncFailures)
+                        : 0;
+                    const nextFailures = prevFailures + 1;
+                    const nextSyncRetryAt = computeNextRetryDate(nextFailures, attemptNow);
+
+                    await InstagramAccount.updateOne(
+                        { _id: account._id },
+                        {
+                            $set: {
+                                lastSyncAttemptAt: attemptNow,
+                                nextSyncRetryAt,
+                                consecutiveSyncFailures: nextFailures,
+                                lastSyncError: safeErrMsg
+                            }
+                        }
+                    );
+                }
+            } catch (retryUpdateErr) {
+                console.error(`[AutoSync] Failed to record retry metadata for creator ${creatorKey}:`, retryUpdateErr.message);
+            }
+
+            console.error(`[AutoSync] Failed to sync Instagram account for creator ${creatorKey}: ${safeErrMsg}`);
+
+            if (err?.isRateLimited) {
+                results.rateLimited = true;
+                console.warn("[AutoSync] Meta Graph API rate limit detected for Instagram. Halting remaining batch.");
+                if (typeof onAccountProcessed === "function") {
+                    await onAccountProcessed({ creatorId: creatorKey, results });
+                }
+                break;
+            }
         }
 
-        // Small delay to prevent bursting against Meta Graph API rate limits
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        if (typeof onAccountProcessed === "function") {
+            await onAccountProcessed({ creatorId: creatorKey, results });
+        }
+
+        if (cleanDelayMs > 0 && i < staleAccounts.length - 1) {
+            await new Promise((resolve) => setTimeout(resolve, cleanDelayMs));
+        }
     }
 
     return results;

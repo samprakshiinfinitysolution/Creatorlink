@@ -3,6 +3,7 @@ import { Router } from "express";
 import authRoutes from "../modules/auth/auth.route.js";
 import creatorProfileRoutes from "../modules/creator/profile/profile.route.js";
 import creatorInstagramRoutes from "../modules/creator/instagram/instagram.route.js";
+import creatorFacebookRoutes from "../modules/creator/facebook/facebook.route.js";
 import creatorPortfolioRoutes from "../modules/creator/portfolio/portfolio.route.js";
 import creatorServiceRoutes from "../modules/creator/services/services.route.js";
 import creatorCampaignRoutes from "../modules/creator/campaigns/campaigns.route.js";
@@ -72,6 +73,7 @@ router.use("/creator/messages", creatorMessagesRouter);
 router.use("/creator/payments", creatorPaymentRouter);
 router.use("/creator/reviews", creatorReviewRouter);
 router.use("/creator/instagram", creatorInstagramRoutes);
+router.use("/creator/facebook", creatorFacebookRoutes);
 
 // Subscription routes.
 router.use("/subscriptions", subscriptionRoutes);

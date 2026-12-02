@@ -6,6 +6,12 @@ const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const STATE_PURPOSE_TAG = "instagram-oauth-state-signing-key-v1";
 const MAX_STATE_STRING_LENGTH = 512;
 const HEX_64_REGEX = /^[0-9a-fA-F]{64}$/;
+const ALLOWED_ORIGINS = new Set(["settings", "onboarding", "profile"]);
+
+const normalizeOAuthOrigin = (origin) => {
+    const clean = typeof origin === "string" ? origin.trim().toLowerCase() : "";
+    return ALLOWED_ORIGINS.has(clean) ? clean : "settings";
+};
 
 // Securely derives a dedicated HMAC key for state signing without reusing TOKEN_ENCRYPTION_KEY.
 const getSigningSecret = () => {
@@ -38,7 +44,7 @@ const generateOAuthState = async (creatorId, origin = "settings") => {
         throw new Error("Invalid creatorId: creatorId must be a valid MongoDB ObjectId.");
     }
 
-    const cleanOrigin = origin === "onboarding" ? "onboarding" : "settings";
+    const cleanOrigin = normalizeOAuthOrigin(origin);
 
     // 1. Validate signing configuration BEFORE touching the database.
     // If the signing secret is invalid or missing, this throws immediately without leaving orphan records.
@@ -120,7 +126,7 @@ const consumeOAuthState = async (stateString) => {
     }
 
     const { c: creatorId, n: rawNonce, exp: expiresAtTime, o: rawOrigin, sig: signature } = parsedState;
-    const origin = rawOrigin === "onboarding" ? "onboarding" : "settings";
+    const origin = normalizeOAuthOrigin(rawOrigin);
 
     // 3. Strict field validations.
     if (!creatorId || typeof creatorId !== "string" || !mongoose.Types.ObjectId.isValid(creatorId.trim())) {
@@ -214,7 +220,7 @@ const consumeOAuthState = async (stateString) => {
 
 /**
  * Cryptographically verifies the signature on an OAuth state string and extracts the origin
- * ('onboarding' or 'settings') without consuming the state from the database.
+ * ('onboarding', 'profile', or 'settings') without consuming the state from the database.
  * If the signature is invalid, tampered, or missing, safely defaults to 'settings'.
  */
 const getVerifiedOriginFromState = (stateString) => {
@@ -223,7 +229,7 @@ const getVerifiedOriginFromState = (stateString) => {
         const decodedJson = Buffer.from(stateString.trim(), "base64url").toString("utf8");
         const parsed = JSON.parse(decodedJson);
         if (!parsed || !parsed.c || !parsed.n || !parsed.exp || !parsed.sig) return "settings";
-        const origin = parsed.o === "onboarding" ? "onboarding" : "settings";
+        const origin = normalizeOAuthOrigin(parsed.o);
         const signingSecret = getSigningSecret();
         const payloadWithOrigin = `${parsed.c.trim()}:${parsed.n.trim()}:${parsed.exp}:${origin}`;
         const payloadLegacy = `${parsed.c.trim()}:${parsed.n.trim()}:${parsed.exp}`;
@@ -242,5 +248,6 @@ export {
     getSigningSecret,
     generateOAuthState,
     consumeOAuthState,
-    getVerifiedOriginFromState
+    getVerifiedOriginFromState,
+    normalizeOAuthOrigin
 };

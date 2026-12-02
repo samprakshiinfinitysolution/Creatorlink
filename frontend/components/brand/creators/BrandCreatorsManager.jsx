@@ -115,11 +115,29 @@ function EyeIcon({ className = "w-4 h-4" }) {
   );
 }
 
+function InstagramIcon({ className = "w-3.5 h-3.5" }) {
+  return (
+    <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+    </svg>
+  );
+}
+
+function FacebookIcon({ className = "w-3.5 h-3.5" }) {
+  return (
+    <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+    </svg>
+  );
+}
+
 // =========================================================
 // HELPER FORMATTERS
 // =========================================================
 function formatFollowers(num) {
-  if (num === undefined || num === null || isNaN(Number(num))) return "0";
+  if (num === undefined || num === null || num === "" || isNaN(Number(num)) || Number(num) < 0) {
+    return "N/A";
+  }
   const val = Number(num);
   if (val >= 1_000_000) {
     return `${(val / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
@@ -212,6 +230,14 @@ function CreatorCard({ creator, onViewProfile, isSaved, isSaving, onToggleSave, 
   const priceFormatted = formatStartingPrice(creator.minPrice);
   const servicesCount = Array.isArray(creator.services) ? creator.services.length : 0;
   const portfolioCount = Array.isArray(creator.portfolio) ? creator.portfolio.length : 0;
+  const igPresence =
+    creator?.socialPresence?.instagram && creator.socialPresence.instagram.status !== "DISCONNECTED"
+      ? creator.socialPresence.instagram
+      : null;
+  const fbPresence =
+    creator?.socialPresence?.facebook && creator.socialPresence.facebook.status !== "DISCONNECTED"
+      ? creator.socialPresence.facebook
+      : null;
 
   return (
     <div className="bg-surface border border-border-theme hover:border-secondary/40 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between group">
@@ -298,6 +324,46 @@ function CreatorCard({ creator, onViewProfile, isSaved, isSaving, onToggleSave, 
           {bio}
         </p>
 
+        {/* Compact Social Presence Pills (separate Instagram & Facebook accounts) */}
+        {(igPresence || fbPresence) && (
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            {igPresence && (
+              <div
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#fff0f4] dark:bg-[#2a171f]/80 border border-[#ff2d6c]/20 text-[11px] font-medium text-foreground max-w-full"
+                title={igPresence.username ? `Instagram @${igPresence.username}` : "Instagram"}
+              >
+                <InstagramIcon className="w-3.5 h-3.5 text-[#ff2d6c] shrink-0" />
+                <span className="font-bold text-foreground">
+                  {formatFollowers(igPresence.followersCount)}
+                </span>
+                <span className="text-text-secondary text-[10px]">Followers</span>
+                {igPresence.status === "EXPIRED" && (
+                  <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    Expired
+                  </span>
+                )}
+              </div>
+            )}
+
+            {fbPresence && (
+              <div
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/40 text-[11px] font-medium text-foreground max-w-full"
+                title={fbPresence.pageName ? `Facebook Page: ${fbPresence.pageName}` : "Facebook Page"}
+              >
+                <FacebookIcon className="w-3.5 h-3.5 text-[#1877F2] shrink-0" />
+                <span className="font-bold text-foreground">
+                  {formatFollowers(fbPresence.followersCount)}
+                </span>
+                <span className="text-text-secondary text-[10px]">Followers</span>
+                {fbPresence.status === "EXPIRED" && (
+                  <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    Expired
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Core Metrics Grid */}
         <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-surface-muted/60 border border-border-theme mb-4 text-center">

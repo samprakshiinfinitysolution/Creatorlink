@@ -10,11 +10,14 @@ import {
     selectAndPersistInstagramAccount,
     getEligibleAccountsFromSelectionTicket
 } from "./instagram.service.js";
-import { getVerifiedOriginFromState } from "./instagramOAuthState.helper.js";
+import {
+    getVerifiedOriginFromState,
+    normalizeOAuthOrigin
+} from "./instagramOAuthState.helper.js";
 
 // Initiates the Meta Instagram Unified Login OAuth flow for the authenticated creator.
 const initiateInstagramConnect = asyncHandler(async (req, res) => {
-    const origin = req.query?.origin === "onboarding" ? "onboarding" : "settings";
+    const origin = normalizeOAuthOrigin(req.query?.origin);
     const authUrl = await generateInstagramConnectUrl(req.user.userId, origin);
 
     return sendResponse(
@@ -121,7 +124,7 @@ const selectInstagramAccount = asyncHandler(async (req, res) => {
         creatorId: req.user.userId,
         ticket,
         selectedAccountId,
-        origin: origin === "onboarding" ? "onboarding" : "settings"
+        origin: normalizeOAuthOrigin(origin)
     });
 
     return sendResponse(

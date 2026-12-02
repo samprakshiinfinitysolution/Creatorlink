@@ -39,11 +39,46 @@ function formatCurrency(amount, currency = "INR") {
 }
 
 function formatFollowers(count) {
-  if (!count || isNaN(Number(count))) return "0";
+  if (count === undefined || count === null || count === "" || isNaN(Number(count)) || Number(count) < 0) {
+    return "N/A";
+  }
   const num = Number(count);
   if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
   if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, "")}K`;
   return num.toLocaleString();
+}
+
+function formatSocialMetric(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return "N/A";
+  }
+  return value.toLocaleString();
+}
+
+function formatSyncDateWithTime(dateValue) {
+  if (!dateValue) return "Not synced yet";
+  const date = new Date(dateValue);
+  const time = date.getTime();
+  if (!Number.isFinite(time) || isNaN(time) || time <= 0) {
+    return "Not synced yet";
+  }
+  try {
+    const formattedDate = new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(date);
+    const formattedTime = new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    })
+      .format(date)
+      .toLowerCase();
+    return `${formattedDate}, ${formattedTime}`;
+  } catch {
+    return "Not synced yet";
+  }
 }
 
 function getInitials(name) {
@@ -72,6 +107,8 @@ function formatSocialUrl(platform, rawValue) {
   switch (platform.toLowerCase()) {
     case "instagram":
       return `https://instagram.com/${cleanHandle}`;
+    case "facebook":
+      return `https://facebook.com/${cleanHandle}`;
     case "youtube":
       return val.startsWith("http") ? val : `https://youtube.com/@${cleanHandle}`;
     case "twitter":
@@ -210,6 +247,41 @@ function PhotoIcon({ className = "w-5 h-5" }) {
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
     </svg>
+  );
+}
+
+function InstagramIcon({ className = "w-4 h-4" }) {
+  return (
+    <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+    </svg>
+  );
+}
+
+function FacebookIcon({ className = "w-4 h-4" }) {
+  return (
+    <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+    </svg>
+  );
+}
+
+function SocialPlatformAvatar({ url, alt, fallbackIcon }) {
+  const [failedUrl, setFailedUrl] = useState(null);
+  const cleanUrl = typeof url === "string" ? url.trim() : "";
+
+  if (!cleanUrl || failedUrl === cleanUrl) {
+    return fallbackIcon;
+  }
+
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={cleanUrl}
+      alt={alt}
+      onError={() => setFailedUrl(cleanUrl)}
+      className="w-10 h-10 rounded-xl object-cover border border-border-theme shrink-0 bg-surface-muted"
+    />
   );
 }
 
@@ -434,10 +506,25 @@ export default function BrandCreatorDetailModal({
   const portfolioItems = Array.isArray(creator?.portfolio) ? creator.portfolio : [];
   const servicesItems = Array.isArray(creator?.services) ? creator.services : [];
 
-  // Extract available social links
+  const igPresence =
+    creator?.socialPresence?.instagram && creator.socialPresence.instagram.status !== "DISCONNECTED"
+      ? creator.socialPresence.instagram
+      : null;
+  const fbPresence =
+    creator?.socialPresence?.facebook && creator.socialPresence.facebook.status !== "DISCONNECTED"
+      ? creator.socialPresence.facebook
+      : null;
+
+  // Extract additional non-duplicated social links
   const socialLinksObj = creator?.socialLinks && typeof creator.socialLinks === "object" ? creator.socialLinks : {};
   const activeSocialLinks = Object.entries(socialLinksObj)
-    .filter(([, value]) => typeof value === "string" && value.trim().length > 0)
+    .filter(([platform, value]) => {
+      if (typeof value !== "string" || value.trim().length === 0) return false;
+      const plat = platform.toLowerCase();
+      if (plat === "instagram" && igPresence) return false;
+      if (plat === "facebook" && fbPresence) return false;
+      return true;
+    })
     .map(([platform, value]) => ({
       platform,
       rawValue: value,
@@ -727,52 +814,325 @@ export default function BrandCreatorDetailModal({
                     )}
                   </div>
 
-                  {/* Social Links */}
-                  <div className="bg-surface-muted/30 border border-border-theme rounded-2xl p-5 space-y-3">
-                    <h3 className="text-xs font-bold text-text-secondary uppercase tracking-wider">
-                      Connected Channels & Socials
-                    </h3>
-                    {activeSocialLinks.length > 0 ? (
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        {activeSocialLinks.map(({ platform, rawValue, href }) => {
-                          const isClickable = Boolean(href);
-                          const platformDisplay = platform.charAt(0).toUpperCase() + platform.slice(1);
+                  {/* Social Presence (Separate Verified Instagram & Facebook Cards) */}
+                  <div className="bg-surface-muted/30 border border-border-theme rounded-2xl p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-xs font-bold text-text-secondary uppercase tracking-wider">
+                          Social Presence
+                        </h3>
+                        <p className="text-[11px] text-text-secondary mt-0.5">
+                          Connected Instagram and Facebook Page insights (kept separate by platform).
+                        </p>
+                      </div>
+                    </div>
 
-                          if (isClickable) {
-                            return (
-                              <a
-                                key={platform}
-                                href={href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-border-theme hover:border-secondary/40 text-foreground hover:text-secondary text-xs font-medium transition-all shadow-2xs group"
-                              >
-                                <span className="font-semibold text-text-secondary group-hover:text-secondary">
-                                  {platformDisplay}:
-                                </span>
-                                <span className="truncate max-w-[160px]">{rawValue}</span>
-                                <ExternalLinkIcon className="w-3.5 h-3.5 text-text-secondary group-hover:text-secondary" />
-                              </a>
-                            );
-                          }
-
-                          return (
-                            <span
-                              key={platform}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-border-theme text-foreground text-xs font-medium"
-                            >
-                              <span className="font-semibold text-text-secondary">{platformDisplay}:</span>
-                              <span>{rawValue}</span>
-                            </span>
-                          );
-                        })}
+                    {!igPresence && !fbPresence ? (
+                      <div className="p-4 rounded-xl bg-surface border border-dashed border-border-theme text-center">
+                        <p className="text-xs font-semibold text-foreground">
+                          No Connected Social Accounts
+                        </p>
+                        <p className="text-[11px] text-text-secondary mt-1">
+                          This creator has not connected an Instagram Professional account or Facebook Page yet.
+                        </p>
                       </div>
                     ) : (
-                      <p className="text-xs text-text-secondary">
-                        No external channels or social media handles linked.
-                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Instagram Card */}
+                        <div className="bg-surface border border-border-theme rounded-2xl p-4 flex flex-col justify-between gap-4">
+                          <div className="space-y-3.5">
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {igPresence ? (
+                                  <SocialPlatformAvatar
+                                    url={igPresence.profilePictureUrl}
+                                    alt={igPresence.username ? `@${igPresence.username}` : "Instagram"}
+                                    fallbackIcon={
+                                      <div className="w-10 h-10 rounded-xl bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] border border-[#ff2d6c]/20 flex items-center justify-center shrink-0">
+                                        <InstagramIcon className="w-5 h-5" />
+                                      </div>
+                                    }
+                                  />
+                                ) : (
+                                  <div className="w-10 h-10 rounded-xl bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] border border-[#ff2d6c]/20 flex items-center justify-center shrink-0">
+                                    <InstagramIcon className="w-5 h-5" />
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <p className="text-sm font-bold text-foreground">Instagram</p>
+                                  {igPresence?.username ? (
+                                    <a
+                                      href={`https://instagram.com/${igPresence.username}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-xs font-medium text-text-secondary hover:text-[#ff2d6c] truncate max-w-full"
+                                    >
+                                      <span className="truncate">@{igPresence.username}</span>
+                                      <ExternalLinkIcon className="w-3 h-3 shrink-0" />
+                                    </a>
+                                  ) : (
+                                    <p className="text-[11px] text-text-secondary">
+                                      Professional Account
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              {igPresence ? (
+                                igPresence.status === "EXPIRED" ? (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 shrink-0">
+                                    Expired
+                                  </span>
+                                ) : (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
+                                    Connected
+                                  </span>
+                                )
+                              ) : (
+                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface-muted text-text-secondary border border-border-theme shrink-0">
+                                  Not Connected
+                                </span>
+                              )}
+                            </div>
+
+                            {igPresence ? (
+                              <>
+                                {igPresence.status === "EXPIRED" && (
+                                  <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-700 dark:text-amber-300">
+                                    Token expired — displaying last synced metrics.
+                                  </div>
+                                )}
+
+                                <div className="grid grid-cols-2 gap-2.5">
+                                  <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                    <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                      Followers
+                                    </span>
+                                    <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                      {formatFollowers(igPresence.followersCount)}
+                                    </span>
+                                  </div>
+                                  <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                    <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                      Posts / Media
+                                    </span>
+                                    <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                      {formatSocialMetric(igPresence.mediaCount)}
+                                    </span>
+                                  </div>
+                                  <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                    <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                      Engagement Rate
+                                    </span>
+                                    <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                      {typeof igPresence.engagementRate === "number"
+                                        ? `${igPresence.engagementRate}%`
+                                        : "N/A"}
+                                    </span>
+                                  </div>
+                                  <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                    <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                      Avg. Likes
+                                    </span>
+                                    <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                      {formatSocialMetric(igPresence.averageLikes)}
+                                    </span>
+                                  </div>
+                                  <div className="col-span-2 p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme flex items-center justify-between gap-2">
+                                    <span className="text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                      Avg. Comments
+                                    </span>
+                                    <span className="text-sm font-bold text-foreground">
+                                      {formatSocialMetric(igPresence.averageComments)}
+                                    </span>
+                                  </div>
+                                </div>
+                              </>
+                            ) : (
+                              <div className="p-3.5 rounded-xl bg-surface-muted/30 border border-dashed border-border-theme text-xs text-text-secondary">
+                                No Instagram account connected.
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-2.5 border-t border-border-theme flex items-center gap-1.5 text-[11px] text-text-secondary">
+                            <ClockIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              Last synced:{" "}
+                              {igPresence
+                                ? formatSyncDateWithTime(igPresence.lastSyncedAt)
+                                : "Not synced yet"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Facebook Card */}
+                        <div className="bg-surface border border-border-theme rounded-2xl p-4 flex flex-col justify-between gap-4">
+                          <div className="space-y-3.5">
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {fbPresence ? (
+                                  <SocialPlatformAvatar
+                                    url={fbPresence.profilePictureUrl}
+                                    alt={fbPresence.pageName || "Facebook Page"}
+                                    fallbackIcon={
+                                      <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
+                                        <FacebookIcon className="w-5 h-5" />
+                                      </div>
+                                    }
+                                  />
+                                ) : (
+                                  <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
+                                    <FacebookIcon className="w-5 h-5" />
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <p className="text-sm font-bold text-foreground">Facebook Page</p>
+                                  {fbPresence ? (
+                                    isValidUrl(fbPresence.pageUrl) ? (
+                                      <a
+                                        href={fbPresence.pageUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-xs font-medium text-text-secondary hover:text-[#1877F2] truncate max-w-full"
+                                      >
+                                        <span className="truncate">{fbPresence.pageName || "Facebook Page"}</span>
+                                        <ExternalLinkIcon className="w-3 h-3 shrink-0" />
+                                      </a>
+                                    ) : (
+                                      <p className="text-xs font-medium text-text-secondary truncate">
+                                        {fbPresence.pageName || "Facebook Page"}
+                                      </p>
+                                    )
+                                  ) : (
+                                    <p className="text-[11px] text-text-secondary">
+                                      Managed Creator Page
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              {fbPresence ? (
+                                fbPresence.status === "EXPIRED" ? (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 shrink-0">
+                                    Expired
+                                  </span>
+                                ) : (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
+                                    Connected
+                                  </span>
+                                )
+                              ) : (
+                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface-muted text-text-secondary border border-border-theme shrink-0">
+                                  Not Connected
+                                </span>
+                              )}
+                            </div>
+
+                            {fbPresence ? (
+                              <>
+                                {fbPresence.status === "EXPIRED" && (
+                                  <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-700 dark:text-amber-300">
+                                    Token expired — displaying last synced metrics.
+                                  </div>
+                                )}
+
+                                <div className="grid grid-cols-2 gap-2.5">
+                                  <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                    <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                      Followers
+                                    </span>
+                                    <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                      {formatFollowers(fbPresence.followersCount)}
+                                    </span>
+                                  </div>
+                                  <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                    <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                      Page Likes
+                                    </span>
+                                    <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                      {formatSocialMetric(fbPresence.fanCount)}
+                                    </span>
+                                  </div>
+                                  <div className="col-span-2 p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme flex items-center justify-between gap-2">
+                                    <span className="text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                      Page Category
+                                    </span>
+                                    <span className="text-xs font-bold text-foreground truncate">
+                                      {fbPresence.category || "N/A"}
+                                    </span>
+                                  </div>
+                                </div>
+                              </>
+                            ) : (
+                              <div className="p-3.5 rounded-xl bg-surface-muted/30 border border-dashed border-border-theme text-xs text-text-secondary">
+                                No Facebook Page connected.
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-2.5 border-t border-border-theme flex items-center gap-1.5 text-[11px] text-text-secondary">
+                            <ClockIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              Last synced:{" "}
+                              {fbPresence
+                                ? formatSyncDateWithTime(fbPresence.lastSyncedAt)
+                                : "Not synced yet"}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
                     )}
                   </div>
+
+                  {/* Additional Social Links (non-duplicated channels) */}
+                  {(activeSocialLinks.length > 0 || (!igPresence && !fbPresence)) && (
+                    <div className="bg-surface-muted/30 border border-border-theme rounded-2xl p-5 space-y-3">
+                      <h3 className="text-xs font-bold text-text-secondary uppercase tracking-wider">
+                        {igPresence || fbPresence ? "Other Channels & Links" : "Connected Channels & Socials"}
+                      </h3>
+                      {activeSocialLinks.length > 0 ? (
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          {activeSocialLinks.map(({ platform, rawValue, href }) => {
+                            const isClickable = Boolean(href);
+                            const platformDisplay = platform.charAt(0).toUpperCase() + platform.slice(1);
+
+                            if (isClickable) {
+                              return (
+                                <a
+                                  key={platform}
+                                  href={href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-border-theme hover:border-secondary/40 text-foreground hover:text-secondary text-xs font-medium transition-all shadow-2xs group"
+                                >
+                                  <span className="font-semibold text-text-secondary group-hover:text-secondary">
+                                    {platformDisplay}:
+                                  </span>
+                                  <span className="truncate max-w-[160px]">{rawValue}</span>
+                                  <ExternalLinkIcon className="w-3.5 h-3.5 text-text-secondary group-hover:text-secondary" />
+                                </a>
+                              );
+                            }
+
+                            return (
+                              <span
+                                key={platform}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-border-theme text-foreground text-xs font-medium"
+                              >
+                                <span className="font-semibold text-text-secondary">{platformDisplay}:</span>
+                                <span>{rawValue}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-text-secondary">
+                          No external channels or social media handles linked.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

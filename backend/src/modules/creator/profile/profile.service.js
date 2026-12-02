@@ -1,6 +1,7 @@
 import CreatorProfile from "./profile.model.js";
 import Auth from "../../auth/auth.model.js";
 import InstagramAccount from "../instagram/instagram.model.js";
+import FacebookAccount from "../facebook/facebook.model.js";
 import createApiError from "../../../utils/ApiError.js";
 import Portfolio from "../portfolio/portfolio.model.js";
 import CreatorService from "../services/services.model.js";
@@ -8,6 +9,53 @@ import Workspace from "../../workspace/workspace.model.js";
 import Booking from "../../booking/booking.model.js";
 import { getUserVerificationStatusService } from "../../admin/verification/verification.service.js";
 import { emitVerificationEventToAdmins } from "../../../socket/socket.js";
+
+const resolveVerifiedInstagramUrl = (igAccount) => {
+    if (!igAccount || typeof igAccount !== "object") return "";
+    const username = typeof igAccount.username === "string" ? igAccount.username.trim() : "";
+    return username ? `https://instagram.com/${username}` : "";
+};
+
+const resolveVerifiedFacebookUrl = (fbAccount) => {
+    if (!fbAccount || typeof fbAccount !== "object") return "";
+    if (typeof fbAccount.pageUrl === "string" && fbAccount.pageUrl.trim()) {
+        return fbAccount.pageUrl.trim();
+    }
+    if (typeof fbAccount.username === "string" && fbAccount.username.trim()) {
+        return `https://facebook.com/${fbAccount.username.trim()}`;
+    }
+    if (typeof fbAccount.pageId === "string" && fbAccount.pageId.trim()) {
+        return `https://facebook.com/${fbAccount.pageId.trim()}`;
+    }
+    return "";
+};
+
+const formatInstagramConnection = (igAccount) => {
+    if (!igAccount) return null;
+    const isConnected = igAccount.status ? igAccount.status === "CONNECTED" : true;
+    const isExpired = igAccount.status === "EXPIRED";
+    return {
+        isConnected,
+        isExpired,
+        status: igAccount.status || "CONNECTED",
+        username: igAccount.username
+    };
+};
+
+const formatFacebookConnection = (fbAccount) => {
+    if (!fbAccount) return null;
+    const isConnected = fbAccount.status ? fbAccount.status === "CONNECTED" : true;
+    const isExpired = fbAccount.status === "EXPIRED";
+    return {
+        isConnected,
+        isExpired,
+        status: fbAccount.status || "CONNECTED",
+        pageId: fbAccount.pageId || "",
+        pageName: fbAccount.pageName || "",
+        username: fbAccount.username || "",
+        pageUrl: resolveVerifiedFacebookUrl(fbAccount)
+    };
+};
 
 
 // Create a creator profile for the authenticated user.
@@ -27,21 +75,45 @@ const createProfileService = async (userId, profileData) => {
 
     // Defense-in-depth: strip protected/system fields and ensure authenticated userId cannot be overridden
     const sanitizedData = { ...profileData };
+    if (
+        sanitizedData.socialLinks &&
+        typeof sanitizedData.socialLinks === "object" &&
+        !Array.isArray(sanitizedData.socialLinks)
+    ) {
+        sanitizedData.socialLinks = { ...sanitizedData.socialLinks };
+    }
     delete sanitizedData.user;
     delete sanitizedData.isDemo;
     delete sanitizedData.isVerifiedBadge;
     delete sanitizedData.isOnboarded;
 
-    // Check for linked Instagram account (CONNECTED or EXPIRED) to protect verified social metrics
-    const linkedInstagram = await InstagramAccount.findOne({
-        creator: userId,
-        status: { $ne: "DISCONNECTED" }
-    }).select("followersCount engagementRate status").lean();
+    // Check for linked Instagram and Facebook accounts (CONNECTED or EXPIRED) to protect verified fields
+    const [linkedInstagram, linkedFacebook] = await Promise.all([
+        InstagramAccount.findOne({
+            creator: userId,
+            status: { $ne: "DISCONNECTED" }
+        }).select("username followersCount engagementRate status").lean(),
+        FacebookAccount.findOne({
+            creator: userId,
+            status: { $ne: "DISCONNECTED" }
+        }).select("pageId pageName username pageUrl status").lean()
+    ]);
 
     if (linkedInstagram) {
         // Protect verified metrics: populate from Instagram and ignore client-supplied input
         sanitizedData.followerCount = typeof linkedInstagram.followersCount === "number" ? linkedInstagram.followersCount : null;
         sanitizedData.engagementRate = typeof linkedInstagram.engagementRate === "number" ? linkedInstagram.engagementRate : null;
+
+        const verifiedIgUrl = resolveVerifiedInstagramUrl(linkedInstagram);
+        if (verifiedIgUrl) {
+            sanitizedData.socialLinks = {
+                ...(sanitizedData.socialLinks && typeof sanitizedData.socialLinks === "object" ? sanitizedData.socialLinks : {}),
+                instagram: verifiedIgUrl
+            };
+        } else if (sanitizedData.socialLinks && typeof sanitizedData.socialLinks === "object") {
+            delete sanitizedData.socialLinks.instagram;
+        }
+        delete sanitizedData["socialLinks.instagram"];
     } else {
         // Manual input handling for non-connected creators
         if (sanitizedData.followerCount !== undefined && sanitizedData.followerCount !== null && sanitizedData.followerCount !== "") {
@@ -55,6 +127,19 @@ const createProfileService = async (userId, profileData) => {
         } else if (sanitizedData.engagementRate === "") {
             sanitizedData.engagementRate = null;
         }
+    }
+
+    if (linkedFacebook) {
+        const verifiedFbUrl = resolveVerifiedFacebookUrl(linkedFacebook);
+        if (verifiedFbUrl) {
+            sanitizedData.socialLinks = {
+                ...(sanitizedData.socialLinks && typeof sanitizedData.socialLinks === "object" ? sanitizedData.socialLinks : {}),
+                facebook: verifiedFbUrl
+            };
+        } else if (sanitizedData.socialLinks && typeof sanitizedData.socialLinks === "object") {
+            delete sanitizedData.socialLinks.facebook;
+        }
+        delete sanitizedData["socialLinks.facebook"];
     }
 
 
@@ -211,6 +296,71 @@ const getMyProfileService = async (userId) => {
         console.error("Failed to attach instagramConnection status to creator profile:", igErr);
     }
 
+    try {
+        const facebookAccount = await FacebookAccount.findOne({
+            creator: userId,
+            status: { $ne: "DISCONNECTED" }
+        }).select("status pageId pageName username pageUrl syncVersion").lean();
+
+        const isFbConnected = facebookAccount ? (facebookAccount.status ? facebookAccount.status === "CONNECTED" : true) : false;
+
+        profileObj.facebookConnection = formatFacebookConnection(facebookAccount);
+
+        // Auto-heal orphaned Facebook snapshots:
+        // If profile has facebookSyncVersion set, but no active connected/expired FacebookAccount exists,
+        // clean up the stale Meta-synced URL snapshot without touching manually added URLs (where facebookSyncVersion is null).
+        if (!facebookAccount && profileObj.facebookSyncVersion) {
+            profileObj.facebookSyncVersion = null;
+            if (profileObj.socialLinks) {
+                profileObj.socialLinks.facebook = "";
+            }
+            CreatorProfile.updateOne(
+                { user: userId, facebookSyncVersion: { $ne: null } },
+                { $set: { "socialLinks.facebook": "", facebookSyncVersion: null } }
+            ).catch((err) => console.error("Failed to clean up orphaned creator profile Facebook link:", err));
+        }
+
+        // Active connection synchronization:
+        // If an active CONNECTED Facebook account exists, ensure the returned profile response contains
+        // the verified Facebook Page URL and sync version.
+        if (isFbConnected) {
+            let needsFbSync = false;
+            const fbDbUpdate = {};
+
+            const expectedFbUrl = resolveVerifiedFacebookUrl(facebookAccount);
+            if (expectedFbUrl) {
+                if (!profileObj.socialLinks) {
+                    profileObj.socialLinks = {};
+                }
+                const currentFbUrl = typeof profileObj.socialLinks.facebook === "string"
+                    ? profileObj.socialLinks.facebook.trim()
+                    : "";
+                if (currentFbUrl !== expectedFbUrl) {
+                    profileObj.socialLinks.facebook = expectedFbUrl;
+                    fbDbUpdate["socialLinks.facebook"] = expectedFbUrl;
+                    needsFbSync = true;
+                }
+            }
+
+            if (typeof facebookAccount.syncVersion === "number") {
+                if (profileObj.facebookSyncVersion !== facebookAccount.syncVersion) {
+                    profileObj.facebookSyncVersion = facebookAccount.syncVersion;
+                    fbDbUpdate.facebookSyncVersion = facebookAccount.syncVersion;
+                    needsFbSync = true;
+                }
+            }
+
+            if (needsFbSync && Object.keys(fbDbUpdate).length > 0) {
+                CreatorProfile.updateOne(
+                    { user: userId },
+                    { $set: fbDbUpdate }
+                ).catch((err) => console.error("Failed to synchronize CreatorProfile Facebook snapshot:", err));
+            }
+        }
+    } catch (fbErr) {
+        console.error("Failed to attach facebookConnection status to creator profile:", fbErr);
+    }
+
     return profileObj;
 };
 
@@ -220,6 +370,13 @@ const getMyProfileService = async (userId) => {
 const updateProfileService = async (userId, profileData) => {
 
     const updateOps = { ...profileData };
+    if (
+        updateOps.socialLinks &&
+        typeof updateOps.socialLinks === "object" &&
+        !Array.isArray(updateOps.socialLinks)
+    ) {
+        updateOps.socialLinks = { ...updateOps.socialLinks };
+    }
 
     // Protected fields cannot be overridden by client
     delete updateOps.user;
@@ -227,13 +384,20 @@ const updateProfileService = async (userId, profileData) => {
     delete updateOps.isVerifiedBadge;
     delete updateOps.isOnboarded;
 
-    // Check if creator has an active/linked Instagram account (CONNECTED or EXPIRED)
-    const linkedInstagram = await InstagramAccount.findOne({
-        creator: userId,
-        status: { $ne: "DISCONNECTED" }
-    }).select("status username followersCount engagementRate").lean();
+    // Check if creator has active/linked Instagram or Facebook accounts (CONNECTED or EXPIRED)
+    const [linkedInstagram, linkedFacebook] = await Promise.all([
+        InstagramAccount.findOne({
+            creator: userId,
+            status: { $ne: "DISCONNECTED" }
+        }).select("status username followersCount engagementRate").lean(),
+        FacebookAccount.findOne({
+            creator: userId,
+            status: { $ne: "DISCONNECTED" }
+        }).select("status pageId pageName username pageUrl").lean()
+    ]);
 
     const isInstagramLinked = Boolean(linkedInstagram);
+    const isFacebookLinked = Boolean(linkedFacebook);
 
     if (isInstagramLinked) {
         // Protected social metrics & link: Client request CANNOT overwrite Meta-verified metrics or Instagram URL
@@ -261,6 +425,14 @@ const updateProfileService = async (userId, profileData) => {
                 updateOps.engagementRate = Number(parseFloat(updateOps.engagementRate).toFixed(2));
             }
         }
+    }
+
+    if (isFacebookLinked) {
+        // Protected social link: Client request CANNOT overwrite or clear verified Facebook Page URL
+        if (updateOps.socialLinks && typeof updateOps.socialLinks === "object") {
+            delete updateOps.socialLinks.facebook;
+        }
+        delete updateOps["socialLinks.facebook"];
     }
 
     // Synchronize Auth user full name if provided
@@ -291,9 +463,12 @@ const updateProfileService = async (userId, profileData) => {
         delete updateOps.socialLinks;
     }
 
-    // Protect verified Instagram link from any client overwrite when Instagram is linked (CONNECTED or EXPIRED)
+    // Protect verified Instagram & Facebook links from any client overwrite when linked (CONNECTED or EXPIRED)
     if (isInstagramLinked) {
         delete updateOps["socialLinks.instagram"];
+    }
+    if (isFacebookLinked) {
+        delete updateOps["socialLinks.facebook"];
     }
 
     const profile = await CreatorProfile.findOneAndUpdate(
@@ -349,12 +524,8 @@ const updateProfileService = async (userId, profileData) => {
         console.error("Failed to emit creator profile update to admins:", socketErr);
     }
 
-    profileObj.instagramConnection = linkedInstagram ? {
-        isConnected: linkedInstagram.status ? linkedInstagram.status === "CONNECTED" : true,
-        isExpired: linkedInstagram.status === "EXPIRED",
-        status: linkedInstagram.status || "CONNECTED",
-        username: linkedInstagram.username
-    } : null;
+    profileObj.instagramConnection = formatInstagramConnection(linkedInstagram);
+    profileObj.facebookConnection = formatFacebookConnection(linkedFacebook);
 
     return profileObj;
 };
@@ -376,6 +547,21 @@ const completeOnboardingService = async (userId, data = {}) => {
         }
     }
 
+    // Check for linked Instagram & Facebook accounts (CONNECTED or EXPIRED) to protect verified social data
+    const [linkedInstagram, linkedFacebook] = await Promise.all([
+        InstagramAccount.findOne({
+            creator: userId,
+            status: { $ne: "DISCONNECTED" }
+        }).select("status username followersCount engagementRate").lean(),
+        FacebookAccount.findOne({
+            creator: userId,
+            status: { $ne: "DISCONNECTED" }
+        }).select("status pageId pageName username pageUrl").lean()
+    ]);
+
+    const verifiedIgUrl = resolveVerifiedInstagramUrl(linkedInstagram);
+    const verifiedFbUrl = resolveVerifiedFacebookUrl(linkedFacebook);
+
     if (!profile) {
         const sanitizedData = { ...data };
         delete sanitizedData.user;
@@ -383,12 +569,8 @@ const completeOnboardingService = async (userId, data = {}) => {
         delete sanitizedData.isVerifiedBadge;
         delete sanitizedData.isOnboarded;
         delete sanitizedData.name;
-
-        // Check for linked Instagram account (CONNECTED or EXPIRED) to protect verified social metrics
-        const linkedInstagram = await InstagramAccount.findOne({
-            creator: userId,
-            status: { $ne: "DISCONNECTED" }
-        }).select("followersCount engagementRate status").lean();
+        delete sanitizedData["socialLinks.instagram"];
+        delete sanitizedData["socialLinks.facebook"];
 
         if (linkedInstagram) {
             // Protect verified metrics: populate from Instagram and ignore client-supplied input
@@ -409,6 +591,28 @@ const completeOnboardingService = async (userId, data = {}) => {
             }
         }
 
+        const hasIncomingSocial = Boolean(
+            sanitizedData.socialLinks &&
+            typeof sanitizedData.socialLinks === "object" &&
+            !Array.isArray(sanitizedData.socialLinks)
+        );
+        if (hasIncomingSocial || linkedInstagram || linkedFacebook) {
+            const nextSocial = hasIncomingSocial ? { ...sanitizedData.socialLinks } : {};
+            if (linkedInstagram) {
+                delete nextSocial.instagram;
+                if (verifiedIgUrl) {
+                    nextSocial.instagram = verifiedIgUrl;
+                }
+            }
+            if (linkedFacebook) {
+                delete nextSocial.facebook;
+                if (verifiedFbUrl) {
+                    nextSocial.facebook = verifiedFbUrl;
+                }
+            }
+            sanitizedData.socialLinks = nextSocial;
+        }
+
         profile = await CreatorProfile.create({
             ...sanitizedData,
             user: userId
@@ -425,12 +629,36 @@ const completeOnboardingService = async (userId, data = {}) => {
         if (data.gender !== undefined) profile.gender = data.gender;
         if (Array.isArray(data.languages)) profile.languages = data.languages;
         if (data.ethnicity !== undefined) profile.ethnicity = data.ethnicity;
-        if (data.socialLinks && typeof data.socialLinks === "object") {
+
+        const hasIncomingSocial = Boolean(
+            data.socialLinks &&
+            typeof data.socialLinks === "object" &&
+            !Array.isArray(data.socialLinks)
+        );
+        if (hasIncomingSocial || linkedInstagram || linkedFacebook) {
             const existingSocial = profile.socialLinks?.toObject ? profile.socialLinks.toObject() : profile.socialLinks || {};
-            profile.socialLinks = {
+            const incomingSocial = hasIncomingSocial ? { ...data.socialLinks } : {};
+
+            if (linkedInstagram) {
+                delete incomingSocial.instagram;
+            }
+            if (linkedFacebook) {
+                delete incomingSocial.facebook;
+            }
+
+            const nextSocial = {
                 ...existingSocial,
-                ...data.socialLinks
+                ...incomingSocial
             };
+
+            if (linkedInstagram && verifiedIgUrl) {
+                nextSocial.instagram = verifiedIgUrl;
+            }
+            if (linkedFacebook && verifiedFbUrl) {
+                nextSocial.facebook = verifiedFbUrl;
+            }
+
+            profile.socialLinks = nextSocial;
         }
     }
 

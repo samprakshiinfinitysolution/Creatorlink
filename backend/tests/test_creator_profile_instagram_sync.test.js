@@ -9,31 +9,42 @@ process.env.ACCESS_TOKEN_SECRET = "test-access-token-secret-32-chars-long";
 test("CreatorProfile Instagram Data Sync & Metric Protection Suite", async (t) => {
     const CreatorProfile = (await import("../src/modules/creator/profile/profile.model.js")).default;
     const InstagramAccount = (await import("../src/modules/creator/instagram/instagram.model.js")).default;
+    const FacebookAccount = (await import("../src/modules/creator/facebook/facebook.model.js")).default;
     const Auth = (await import("../src/modules/auth/auth.model.js")).default;
     const Workspace = (await import("../src/modules/workspace/workspace.model.js")).default;
     const Booking = (await import("../src/modules/booking/booking.model.js")).default;
     const VerificationRequest = (await import("../src/modules/admin/verification/verification.model.js")).default;
+    const Portfolio = (await import("../src/modules/creator/portfolio/portfolio.model.js")).default;
+    const CreatorService = (await import("../src/modules/creator/services/services.model.js")).default;
 
     const {
+        createProfileService,
         getMyProfileService,
-        updateProfileService
+        updateProfileService,
+        completeOnboardingService
     } = await import("../src/modules/creator/profile/profile.service.js");
 
     // Save originals
     const origCreatorProfileFindOne = CreatorProfile.findOne;
     const origCreatorProfileFindOneAndUpdate = CreatorProfile.findOneAndUpdate;
     const origCreatorProfileUpdateOne = CreatorProfile.updateOne;
+    const origCreatorProfileCreate = CreatorProfile.create;
     const origInstagramAccountFindOne = InstagramAccount.findOne;
     const origInstagramAccountExists = InstagramAccount.exists;
+    const origFacebookAccountFindOne = FacebookAccount.findOne;
     const origAuthFindByIdAndUpdate = Auth.findByIdAndUpdate;
     const origWorkspaceCount = Workspace.countDocuments;
     const origBookingCount = Booking.countDocuments;
     const origVerificationFindOne = VerificationRequest.findOne;
+    const origPortfolioExists = Portfolio.exists;
+    const origCreatorServiceExists = CreatorService.exists;
 
     // Mock countDocuments and verification to avoid DB timeout
     Workspace.countDocuments = async () => 0;
     Booking.countDocuments = async () => 0;
     Auth.findByIdAndUpdate = async () => ({});
+    Portfolio.exists = async () => ({ _id: "mock-portfolio" });
+    CreatorService.exists = async () => ({ _id: "mock-service" });
     const chainable = {
         populate: () => chainable,
         lean: async () => ({ status: "unsubmitted", user: "mock" })
@@ -46,17 +57,29 @@ test("CreatorProfile Instagram Data Sync & Metric Protection Suite", async (t) =
         })
     });
 
+    t.beforeEach(() => {
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => null
+            })
+        });
+    });
+
     t.after(() => {
         CreatorProfile.findOne = origCreatorProfileFindOne;
         CreatorProfile.findOneAndUpdate = origCreatorProfileFindOneAndUpdate;
         CreatorProfile.updateOne = origCreatorProfileUpdateOne;
+        CreatorProfile.create = origCreatorProfileCreate;
         InstagramAccount.findOne = origInstagramAccountFindOne;
         InstagramAccount.exists = origInstagramAccountExists;
+        FacebookAccount.findOne = origFacebookAccountFindOne;
         Auth.findByIdAndUpdate = origAuthFindByIdAndUpdate;
         Auth.findById = origAuthFindById;
         Workspace.countDocuments = origWorkspaceCount;
         Booking.countDocuments = origBookingCount;
         VerificationRequest.findOne = origVerificationFindOne;
+        Portfolio.exists = origPortfolioExists;
+        CreatorService.exists = origCreatorServiceExists;
     });
 
     await t.test("Case 1: Connected account with null CreatorProfile metrics returns verified metrics, URL, and triggers DB sync", async () => {
@@ -511,5 +534,539 @@ test("CreatorProfile Instagram Data Sync & Metric Protection Suite", async (t) =
         assert.ok(dbUpdatePayload !== null, "CreatorProfile.updateOne should have been called");
         assert.strictEqual(dbUpdatePayload["socialLinks.instagram"], "https://instagram.com/new_verified_username");
         assert.strictEqual(dbUpdatePayload.instagramSyncVersion, 2);
+    });
+
+    await t.test("Case 10: Connected Facebook Page syncs verified pageUrl, attaches safe facebookConnection, and preserves unrelated links", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let fbDbUpdatePayload = null;
+
+        const mockProfileDoc = {
+            user: { _id: testUserId, name: "Shivani Pawar", email: "shivani@example.com", role: "creator" },
+            socialLinks: {
+                instagram: "https://instagram.com/manual_ig",
+                facebook: "https://facebook.com/outdated_page",
+                twitter: "https://x.com/creator"
+            },
+            facebookSyncVersion: 1,
+            toObject() {
+                return JSON.parse(JSON.stringify(this));
+            }
+        };
+
+        CreatorProfile.findOne = () => ({
+            populate: async () => mockProfileDoc
+        });
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => null
+            })
+        });
+
+        FacebookAccount.findOne = (query) => {
+            assert.strictEqual(query.creator.toString(), testUserId.toString());
+            return {
+                select: () => ({
+                    lean: async () => ({
+                        creator: testUserId,
+                        status: "CONNECTED",
+                        pageId: "99887766",
+                        pageName: "Shivani Studio",
+                        username: "shivanistudio",
+                        pageUrl: "https://www.facebook.com/shivanistudio",
+                        syncVersion: 3,
+                        pageAccessToken: "SECRET_FB_TOKEN",
+                        accessToken: "SECRET_USER_TOKEN"
+                    })
+                })
+            };
+        };
+
+        CreatorProfile.updateOne = async (_filter, update) => {
+            fbDbUpdatePayload = update.$set;
+            return { modifiedCount: 1 };
+        };
+
+        const result = await getMyProfileService(testUserId);
+
+        assert.strictEqual(result.socialLinks.facebook, "https://www.facebook.com/shivanistudio");
+        assert.strictEqual(result.socialLinks.instagram, "https://instagram.com/manual_ig");
+        assert.strictEqual(result.socialLinks.twitter, "https://x.com/creator");
+        assert.deepStrictEqual(result.facebookConnection, {
+            isConnected: true,
+            isExpired: false,
+            status: "CONNECTED",
+            pageId: "99887766",
+            pageName: "Shivani Studio",
+            username: "shivanistudio",
+            pageUrl: "https://www.facebook.com/shivanistudio"
+        });
+        assert.strictEqual("pageAccessToken" in result.facebookConnection, false);
+        assert.strictEqual("accessToken" in result.facebookConnection, false);
+        assert.strictEqual(fbDbUpdatePayload["socialLinks.facebook"], "https://www.facebook.com/shivanistudio");
+        assert.strictEqual(fbDbUpdatePayload.facebookSyncVersion, 3);
+    });
+
+    await t.test("Case 11: Expired Instagram and Facebook accounts attach EXPIRED connection objects without exposing tokens", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+
+        const mockProfileDoc = {
+            user: { _id: testUserId, name: "Shivani Pawar", email: "shivani@example.com", role: "creator" },
+            followerCount: 1500,
+            engagementRate: 4.5,
+            socialLinks: {
+                instagram: "https://instagram.com/verified_ig",
+                facebook: "https://facebook.com/verified_fb"
+            },
+            toObject() {
+                return JSON.parse(JSON.stringify(this));
+            }
+        };
+
+        CreatorProfile.findOne = () => ({
+            populate: async () => mockProfileDoc
+        });
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "EXPIRED",
+                    username: "verified_ig",
+                    followersCount: 1500,
+                    engagementRate: 4.5,
+                    accessToken: "SECRET_IG_TOKEN"
+                })
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "EXPIRED",
+                    pageId: "123456",
+                    pageName: "Verified Page",
+                    username: "verified_fb",
+                    pageUrl: "https://facebook.com/verified_fb",
+                    pageAccessToken: "SECRET_FB_TOKEN"
+                })
+            })
+        });
+
+        const result = await getMyProfileService(testUserId);
+
+        assert.strictEqual(result.instagramConnection.status, "EXPIRED");
+        assert.strictEqual(result.instagramConnection.isExpired, true);
+        assert.strictEqual(result.instagramConnection.isConnected, false);
+        assert.strictEqual("accessToken" in result.instagramConnection, false);
+
+        assert.strictEqual(result.facebookConnection.status, "EXPIRED");
+        assert.strictEqual(result.facebookConnection.isExpired, true);
+        assert.strictEqual(result.facebookConnection.isConnected, false);
+        assert.strictEqual(result.facebookConnection.pageUrl, "https://facebook.com/verified_fb");
+        assert.strictEqual("pageAccessToken" in result.facebookConnection, false);
+    });
+
+    await t.test("Case 12: Orphaned facebookSyncVersion cleans stale Facebook URL while preserving unlinked manual URLs", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let cleanupPayload = null;
+
+        const mockProfileDoc = {
+            user: { _id: testUserId, name: "Shivani Pawar", email: "shivani@example.com", role: "creator" },
+            socialLinks: {
+                facebook: "https://facebook.com/old_synced_page",
+                twitter: "https://x.com/creator"
+            },
+            facebookSyncVersion: 2,
+            toObject() {
+                return JSON.parse(JSON.stringify(this));
+            }
+        };
+
+        CreatorProfile.findOne = () => ({
+            populate: async () => mockProfileDoc
+        });
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => null
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => null
+            })
+        });
+
+        CreatorProfile.updateOne = async (_filter, update) => {
+            cleanupPayload = update.$set;
+            return { modifiedCount: 1 };
+        };
+
+        const result = await getMyProfileService(testUserId);
+
+        assert.strictEqual(result.facebookConnection, null);
+        assert.strictEqual(result.socialLinks.facebook, "");
+        assert.strictEqual(result.socialLinks.twitter, "https://x.com/creator");
+        assert.strictEqual(result.facebookSyncVersion, null);
+        assert.deepStrictEqual(cleanupPayload, {
+            "socialLinks.facebook": "",
+            facebookSyncVersion: null
+        });
+    });
+
+    await t.test("Case 13: updateProfileService strips both nested & dot-notation IG/FB URL overwrites when CONNECTED and preserves unrelated socialLinks", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let capturedUpdate = null;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    username: "verified_ig",
+                    followersCount: 5000,
+                    engagementRate: 3.5
+                })
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    pageId: "777",
+                    pageName: "Verified FB",
+                    username: "verified_fb",
+                    pageUrl: "https://facebook.com/verified_fb"
+                })
+            })
+        });
+
+        CreatorProfile.findOneAndUpdate = (_filter, update) => {
+            capturedUpdate = update.$set;
+            return {
+                populate: async () => ({
+                    toObject: () => ({
+                        user: { _id: testUserId, name: "Shivani", email: "s@example.com", role: "creator" },
+                        title: "Creator",
+                        socialLinks: {
+                            instagram: "https://instagram.com/verified_ig",
+                            facebook: "https://facebook.com/verified_fb",
+                            twitter: "https://x.com/updated",
+                            youtube: "https://youtube.com/@updated"
+                        }
+                    })
+                })
+            };
+        };
+
+        const clientPayload = {
+            title: "Updated Headline",
+            socialLinks: {
+                instagram: "https://instagram.com/spoofed",
+                facebook: "",
+                twitter: "https://x.com/updated",
+                youtube: "https://youtube.com/@updated"
+            },
+            "socialLinks.instagram": "https://instagram.com/dot_spoofed",
+            "socialLinks.facebook": "https://facebook.com/dot_spoofed"
+        };
+
+        const result = await updateProfileService(testUserId, clientPayload);
+
+        assert.strictEqual(capturedUpdate.title, "Updated Headline");
+        assert.strictEqual(capturedUpdate["socialLinks.instagram"], undefined);
+        assert.strictEqual(capturedUpdate["socialLinks.facebook"], undefined);
+        assert.strictEqual(capturedUpdate["socialLinks.twitter"], "https://x.com/updated");
+        assert.strictEqual(capturedUpdate["socialLinks.youtube"], "https://youtube.com/@updated");
+        assert.strictEqual(clientPayload.socialLinks.instagram, "https://instagram.com/spoofed");
+        assert.strictEqual(result.instagramConnection.status, "CONNECTED");
+        assert.strictEqual(result.facebookConnection.status, "CONNECTED");
+    });
+
+    await t.test("Case 14: updateProfileService protects IG & FB URLs even when account status is EXPIRED", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let capturedUpdate = null;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "EXPIRED",
+                    username: "expired_ig",
+                    followersCount: 1000,
+                    engagementRate: 2.1
+                })
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "EXPIRED",
+                    pageId: "888",
+                    pageName: "Expired Page",
+                    username: "expired_fb",
+                    pageUrl: "https://facebook.com/expired_fb"
+                })
+            })
+        });
+
+        CreatorProfile.findOneAndUpdate = (_filter, update) => {
+            capturedUpdate = update.$set;
+            return {
+                populate: async () => ({
+                    toObject: () => ({
+                        user: { _id: testUserId, name: "Shivani", email: "s@example.com", role: "creator" },
+                        socialLinks: {
+                            instagram: "https://instagram.com/expired_ig",
+                            facebook: "https://facebook.com/expired_fb",
+                            tiktok: "https://tiktok.com/@creator"
+                        }
+                    })
+                })
+            };
+        };
+
+        const result = await updateProfileService(testUserId, {
+            socialLinks: {
+                instagram: "",
+                facebook: "https://facebook.com/hijacked",
+                tiktok: "https://tiktok.com/@creator"
+            },
+            "socialLinks.facebook": ""
+        });
+
+        assert.strictEqual(capturedUpdate["socialLinks.instagram"], undefined);
+        assert.strictEqual(capturedUpdate["socialLinks.facebook"], undefined);
+        assert.strictEqual(capturedUpdate["socialLinks.tiktok"], "https://tiktok.com/@creator");
+        assert.strictEqual(result.instagramConnection.isExpired, true);
+        assert.strictEqual(result.facebookConnection.isExpired, true);
+    });
+
+    await t.test("Case 15: updateProfileService allows manual IG & FB URL editing and clearing when DISCONNECTED", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let capturedUpdate = null;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => null
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => null
+            })
+        });
+
+        CreatorProfile.findOneAndUpdate = (_filter, update) => {
+            capturedUpdate = update.$set;
+            return {
+                populate: async () => ({
+                    toObject: () => ({
+                        user: { _id: testUserId, name: "Shivani", email: "s@example.com", role: "creator" },
+                        socialLinks: {
+                            instagram: "https://instagram.com/manual_handle",
+                            facebook: "https://facebook.com/manual_page"
+                        }
+                    })
+                })
+            };
+        };
+
+        const result = await updateProfileService(testUserId, {
+            socialLinks: {
+                instagram: "https://instagram.com/manual_handle",
+                facebook: "https://facebook.com/manual_page"
+            }
+        });
+
+        assert.strictEqual(capturedUpdate["socialLinks.instagram"], "https://instagram.com/manual_handle");
+        assert.strictEqual(capturedUpdate["socialLinks.facebook"], "https://facebook.com/manual_page");
+        assert.strictEqual(result.instagramConnection, null);
+        assert.strictEqual(result.facebookConnection, null);
+    });
+
+    await t.test("Case 16: createProfileService enforces verified IG & FB URLs when linked and preserves manual links", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let createdDocPayload = null;
+
+        CreatorProfile.findOne = async () => null;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    username: "verified_creator",
+                    followersCount: 12000,
+                    engagementRate: 5.2
+                })
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "EXPIRED",
+                    pageId: "321",
+                    pageName: "Creator Page",
+                    username: "creatorpage",
+                    pageUrl: "https://facebook.com/creatorpage"
+                })
+            })
+        });
+
+        CreatorProfile.create = async (payload) => {
+            createdDocPayload = payload;
+            return {
+                ...payload,
+                populate: async () => payload
+            };
+        };
+
+        await createProfileService(testUserId, {
+            title: "Lifestyle Creator",
+            followerCount: 999999,
+            socialLinks: {
+                instagram: "https://instagram.com/fake",
+                facebook: "https://facebook.com/fake",
+                youtube: "https://youtube.com/@creator"
+            },
+            "socialLinks.facebook": "https://facebook.com/dot_fake"
+        });
+
+        assert.strictEqual(createdDocPayload.followerCount, 12000);
+        assert.strictEqual(createdDocPayload.engagementRate, 5.2);
+        assert.strictEqual(createdDocPayload.socialLinks.instagram, "https://instagram.com/verified_creator");
+        assert.strictEqual(createdDocPayload.socialLinks.facebook, "https://facebook.com/creatorpage");
+        assert.strictEqual(createdDocPayload.socialLinks.youtube, "https://youtube.com/@creator");
+        assert.strictEqual(createdDocPayload["socialLinks.facebook"], undefined);
+    });
+
+    await t.test("Case 17: completeOnboardingService protects linked IG & FB URLs on existing profile while allowing manual links when disconnected", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+
+        const mockExistingProfile = {
+            user: testUserId,
+            title: "Fashion Creator",
+            bio: "Bio",
+            category: "Fashion",
+            keywords: ["style"],
+            location: "Mumbai",
+            dob: new Date("1998-01-01"),
+            gender: "female",
+            languages: ["English"],
+            socialLinks: {
+                instagram: "https://instagram.com/old_value",
+                facebook: "https://facebook.com/old_value",
+                website: "https://creator.dev"
+            },
+            save: async () => mockExistingProfile,
+            populate: async () => mockExistingProfile
+        };
+
+        CreatorProfile.findOne = async () => mockExistingProfile;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    username: "verified_ig_onboard",
+                    followersCount: 4000,
+                    engagementRate: 4.1
+                })
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => null
+            })
+        });
+
+        await completeOnboardingService(testUserId, {
+            socialLinks: {
+                instagram: "https://instagram.com/client_attempt",
+                facebook: "https://facebook.com/manual_onboard_fb",
+                twitter: "https://x.com/onboard"
+            }
+        });
+
+        assert.strictEqual(mockExistingProfile.socialLinks.instagram, "https://instagram.com/verified_ig_onboard");
+        assert.strictEqual(mockExistingProfile.socialLinks.facebook, "https://facebook.com/manual_onboard_fb");
+        assert.strictEqual(mockExistingProfile.socialLinks.website, "https://creator.dev");
+        assert.strictEqual(mockExistingProfile.socialLinks.twitter, "https://x.com/onboard");
+        assert.strictEqual(mockExistingProfile.isOnboarded, true);
+    });
+
+    await t.test("Case 18: completeOnboardingService new-profile path enforces verified IG & FB URLs when linked", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let createdPayload = null;
+
+        CreatorProfile.findOne = async () => null;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "EXPIRED",
+                    username: "expired_onboard_ig",
+                    followersCount: 850,
+                    engagementRate: 3.2
+                })
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    pageId: "654",
+                    pageName: "Onboard Studio",
+                    username: "onboardstudio",
+                    pageUrl: "https://facebook.com/onboardstudio"
+                })
+            })
+        });
+
+        CreatorProfile.create = async (payload) => {
+            createdPayload = {
+                ...payload,
+                save: async () => createdPayload,
+                populate: async () => createdPayload
+            };
+            return createdPayload;
+        };
+
+        await completeOnboardingService(testUserId, {
+            title: "Tech Reviewer",
+            bio: "Reviews",
+            category: "Tech",
+            keywords: ["gadgets"],
+            location: "Pune",
+            dob: "1997-05-15",
+            gender: "male",
+            languages: ["English"],
+            socialLinks: {
+                instagram: "https://instagram.com/spoof_onboard",
+                facebook: "",
+                youtube: "https://youtube.com/@tech"
+            }
+        });
+
+        assert.strictEqual(createdPayload.socialLinks.instagram, "https://instagram.com/expired_onboard_ig");
+        assert.strictEqual(createdPayload.socialLinks.facebook, "https://facebook.com/onboardstudio");
+        assert.strictEqual(createdPayload.socialLinks.youtube, "https://youtube.com/@tech");
+        assert.strictEqual(createdPayload.isOnboarded, true);
     });
 });

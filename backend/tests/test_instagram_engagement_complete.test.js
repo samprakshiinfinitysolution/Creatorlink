@@ -12,13 +12,16 @@ import {
     getConnectedInstagramAccount,
     refreshInstagramAccountMetrics,
     reconcilePendingProfileSync,
+    processInstagramOAuthCallback,
     classifyMetaError,
     handleMetaGraphApiError,
     isTransactionUnsupportedError,
     activeSyncLocks
 } from "../src/modules/creator/instagram/instagram.service.js";
 import { encryptToken } from "../src/utils/helpers/encryption.helper.js";
+import { generateOAuthState } from "../src/modules/creator/instagram/instagramOAuthState.helper.js";
 import InstagramAccount from "../src/modules/creator/instagram/instagram.model.js";
+import InstagramOAuthState from "../src/modules/creator/instagram/instagramOAuthState.model.js";
 import CreatorProfile from "../src/modules/creator/profile/profile.model.js";
 
 test("Scenario 1: Correct ER calculation matching formula and specification", () => {
@@ -153,7 +156,7 @@ test("Scenario 7 & 8: Successful persistence updates InstagramAccount and Creato
             }
         });
 
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         // InstagramAccount verification
         assert.equal(igUpdated.engagementRate, 5.5);
         assert.equal(igUpdated.averageLikes, 500);
@@ -253,7 +256,7 @@ test("Scenario 9B: New Instagram connection - CreatorProfile failure preserves t
         });
 
         // 1. Connection still succeeds and preserves OAuth redirect flow
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.ok(result.redirectUrl.includes("instagram=success"));
 
         // 2. Token and identity are safely persisted in InstagramAccount
@@ -308,7 +311,7 @@ test("Scenario 9C: Existing account reconnection - CreatorProfile failure preser
             }
         });
 
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.equal(persistedSet.status, "CONNECTED");
         assert.equal(persistedSet.followersCount, 12000);
         assert.equal(persistedSet.needsProfileSync, true);
@@ -454,7 +457,7 @@ test("Scenario 10: Media API network failure preserves previously saved metrics"
             engagementMetrics: null
         });
 
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         // Follower count is updated
         assert.equal(igSetPayload.followersCount, 12000);
         assert.equal(profileSetPayload.followerCount, 12000);
@@ -570,7 +573,7 @@ test("Scenario 13: Reconnection updates metrics correctly", async () => {
             }
         });
 
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.equal(persistedIg.status, "CONNECTED");
         assert.equal(persistedIg.engagementRate, 6.25);
         assert.equal(persistedProfile.engagementRate, 6.25);
@@ -708,7 +711,7 @@ test("Scenario 15B: In standalone refresh, born-dirty strategy preserves fresh m
         const result = await refreshInstagramAccountMetrics(creatorId);
 
         // Forward recovery: returns fresh metrics and tracks needsProfileSync: true
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.equal(result.account.needsProfileSync, true);
         assert.equal(result.account.followersCount, 10000);
         assert.equal(result.account.mediaCount, 55);
@@ -790,7 +793,7 @@ test("Scenario 15C: In standalone refresh, conditional clear removes needsProfil
         };
 
         const result = await refreshInstagramAccountMetrics(creatorId);
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.equal(result.account.needsProfileSync, false);
 
         // Verify clear query was bound to the exact syncVersion (3)
@@ -1013,7 +1016,7 @@ test("Scenario 25: persistInstagramConnection handles confirmed unsupported-topo
             }
         });
 
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.ok(result.redirectUrl.includes("instagram=success"));
         assert.equal(fallbackExecutedWithoutSession, true);
         assert.equal(attempts, 2); // 1 failed session attempt + 1 successful fallback attempt
@@ -1158,7 +1161,7 @@ test("Scenario 27: refreshInstagramAccountMetrics handles confirmed unsupported-
         InstagramAccount.updateOne = async () => ({ acknowledged: true, modifiedCount: 1 });
 
         const result = await refreshInstagramAccountMetrics(creatorId);
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.equal(fallbackExecutedWithoutSession, true);
         assert.equal(attempts, 2);
         assert.equal(result.account.syncVersion, 2);
@@ -1241,7 +1244,7 @@ test("Scenario 28: Standalone born-dirty strategy sets needsProfileSync: true up
         };
 
         const result = await refreshInstagramAccountMetrics(creatorId);
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
 
         // Verify born-dirty: initial write had needsProfileSync: true
         assert.equal(primaryWriteSet.needsProfileSync, true);
@@ -1321,7 +1324,7 @@ test("Scenario 29: Standalone born-dirty leaves needsProfileSync: true intact if
         };
 
         const result = await refreshInstagramAccountMetrics(creatorId);
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.equal(result.account.needsProfileSync, true);
         assert.equal(updateOneCalled, false); // No secondary write was needed to mark it dirty!
     } finally {
@@ -1440,7 +1443,7 @@ test("Scenario 31: Monotonic version increment increments syncVersion on each fr
         InstagramAccount.updateOne = async () => ({ acknowledged: true, modifiedCount: 1 });
 
         const result = await refreshInstagramAccountMetrics(creatorId);
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.equal(incApplied, true);
         assert.equal(result.account.syncVersion, 8);
     } finally {
@@ -1504,7 +1507,7 @@ test("Scenario 32: Missing CreatorProfile in transaction mode sets needsProfileS
             }
         });
 
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.equal(flagUpdatedInSession, true);
     } finally {
         Object.defineProperty(mongoose.connection, "readyState", { value: originalReadyState, configurable: true });
@@ -1664,7 +1667,7 @@ test("Scenario 35: Successful API response with zero eligible posts marks metric
         const result = await refreshInstagramAccountMetrics(creatorId);
 
         // Verification: metrics marked unavailable, NOT preserving stale 8.5% ER
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         assert.equal(result.account.engagementRate, null);
         assert.equal(result.account.averageLikes, null);
         assert.equal(result.account.averageComments, null);
@@ -1815,7 +1818,7 @@ test("Scenario 37: OAuth connect with 0 eligible posts marks engagement unavaila
             engagementMetrics: zeroPostMetrics
         });
 
-        assert.equal(result.success, true);
+        assert.equal(result.success, true, result.redirectUrl);
         // Engagement metrics are explicitly marked null (unavailable), NOT omitted, NOT stale
         assert.equal(igSetPayload.engagementRate, null);
         assert.equal(igSetPayload.averageLikes, null);
@@ -1868,5 +1871,462 @@ test("Scenario 38: reconcilePendingProfileSync synchronizes null engagementRate 
         InstagramAccount.findOne = originalFindOne;
         CreatorProfile.findOneAndUpdate = originalProfileFindOneAndUpdate;
         InstagramAccount.updateOne = originalUpdateOne;
+    }
+});
+
+// =========================================================================
+// Problem 5 Regression Suite: Account Switch Engagement Isolation
+// =========================================================================
+
+const createStatefulInstagramStore = (creatorId, initialAccount, initialProfile) => {
+    let igDoc = initialAccount ? { ...initialAccount } : null;
+    let profileDoc = initialProfile ? { ...initialProfile } : null;
+
+    const origIgFindOne = InstagramAccount.findOne;
+    const origIgFindOneAndUpdate = InstagramAccount.findOneAndUpdate;
+    const origIgUpdateOne = InstagramAccount.updateOne;
+    const origProfileFindOneAndUpdate = CreatorProfile.findOneAndUpdate;
+    const origProfileExists = CreatorProfile.exists;
+
+    InstagramAccount.findOne = async (query = {}) => {
+        if (!igDoc) return null;
+        if (query.creator?.$ne && igDoc.creator.toString() === query.creator.$ne.toString()) {
+            return null;
+        }
+        if (query.instagramUserId && igDoc.instagramUserId !== query.instagramUserId) {
+            return null;
+        }
+        if (query.creator && typeof query.creator !== "object" && igDoc.creator.toString() !== query.creator.toString()) {
+            return null;
+        }
+        if (query.status && igDoc.status !== query.status) {
+            return null;
+        }
+        return { ...igDoc };
+    };
+
+    InstagramAccount.findOneAndUpdate = async (filter, update) => {
+        const nextVersion = (igDoc?.syncVersion || 0) + (update.$inc?.syncVersion || 0);
+        igDoc = {
+            ...(igDoc || { creator: filter.creator }),
+            ...(update.$set || {}),
+            syncVersion: nextVersion
+        };
+        return { ...igDoc };
+    };
+
+    InstagramAccount.updateOne = async (filter, update) => {
+        if (!igDoc) return { modifiedCount: 0 };
+        if (filter.syncVersion !== undefined && igDoc.syncVersion !== filter.syncVersion) {
+            return { modifiedCount: 0 };
+        }
+        if (filter.needsProfileSync !== undefined && igDoc.needsProfileSync !== filter.needsProfileSync) {
+            return { modifiedCount: 0 };
+        }
+        igDoc = { ...igDoc, ...(update.$set || {}) };
+        return { acknowledged: true, modifiedCount: 1 };
+    };
+
+    CreatorProfile.findOneAndUpdate = async (filter, update) => {
+        if (!profileDoc) return null;
+        profileDoc = { ...profileDoc, ...(update.$set || {}) };
+        return { ...profileDoc };
+    };
+
+    CreatorProfile.exists = async () => (profileDoc ? { _id: profileDoc._id || "prof_1" } : null);
+
+    return {
+        getIgDoc: () => igDoc,
+        getProfileDoc: () => profileDoc,
+        restore: () => {
+            InstagramAccount.findOne = origIgFindOne;
+            InstagramAccount.findOneAndUpdate = origIgFindOneAndUpdate;
+            InstagramAccount.updateOne = origIgUpdateOne;
+            CreatorProfile.findOneAndUpdate = origProfileFindOneAndUpdate;
+            CreatorProfile.exists = origProfileExists;
+        }
+    };
+};
+
+test("Scenario 39 (Problem 5): Account A -> Account B with successful engagement fetch saves only Account B metrics", async () => {
+    const creatorId = "507f1f77bcf86cd799439051";
+    const store = createStatefulInstagramStore(
+        creatorId,
+        {
+            _id: "ig_doc_1",
+            creator: creatorId,
+            instagramUserId: "ig_account_A",
+            username: "account_a",
+            status: "DISCONNECTED",
+            followersCount: 10000,
+            mediaCount: 40,
+            engagementRate: 8.5,
+            averageLikes: 800,
+            averageComments: 50,
+            engagementPostCount: 12,
+            engagementLastSyncedAt: new Date("2026-10-01T00:00:00Z"),
+            syncVersion: 1
+        },
+        {
+            _id: "prof_1",
+            user: creatorId,
+            followerCount: null,
+            engagementRate: null,
+            instagramSyncVersion: 0
+        }
+    );
+
+    try {
+        const accountBMetrics = calculateInstagramEngagement(
+            [
+                { id: "p1", like_count: 100, comments_count: 10 },
+                { id: "p2", like_count: 100, comments_count: 10 }
+            ],
+            5000
+        );
+        // Avg likes = 100, avg comments = 10 -> ER = (110 / 5000) * 100 = 2.2%
+        assert.equal(accountBMetrics.isAvailable, true);
+
+        const result = await persistInstagramConnection({
+            creatorId,
+            tokenData: { accessToken: "valid_token_b", expiresIn: 3600 },
+            profileData: {
+                instagramUserId: "ig_account_B",
+                username: "account_b",
+                followersCount: 5000,
+                mediaCount: 20
+            },
+            engagementMetrics: accountBMetrics
+        });
+
+        assert.equal(result.success, true, result.redirectUrl);
+        const savedIg = store.getIgDoc();
+        const savedProfile = store.getProfileDoc();
+
+        assert.equal(savedIg.instagramUserId, "ig_account_B");
+        assert.equal(savedIg.username, "account_b");
+        assert.equal(savedIg.engagementRate, 2.2);
+        assert.equal(savedIg.averageLikes, 100);
+        assert.equal(savedIg.averageComments, 10);
+        assert.equal(savedIg.engagementPostCount, 2);
+        assert.equal(savedProfile.engagementRate, 2.2);
+        assert.equal(savedProfile.followerCount, 5000);
+    } finally {
+        store.restore();
+    }
+});
+
+test("Scenario 40 (Problem 5): Account A -> Account B with media fetch failure clears old Account A metrics on both InstagramAccount and CreatorProfile", async () => {
+    const creatorId = "507f1f77bcf86cd799439052";
+    const store = createStatefulInstagramStore(
+        creatorId,
+        {
+            _id: "ig_doc_2",
+            creator: creatorId,
+            instagramUserId: "ig_account_A",
+            username: "account_a",
+            status: "DISCONNECTED",
+            followersCount: 15000,
+            mediaCount: 60,
+            engagementRate: 7.2,
+            averageLikes: 980,
+            averageComments: 100,
+            engagementPostCount: 12,
+            engagementLastSyncedAt: new Date("2026-10-01T00:00:00Z"),
+            syncVersion: 2
+        },
+        {
+            _id: "prof_2",
+            user: creatorId,
+            followerCount: 15000,
+            engagementRate: 7.2,
+            instagramSyncVersion: 2
+        }
+    );
+
+    const origOAuthCreate = InstagramOAuthState.create;
+    const origOAuthFindOneAndUpdate = InstagramOAuthState.findOneAndUpdate;
+    const origFetch = global.fetch;
+    const origEnv = { ...process.env };
+
+    process.env.META_APP_ID = "test_app_id";
+    process.env.META_APP_SECRET = "test_app_secret";
+    process.env.META_REDIRECT_URI = "http://localhost:5000/api/creator/instagram/callback";
+    process.env.ACCESS_TOKEN_SECRET = "test-access-token-secret-32-chars-long";
+
+    try {
+        // Test through processInstagramOAuthCallback with mocked Meta API where /media returns 500
+        let createdStateRecord = null;
+        InstagramOAuthState.create = async (doc) => {
+            createdStateRecord = doc;
+            return doc;
+        };
+        InstagramOAuthState.findOneAndUpdate = async (filter) => {
+            if (createdStateRecord && filter.nonceHash === createdStateRecord.nonceHash) {
+                return {
+                    ...createdStateRecord,
+                    origin: "settings",
+                    isConsumed: true
+                };
+            }
+            return null;
+        };
+
+        const validState = await generateOAuthState(creatorId, "settings");
+
+        global.fetch = async (url) => {
+            const urlStr = url.toString();
+            if (urlStr.includes("/oauth/access_token")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ access_token: "long_tok_b", expires_in: 5184000 })
+                };
+            }
+            if (urlStr.includes("/assigned_instagram_accounts")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        data: [{ id: "ig_account_B", username: "account_b" }]
+                    })
+                };
+            }
+            if (urlStr.includes("/media")) {
+                return {
+                    ok: false,
+                    status: 500,
+                    json: async () => ({ error: { message: "Temporary Meta media error", code: 2 } })
+                };
+            }
+            if (urlStr.includes("ig_account_B")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        id: "ig_account_B",
+                        username: "account_b",
+                        account_type: "BUSINESS",
+                        followers_count: 8000,
+                        media_count: 35
+                    })
+                };
+            }
+            throw new Error(`Unexpected URL: ${urlStr}`);
+        };
+
+        const result = await processInstagramOAuthCallback({
+            code: "oauth_code_b",
+            state: validState
+        });
+
+        assert.equal(result.success, true, result.redirectUrl);
+        assert.equal(result.engagement, null);
+
+        const savedIg = store.getIgDoc();
+        const savedProfile = store.getProfileDoc();
+
+        assert.equal(savedIg.instagramUserId, "ig_account_B");
+        assert.equal(savedIg.engagementRate, null);
+        assert.equal(savedIg.averageLikes, null);
+        assert.equal(savedIg.averageComments, null);
+        assert.equal(savedIg.engagementPostCount, null);
+        assert.equal(savedIg.engagementLastSyncedAt, null);
+
+        assert.equal(savedProfile.followerCount, 8000);
+        assert.equal(savedProfile.engagementRate, null);
+    } finally {
+        InstagramOAuthState.create = origOAuthCreate;
+        InstagramOAuthState.findOneAndUpdate = origOAuthFindOneAndUpdate;
+        global.fetch = origFetch;
+        process.env = origEnv;
+        store.restore();
+    }
+});
+
+test("Scenario 41 (Problem 5): Account A -> Account B with no eligible media does not retain old engagement metrics", async () => {
+    const creatorId = "507f1f77bcf86cd799439053";
+    const store = createStatefulInstagramStore(
+        creatorId,
+        {
+            _id: "ig_doc_3",
+            creator: creatorId,
+            instagramUserId: "ig_account_A",
+            username: "account_a",
+            status: "EXPIRED",
+            followersCount: 12000,
+            mediaCount: 30,
+            engagementRate: 6.4,
+            averageLikes: 700,
+            averageComments: 68,
+            engagementPostCount: 12,
+            engagementLastSyncedAt: new Date("2026-10-01T00:00:00Z"),
+            syncVersion: 3
+        },
+        {
+            _id: "prof_3",
+            user: creatorId,
+            followerCount: 12000,
+            engagementRate: 6.4,
+            instagramSyncVersion: 3
+        }
+    );
+
+    try {
+        const emptyMetrics = calculateInstagramEngagement([], 4200);
+        assert.equal(emptyMetrics.isAvailable, false);
+
+        const result = await persistInstagramConnection({
+            creatorId,
+            tokenData: { accessToken: "valid_token_b", expiresIn: 3600 },
+            profileData: {
+                instagramUserId: "ig_account_B",
+                username: "account_b_empty",
+                followersCount: 4200,
+                mediaCount: 0
+            },
+            engagementMetrics: emptyMetrics
+        });
+
+        assert.equal(result.success, true, result.redirectUrl);
+        const savedIg = store.getIgDoc();
+        const savedProfile = store.getProfileDoc();
+
+        assert.equal(savedIg.instagramUserId, "ig_account_B");
+        assert.equal(savedIg.engagementRate, null);
+        assert.equal(savedIg.averageLikes, null);
+        assert.equal(savedIg.averageComments, null);
+        assert.equal(savedIg.engagementPostCount, 0);
+        assert.equal(savedProfile.engagementRate, null);
+        assert.equal(savedProfile.followerCount, 4200);
+    } finally {
+        store.restore();
+    }
+});
+
+test("Scenario 42 (Problem 5): Account A -> same Account A reconnect with temporary media failure preserves existing valid metrics (even if username changed)", async () => {
+    const creatorId = "507f1f77bcf86cd799439054";
+    const previousSyncDate = new Date("2026-10-15T12:00:00Z");
+    const store = createStatefulInstagramStore(
+        creatorId,
+        {
+            _id: "ig_doc_4",
+            creator: creatorId,
+            instagramUserId: "ig_account_A",
+            username: "account_a_old_handle",
+            status: "EXPIRED",
+            followersCount: 18000,
+            mediaCount: 75,
+            engagementRate: 5.75,
+            averageLikes: 950,
+            averageComments: 85,
+            engagementPostCount: 12,
+            engagementLastSyncedAt: previousSyncDate,
+            syncVersion: 4
+        },
+        {
+            _id: "prof_4",
+            user: creatorId,
+            followerCount: 18000,
+            engagementRate: 5.75,
+            instagramSyncVersion: 4
+        }
+    );
+
+    try {
+        const result = await persistInstagramConnection({
+            creatorId,
+            tokenData: { accessToken: "reconnected_token_a", expiresIn: 5184000 },
+            profileData: {
+                instagramUserId: "ig_account_A",
+                username: "account_a_renamed_handle",
+                followersCount: 18500,
+                mediaCount: 78
+            },
+            engagementMetrics: null // Temporary media fetch failure
+        });
+
+        assert.equal(result.success, true, result.redirectUrl);
+        const savedIg = store.getIgDoc();
+        const savedProfile = store.getProfileDoc();
+
+        assert.equal(savedIg.instagramUserId, "ig_account_A");
+        assert.equal(savedIg.username, "account_a_renamed_handle");
+        assert.equal(savedIg.engagementRate, 5.75);
+        assert.equal(savedIg.averageLikes, 950);
+        assert.equal(savedIg.averageComments, 85);
+        assert.equal(savedIg.engagementPostCount, 12);
+        assert.equal(savedIg.engagementLastSyncedAt, previousSyncDate);
+        assert.equal(savedProfile.engagementRate, 5.75);
+        assert.equal(savedProfile.followerCount, 18500);
+    } finally {
+        store.restore();
+    }
+});
+
+test("Scenario 43 (Problem 5): Account A -> same Account A successful reconnect/refresh updates metrics normally", async () => {
+    const creatorId = "507f1f77bcf86cd799439055";
+    const store = createStatefulInstagramStore(
+        creatorId,
+        {
+            _id: "ig_doc_5",
+            creator: creatorId,
+            instagramUserId: "ig_account_A",
+            username: "account_a",
+            status: "DISCONNECTED",
+            followersCount: 10000,
+            mediaCount: 50,
+            engagementRate: 3.1,
+            averageLikes: 280,
+            averageComments: 30,
+            engagementPostCount: 12,
+            engagementLastSyncedAt: new Date("2026-10-01T00:00:00Z"),
+            syncVersion: 5
+        },
+        {
+            _id: "prof_5",
+            user: creatorId,
+            followerCount: null,
+            engagementRate: null,
+            instagramSyncVersion: 5
+        }
+    );
+
+    try {
+        const refreshedMetrics = calculateInstagramEngagement(
+            [
+                { id: "m1", like_count: 500, comments_count: 50 },
+                { id: "m2", like_count: 500, comments_count: 50 }
+            ],
+            11000
+        );
+        // Avg likes = 500, avg comments = 50 -> ER = (550 / 11000) * 100 = 5.0%
+        assert.equal(refreshedMetrics.engagementRate, 5);
+
+        const result = await persistInstagramConnection({
+            creatorId,
+            tokenData: { accessToken: "fresh_token_a", expiresIn: 5184000 },
+            profileData: {
+                instagramUserId: "ig_account_A",
+                username: "account_a",
+                followersCount: 11000,
+                mediaCount: 55
+            },
+            engagementMetrics: refreshedMetrics
+        });
+
+        assert.equal(result.success, true, result.redirectUrl);
+        const savedIg = store.getIgDoc();
+        const savedProfile = store.getProfileDoc();
+
+        assert.equal(savedIg.instagramUserId, "ig_account_A");
+        assert.equal(savedIg.engagementRate, 5);
+        assert.equal(savedIg.averageLikes, 500);
+        assert.equal(savedIg.averageComments, 50);
+        assert.equal(savedIg.engagementPostCount, 2);
+        assert.equal(savedProfile.engagementRate, 5);
+        assert.equal(savedProfile.followerCount, 11000);
+    } finally {
+        store.restore();
     }
 });

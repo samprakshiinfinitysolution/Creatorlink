@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import CreatorSidebar from "@/components/creator/dashboard/CreatorSidebar";
 import CreatorHeader from "@/components/creator/dashboard/CreatorHeader";
@@ -15,6 +16,7 @@ import { updateAuthUserName } from "@/redux/auth/auth_slice";
 import { uploadSingleImageApi } from "@/lib/upload";
 import axiosInstance from "@/lib/axios";
 import ProfileVerificationStatusCard from "@/components/common/ProfileVerificationStatusCard";
+import FacebookPageSelectionModal from "@/components/creator/profile/FacebookPageSelectionModal";
 
 // =========================================================
 // HELPER FOR INITIALS & DATE
@@ -26,6 +28,40 @@ function getCreatorDisplayInitial(name) {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
   return "CR";
+}
+
+function resolveVerifiedInstagramUrl(instagramAccount, profileConnection) {
+  const activeSource =
+    instagramAccount && instagramAccount.status !== "DISCONNECTED"
+      ? instagramAccount
+      : profileConnection && profileConnection.status !== "DISCONNECTED"
+        ? profileConnection
+        : null;
+  const username = activeSource?.username;
+  if (typeof username === "string" && username.trim()) {
+    return `https://instagram.com/${username.trim()}`;
+  }
+  return "";
+}
+
+function resolveVerifiedFacebookUrl(facebookAccount, profileConnection) {
+  const activeSource =
+    facebookAccount && facebookAccount.status !== "DISCONNECTED"
+      ? facebookAccount
+      : profileConnection && profileConnection.status !== "DISCONNECTED"
+        ? profileConnection
+        : null;
+  if (!activeSource) return "";
+  if (typeof activeSource.pageUrl === "string" && activeSource.pageUrl.trim()) {
+    return activeSource.pageUrl.trim();
+  }
+  if (typeof activeSource.username === "string" && activeSource.username.trim()) {
+    return `https://facebook.com/${activeSource.username.trim()}`;
+  }
+  if (typeof activeSource.pageId === "string" && activeSource.pageId.trim()) {
+    return `https://facebook.com/${activeSource.pageId.trim()}`;
+  }
+  return "";
 }
 
 function formatJoinedDate(dateStr) {
@@ -44,6 +80,40 @@ function formatNumber(num) {
   if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
   if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, "")}K`;
   return new Intl.NumberFormat("en-IN").format(num);
+}
+
+function formatSocialMetricCount(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "N/A";
+  return formatNumber(value);
+}
+
+function formatSyncDateWithTime(dateValue) {
+  if (!dateValue) return "Not synced yet";
+  const date = new Date(dateValue);
+  const time = date.getTime();
+  if (!Number.isFinite(time) || isNaN(time) || time <= 0) {
+    return "Not synced yet";
+  }
+
+  try {
+    const formattedDate = new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(date);
+
+    const formattedTime = new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    })
+      .format(date)
+      .toLowerCase();
+
+    return `Last synced: ${formattedDate}, ${formattedTime}`;
+  } catch {
+    return "Not synced yet";
+  }
 }
 
 // =========================================================
@@ -466,6 +536,103 @@ function StarIcon({ className = "w-4 h-4", filled = true }) {
   );
 }
 
+function SyncArrowsIcon({ className = "w-3.5 h-3.5" }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+    </svg>
+  );
+}
+
+function ClockIcon({ className = "w-3.5 h-3.5" }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+  );
+}
+
+function AlertCircleIcon({ className = "w-4 h-4" }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+    </svg>
+  );
+}
+
+function LayersIcon({ className = "w-4 h-4" }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3" />
+    </svg>
+  );
+}
+
+function SocialAvatar({ url, alt, fallbackIcon, className = "w-11 h-11 rounded-xl" }) {
+  const [failedUrl, setFailedUrl] = useState(null);
+  const cleanUrl = typeof url === "string" ? url.trim() : "";
+  const showImage = Boolean(cleanUrl) && failedUrl !== cleanUrl;
+
+  if (showImage) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={cleanUrl}
+        alt={alt}
+        onError={() => setFailedUrl(cleanUrl)}
+        className={`${className} object-cover shrink-0 border border-border-theme bg-surface-muted`}
+      />
+    );
+  }
+
+  return fallbackIcon;
+}
+
+function CreatorProfileSearchParamsBridge({ onOAuthQuery }) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const lastProcessedQueryRef = useRef("");
+
+  useEffect(() => {
+    if (!searchParams) return;
+
+    const instagramStatus = searchParams.get("instagram");
+    const facebookStatus = searchParams.get("facebook");
+    const requestedTab = searchParams.get("tab");
+
+    if (!instagramStatus && !facebookStatus && requestedTab !== "social") {
+      return;
+    }
+
+    const currentQueryKey = searchParams.toString();
+    if (lastProcessedQueryRef.current === currentQueryKey) return;
+    lastProcessedQueryRef.current = currentQueryKey;
+
+    onOAuthQuery({
+      instagramStatus,
+      facebookStatus,
+      requestedTab,
+      username: searchParams.get("username"),
+      message: searchParams.get("message"),
+      ticket: searchParams.get("ticket"),
+    });
+
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("instagram");
+    params.delete("facebook");
+    params.delete("username");
+    params.delete("message");
+    params.delete("ticket");
+    params.delete("tab");
+    const newQuery = params.toString();
+    const cleanUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
+    router.replace(cleanUrl, { scroll: false });
+  }, [searchParams, router, pathname, onOAuthQuery]);
+
+  return null;
+}
+
 // =========================================================
 // ONBOARDING & PROFILE CONSTANTS (SHARED TAXONOMY)
 // =========================================================
@@ -715,6 +882,7 @@ function CreatorAvatarPreview({
 // =========================================================
 export default function CreatorProfile() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("profile");
   const [isEditing, setIsEditing] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [saveError, setSaveError] = useState("");
@@ -724,7 +892,40 @@ export default function CreatorProfile() {
   const [initialFetchDone, setInitialFetchDone] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
   const [lastFetchError, setLastFetchError] = useState("");
+
+  // Instagram Social Presence state
   const [instagramAccount, setInstagramAccount] = useState(null);
+  const [isLoadingInstagram, setIsLoadingInstagram] = useState(true);
+  const [isConnectingInstagram, setIsConnectingInstagram] = useState(false);
+  const [isRefreshingInstagram, setIsRefreshingInstagram] = useState(false);
+  const [isDisconnectingInstagram, setIsDisconnectingInstagram] = useState(false);
+  const [instagramFeedback, setInstagramFeedback] = useState(null);
+
+  // Instagram multiple-account selection modal state (when OAuth yields >1 IG accounts)
+  const [igSelectionOpen, setIgSelectionOpen] = useState(false);
+  const [igSelectableAccounts, setIgSelectableAccounts] = useState([]);
+  const [igSelectedAccountId, setIgSelectedAccountId] = useState("");
+  const [igSelectionTicket, setIgSelectionTicket] = useState(null);
+  const [isLoadingIgAccounts, setIsLoadingIgAccounts] = useState(false);
+  const [isSelectingIgAccount, setIsSelectingIgAccount] = useState(false);
+  const [igSelectionError, setIgSelectionError] = useState(null);
+
+  // Facebook Social Presence state
+  const [facebookAccount, setFacebookAccount] = useState(null);
+  const [isLoadingFacebook, setIsLoadingFacebook] = useState(true);
+  const [isConnectingFacebook, setIsConnectingFacebook] = useState(false);
+  const [isRefreshingFacebook, setIsRefreshingFacebook] = useState(false);
+  const [isDisconnectingFacebook, setIsDisconnectingFacebook] = useState(false);
+  const [facebookFeedback, setFacebookFeedback] = useState(null);
+
+  // Facebook multiple-Page selection modal state
+  const [fbSelectionModalOpen, setFbSelectionModalOpen] = useState(false);
+  const [fbSelectablePages, setFbSelectablePages] = useState([]);
+  const [fbSelectedPageId, setFbSelectedPageId] = useState("");
+  const [fbSelectionTicket, setFbSelectionTicket] = useState(null);
+  const [isLoadingFbPages, setIsLoadingFbPages] = useState(false);
+  const [isSelectingFbPage, setIsSelectingFbPage] = useState(false);
+  const [fbSelectionError, setFbSelectionError] = useState(null);
 
   const fileInputRef = useRef(null);
 
@@ -737,17 +938,433 @@ export default function CreatorProfile() {
     (state) => state.creatorWorkspace || {}
   );
 
-  // Fetch connected Instagram account status for protection of social metrics
-  useEffect(() => {
-    axiosInstance
+  // Fetch connected Instagram account status
+  const fetchConnectedInstagramAccount = useCallback(() => {
+    return axiosInstance
       .get("/creator/instagram/account")
       .then((res) => {
-        if (res.data?.data?.account) {
-          setInstagramAccount(res.data.data.account);
+        const account = res.data?.data?.account;
+        if (account && account.status !== "DISCONNECTED") {
+          setInstagramAccount(account);
+        } else {
+          setInstagramAccount(null);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setInstagramAccount(null);
+      })
+      .finally(() => {
+        setIsLoadingInstagram(false);
+      });
   }, []);
+
+  // Fetch connected Facebook Page details
+  const fetchConnectedFacebookAccount = useCallback(() => {
+    return axiosInstance
+      .get("/creator/facebook/account")
+      .then((res) => {
+        const account = res.data?.data?.account;
+        if (account && account.status !== "DISCONNECTED") {
+          setFacebookAccount(account);
+        } else {
+          setFacebookAccount(null);
+        }
+      })
+      .catch(() => {
+        setFacebookAccount(null);
+      })
+      .finally(() => {
+        setIsLoadingFacebook(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    fetchConnectedInstagramAccount();
+    fetchConnectedFacebookAccount();
+  }, [fetchConnectedInstagramAccount, fetchConnectedFacebookAccount]);
+
+  // Handle OAuth callback query parameters returning to Profile -> Social Presence
+  const handleOAuthQuery = useCallback(
+    ({ instagramStatus, facebookStatus, requestedTab, username, message, ticket }) => {
+      setIsEditing(false);
+      setActiveTab("social");
+
+      if (instagramStatus) {
+        if (instagramStatus === "success") {
+          const rawUser = username?.trim();
+          const displayUser = rawUser
+            ? rawUser.startsWith("@")
+              ? rawUser
+              : `@${rawUser}`
+            : null;
+          setInstagramFeedback({
+            type: "success",
+            message: displayUser
+              ? `Instagram account ${displayUser} connected successfully!`
+              : "Instagram account connected successfully!",
+          });
+          fetchConnectedInstagramAccount();
+          dispatch(getCreatorProfile());
+        } else if (instagramStatus === "cancelled") {
+          setInstagramFeedback({
+            type: "warning",
+            message: "Instagram connection was cancelled. No changes were made.",
+          });
+        } else if (instagramStatus === "multiple_accounts") {
+          if (ticket) {
+            setIgSelectionTicket(ticket);
+            setIgSelectedAccountId("");
+            setIgSelectableAccounts([]);
+            setIgSelectionError(null);
+            setIsLoadingIgAccounts(true);
+            setIgSelectionOpen(true);
+            setInstagramFeedback(null);
+
+            axiosInstance
+              .post("/creator/instagram/pending-accounts", { ticket })
+              .then((res) => {
+                const accounts = res.data?.data?.accounts;
+                if (Array.isArray(accounts) && accounts.length > 0) {
+                  setIgSelectableAccounts(accounts);
+                } else {
+                  setIgSelectionOpen(false);
+                  setInstagramFeedback({
+                    type: "warning",
+                    message: "No eligible Instagram accounts were found in this session. Please reconnect.",
+                  });
+                }
+              })
+              .catch((err) => {
+                setIgSelectionOpen(false);
+                setInstagramFeedback({
+                  type: "error",
+                  message:
+                    err.response?.data?.message ||
+                    "Failed to load eligible Instagram accounts. Please try reconnecting.",
+                });
+              })
+              .finally(() => {
+                setIsLoadingIgAccounts(false);
+              });
+          } else {
+            setInstagramFeedback({
+              type: "info",
+              message:
+                "Multiple Instagram Professional accounts were found. Please ensure only one account is linked or try connecting again.",
+            });
+          }
+        } else if (instagramStatus === "error") {
+          setInstagramFeedback({
+            type: "error",
+            message: message?.trim() || "Instagram authorization failed. Please try again.",
+          });
+        }
+      }
+
+      if (facebookStatus) {
+        if (facebookStatus === "connected") {
+          setFacebookFeedback({
+            type: "success",
+            message: "Facebook Page connected successfully!",
+          });
+          fetchConnectedFacebookAccount();
+          dispatch(getCreatorProfile());
+        } else if (facebookStatus === "cancelled") {
+          setFacebookFeedback({
+            type: "warning",
+            message: "Facebook Page connection was cancelled. No changes were made.",
+          });
+        } else if (facebookStatus === "multiple_pages") {
+          if (ticket) {
+            setFbSelectionTicket(ticket);
+            setFbSelectedPageId("");
+            setFbSelectablePages([]);
+            setFbSelectionError(null);
+            setIsLoadingFbPages(true);
+            setFbSelectionModalOpen(true);
+            setFacebookFeedback(null);
+
+            axiosInstance
+              .post("/creator/facebook/pending-accounts", { ticket })
+              .then((res) => {
+                const pages = res.data?.data?.pages || res.data?.data?.accounts;
+                if (Array.isArray(pages) && pages.length > 0) {
+                  setFbSelectablePages(pages);
+                } else {
+                  setFbSelectionModalOpen(false);
+                  setFacebookFeedback({
+                    type: "warning",
+                    message: "No eligible Facebook Pages were found in this selection session. Please reconnect.",
+                  });
+                }
+              })
+              .catch((err) => {
+                setFbSelectionModalOpen(false);
+                setFacebookFeedback({
+                  type: "error",
+                  message:
+                    err.response?.data?.message ||
+                    "Failed to load eligible Facebook Pages. Please try reconnecting.",
+                });
+              })
+              .finally(() => {
+                setIsLoadingFbPages(false);
+              });
+          } else {
+            setFacebookFeedback({
+              type: "error",
+              message: "Missing selection session ticket for Facebook Pages. Please try connecting again.",
+            });
+          }
+        } else if (facebookStatus === "error") {
+          setFacebookFeedback({
+            type: "error",
+            message: message?.trim() || "Facebook authorization failed. Please try again.",
+          });
+        }
+      }
+
+      if (requestedTab === "social") {
+        setActiveTab("social");
+      }
+    },
+    [dispatch, fetchConnectedInstagramAccount, fetchConnectedFacebookAccount]
+  );
+
+  // Instagram OAuth, sync, disconnect & selection handlers
+  const handleConnectInstagram = async () => {
+    setIsConnectingInstagram(true);
+    setInstagramFeedback(null);
+    try {
+      const res = await axiosInstance.get("/creator/instagram/connect?origin=profile");
+      const authUrl = res.data?.data?.authUrl;
+      if (!authUrl || typeof authUrl !== "string") {
+        throw new Error("Authorization URL was not returned by the server.");
+      }
+      window.location.href = authUrl;
+    } catch (err) {
+      setInstagramFeedback({
+        type: "error",
+        message:
+          err.response?.data?.message ||
+          err.message ||
+          "Failed to initiate Instagram connection. Please try again.",
+      });
+      setIsConnectingInstagram(false);
+    }
+  };
+
+  const handleRefreshInstagram = async () => {
+    if (isRefreshingInstagram || !instagramAccount) return;
+    setIsRefreshingInstagram(true);
+    setInstagramFeedback(null);
+    try {
+      const res = await axiosInstance.post("/creator/instagram/refresh");
+      const updatedAccount = res.data?.data?.account;
+      if (updatedAccount) {
+        setInstagramAccount(updatedAccount);
+      }
+      dispatch(getCreatorProfile());
+      setInstagramFeedback({
+        type: "success",
+        message: res.data?.message || "Instagram metrics refreshed successfully!",
+      });
+    } catch (err) {
+      setInstagramFeedback({
+        type: "error",
+        message:
+          err.response?.data?.message ||
+          "Failed to refresh Instagram metrics. Please try again later.",
+      });
+      if (err.response?.status === 401) {
+        fetchConnectedInstagramAccount();
+      }
+    } finally {
+      setIsRefreshingInstagram(false);
+    }
+  };
+
+  const handleDisconnectInstagram = async () => {
+    if (isDisconnectingInstagram || !instagramAccount) return;
+    setIsDisconnectingInstagram(true);
+    setInstagramFeedback(null);
+    try {
+      const res = await axiosInstance.post("/creator/instagram/disconnect");
+      setInstagramAccount(null);
+      dispatch(getCreatorProfile());
+      setInstagramFeedback({
+        type: "warning",
+        message: res.data?.message || "Instagram account disconnected.",
+      });
+    } catch (err) {
+      setInstagramFeedback({
+        type: "error",
+        message:
+          err.response?.data?.message ||
+          "Failed to disconnect Instagram account. Please try again.",
+      });
+    } finally {
+      setIsDisconnectingInstagram(false);
+    }
+  };
+
+  const handleConfirmInstagramSelection = async () => {
+    if (!igSelectionTicket || !igSelectedAccountId || isSelectingIgAccount) return;
+    setIsSelectingIgAccount(true);
+    setIgSelectionError(null);
+    try {
+      const res = await axiosInstance.post("/creator/instagram/select-account", {
+        ticket: igSelectionTicket,
+        selectedAccountId: igSelectedAccountId,
+        origin: "profile",
+      });
+      setIgSelectionOpen(false);
+      setIgSelectionTicket(null);
+      setIgSelectableAccounts([]);
+      setIgSelectedAccountId("");
+      const connectedUser = res.data?.data?.account?.username;
+      setInstagramFeedback({
+        type: "success",
+        message: connectedUser
+          ? `Instagram account @${connectedUser} connected successfully!`
+          : "Instagram account connected successfully!",
+      });
+      await fetchConnectedInstagramAccount();
+      dispatch(getCreatorProfile());
+    } catch (err) {
+      setIgSelectionError(
+        err.response?.data?.message ||
+          err.message ||
+          "Failed to connect the selected Instagram account. Please try again."
+      );
+    } finally {
+      setIsSelectingIgAccount(false);
+    }
+  };
+
+  // Facebook OAuth, sync, disconnect & Page selection handlers
+  const handleConnectFacebook = async () => {
+    setIsConnectingFacebook(true);
+    setFacebookFeedback(null);
+    try {
+      const res = await axiosInstance.get("/creator/facebook/connect?origin=profile");
+      const authUrl = res.data?.data?.authUrl;
+      if (!authUrl || typeof authUrl !== "string") {
+        throw new Error("Authorization URL was not returned by the server.");
+      }
+      window.location.href = authUrl;
+    } catch (err) {
+      setFacebookFeedback({
+        type: "error",
+        message:
+          err.response?.data?.message ||
+          err.message ||
+          "Failed to initiate Facebook Page connection. Please try again.",
+      });
+      setIsConnectingFacebook(false);
+    }
+  };
+
+  const handleRefreshFacebook = async () => {
+    if (isRefreshingFacebook || !facebookAccount) return;
+    setIsRefreshingFacebook(true);
+    setFacebookFeedback(null);
+    try {
+      const res = await axiosInstance.post("/creator/facebook/refresh");
+      const updatedAccount = res.data?.data?.account;
+      if (updatedAccount) {
+        setFacebookAccount(updatedAccount);
+      }
+      dispatch(getCreatorProfile());
+      setFacebookFeedback({
+        type: "success",
+        message: res.data?.message || "Facebook Page metrics refreshed successfully!",
+      });
+    } catch (err) {
+      setFacebookFeedback({
+        type: "error",
+        message:
+          err.response?.data?.message ||
+          "Failed to refresh Facebook Page metrics. Please try again later.",
+      });
+      if (err.response?.status === 401) {
+        fetchConnectedFacebookAccount();
+      }
+    } finally {
+      setIsRefreshingFacebook(false);
+    }
+  };
+
+  const handleDisconnectFacebook = async () => {
+    if (isDisconnectingFacebook || !facebookAccount) return;
+    setIsDisconnectingFacebook(true);
+    setFacebookFeedback(null);
+    try {
+      const res = await axiosInstance.post("/creator/facebook/disconnect");
+      setFacebookAccount(null);
+      dispatch(getCreatorProfile());
+      setFacebookFeedback({
+        type: "warning",
+        message: res.data?.message || "Facebook Page disconnected.",
+      });
+    } catch (err) {
+      setFacebookFeedback({
+        type: "error",
+        message:
+          err.response?.data?.message ||
+          "Failed to disconnect Facebook Page. Please try again.",
+      });
+    } finally {
+      setIsDisconnectingFacebook(false);
+    }
+  };
+
+  const handleCloseFacebookModal = () => {
+    if (isSelectingFbPage) return;
+    setFbSelectionModalOpen(false);
+    setFbSelectionTicket(null);
+    setFbSelectedPageId("");
+    setFbSelectablePages([]);
+    setFbSelectionError(null);
+    setFacebookFeedback({
+      type: "warning",
+      message: "Facebook Page selection was cancelled.",
+    });
+  };
+
+  const handleConfirmFacebookPageSelection = async () => {
+    if (!fbSelectionTicket || !fbSelectedPageId || isSelectingFbPage) return;
+    setIsSelectingFbPage(true);
+    setFbSelectionError(null);
+    try {
+      const res = await axiosInstance.post("/creator/facebook/select-account", {
+        ticket: fbSelectionTicket,
+        selectedPageId: fbSelectedPageId,
+        origin: "profile",
+      });
+      const selectedName = res.data?.data?.account?.pageName;
+      setFbSelectionModalOpen(false);
+      setFbSelectionTicket(null);
+      setFbSelectablePages([]);
+      setFbSelectedPageId("");
+      setFacebookFeedback({
+        type: "success",
+        message: selectedName
+          ? `Facebook Page "${selectedName}" connected successfully!`
+          : "Facebook Page connected successfully!",
+      });
+      await fetchConnectedFacebookAccount();
+      dispatch(getCreatorProfile());
+    } catch (err) {
+      setFbSelectionError(
+        err.response?.data?.message ||
+          err.message ||
+          "Failed to connect the selected Facebook Page. Please try again."
+      );
+    } finally {
+      setIsSelectingFbPage(false);
+    }
+  };
 
   const isInstagramLinked = Boolean(
     (instagramAccount && instagramAccount.status !== "DISCONNECTED") ||
@@ -756,6 +1373,16 @@ export default function CreatorProfile() {
   const isInstagramExpired = Boolean(
     instagramAccount?.status === "EXPIRED" ||
     profile?.instagramConnection?.status === "EXPIRED"
+  );
+
+  const isFacebookLinked = Boolean(
+    (facebookAccount && facebookAccount.status !== "DISCONNECTED") ||
+    (profile?.facebookConnection && profile.facebookConnection.status !== "DISCONNECTED")
+  );
+  const isFacebookConnected = Boolean(facebookAccount && facebookAccount.status === "CONNECTED");
+  const isFacebookExpired = Boolean(
+    facebookAccount?.status === "EXPIRED" ||
+    profile?.facebookConnection?.status === "EXPIRED"
   );
 
   const [formData, setFormData] = useState({
@@ -803,10 +1430,14 @@ export default function CreatorProfile() {
   // Sync form data whenever profile in Redux updates, unless the user is actively editing
   useEffect(() => {
     if (profile && !isEditing) {
-      const isConnected = isInstagramLinked && !isInstagramExpired;
-      const connectedIgUsername = instagramAccount?.username || profile.instagramConnection?.username || "";
-      const verifiedIgUrl = connectedIgUsername ? `https://instagram.com/${connectedIgUsername}` : "";
-      const expectedIgUrl = isConnected && verifiedIgUrl ? verifiedIgUrl : (profile.socialLinks?.instagram || verifiedIgUrl);
+      const verifiedIgUrl = resolveVerifiedInstagramUrl(instagramAccount, profile.instagramConnection);
+      const expectedIgUrl = isInstagramLinked && verifiedIgUrl
+        ? verifiedIgUrl
+        : (profile.socialLinks?.instagram || "");
+      const verifiedFbUrl = resolveVerifiedFacebookUrl(facebookAccount, profile.facebookConnection);
+      const expectedFbUrl = isFacebookLinked && verifiedFbUrl
+        ? verifiedFbUrl
+        : (profile.socialLinks?.facebook || "");
       const resolvedFollowers = profile.followerCount !== undefined && profile.followerCount !== null
         ? String(profile.followerCount)
         : (instagramAccount?.followersCount !== undefined && instagramAccount?.followersCount !== null
@@ -830,7 +1461,7 @@ export default function CreatorProfile() {
         isPublic: profile.isPublic ?? true,
         socialLinks: {
           instagram: expectedIgUrl,
-          facebook: profile.socialLinks?.facebook || "",
+          facebook: expectedFbUrl,
           twitter: profile.socialLinks?.twitter || "",
           youtube: profile.socialLinks?.youtube || "",
           tiktok: profile.socialLinks?.tiktok || "",
@@ -849,7 +1480,7 @@ export default function CreatorProfile() {
         name: authUser.name || prev.name,
       }));
     }
-  }, [profile, authUser, isEditing, instagramAccount]);
+  }, [profile, authUser, isEditing, instagramAccount, facebookAccount, isInstagramLinked, isFacebookLinked]);
 
   // Top-level input change handler
   const handleInputChange = (e) => {
@@ -909,6 +1540,8 @@ export default function CreatorProfile() {
   // Nested social links change handler
   const handleSocialChange = (e) => {
     const { name, value } = e.target;
+    if (name === "instagram" && isInstagramLinked) return;
+    if (name === "facebook" && isFacebookLinked) return;
     setFormData((prev) => ({
       ...prev,
       socialLinks: {
@@ -992,10 +1625,14 @@ export default function CreatorProfile() {
     setKeywordInput("");
     setLanguageInput("");
     if (profile) {
-      const isConnected = isInstagramLinked && !isInstagramExpired;
-      const connectedIgUsername = instagramAccount?.username || profile.instagramConnection?.username || "";
-      const verifiedIgUrl = connectedIgUsername ? `https://instagram.com/${connectedIgUsername}` : "";
-      const expectedIgUrl = isConnected && verifiedIgUrl ? verifiedIgUrl : (profile.socialLinks?.instagram || verifiedIgUrl);
+      const verifiedIgUrl = resolveVerifiedInstagramUrl(instagramAccount, profile.instagramConnection);
+      const expectedIgUrl = isInstagramLinked && verifiedIgUrl
+        ? verifiedIgUrl
+        : (profile.socialLinks?.instagram || "");
+      const verifiedFbUrl = resolveVerifiedFacebookUrl(facebookAccount, profile.facebookConnection);
+      const expectedFbUrl = isFacebookLinked && verifiedFbUrl
+        ? verifiedFbUrl
+        : (profile.socialLinks?.facebook || "");
       const resolvedFollowers = profile.followerCount !== undefined && profile.followerCount !== null
         ? String(profile.followerCount)
         : (instagramAccount?.followersCount !== undefined && instagramAccount?.followersCount !== null
@@ -1018,7 +1655,7 @@ export default function CreatorProfile() {
         isPublic: profile.isPublic ?? true,
         socialLinks: {
           instagram: expectedIgUrl,
-          facebook: profile.socialLinks?.facebook || "",
+          facebook: expectedFbUrl,
           twitter: profile.socialLinks?.twitter || "",
           youtube: profile.socialLinks?.youtube || "",
           tiktok: profile.socialLinks?.tiktok || "",
@@ -1137,8 +1774,12 @@ export default function CreatorProfile() {
       profileImage: formData.profileImage || "",
       isPublic: Boolean(formData.isPublic),
       socialLinks: {
-        instagram: formData.socialLinks?.instagram ? formData.socialLinks.instagram.trim() : "",
-        facebook: formData.socialLinks?.facebook ? formData.socialLinks.facebook.trim() : "",
+        ...(!isInstagramLinked && {
+          instagram: formData.socialLinks?.instagram ? formData.socialLinks.instagram.trim() : "",
+        }),
+        ...(!isFacebookLinked && {
+          facebook: formData.socialLinks?.facebook ? formData.socialLinks.facebook.trim() : "",
+        }),
         twitter: formData.socialLinks?.twitter ? formData.socialLinks.twitter.trim() : "",
         youtube: formData.socialLinks?.youtube ? formData.socialLinks.youtube.trim() : "",
         tiktok: formData.socialLinks?.tiktok ? formData.socialLinks.tiktok.trim() : "",
@@ -1294,17 +1935,28 @@ export default function CreatorProfile() {
     profile?.bio ||
     formData.bio ||
     "Digital creator, fashion enthusiast, and creative visual storyteller collaborating with modern brands. Passionate about curating high-aesthetic lifestyle content and connecting authentic audiences with innovative products.";
-  const isInstagramConnected = isInstagramLinked && !isInstagramExpired;
-  const connectedIgUsername = instagramAccount?.username || profile?.instagramConnection?.username || "";
-  const verifiedInstagramUrl = connectedIgUsername ? `https://instagram.com/${connectedIgUsername}` : "";
+  const connectedIgUsername = isInstagramLinked
+    ? (
+        (instagramAccount && instagramAccount.status !== "DISCONNECTED" ? instagramAccount.username : "") ||
+        (profile?.instagramConnection && profile.instagramConnection.status !== "DISCONNECTED"
+          ? profile.instagramConnection.username
+          : "") ||
+        ""
+      )
+    : "";
+  const verifiedInstagramUrl = resolveVerifiedInstagramUrl(instagramAccount, profile?.instagramConnection);
   const instagramUrl =
-    isInstagramConnected && verifiedInstagramUrl
+    isInstagramLinked && verifiedInstagramUrl
       ? verifiedInstagramUrl
-      : (profile?.socialLinks?.instagram || formData.socialLinks?.instagram || verifiedInstagramUrl);
+      : (profile?.socialLinks?.instagram || formData.socialLinks?.instagram || "");
   const twitterUrl = profile?.socialLinks?.twitter || formData.socialLinks?.twitter || "";
   const youtubeUrl = profile?.socialLinks?.youtube || formData.socialLinks?.youtube || "";
   const tiktokUrl = profile?.socialLinks?.tiktok || formData.socialLinks?.tiktok || "";
-  const facebookUrl = profile?.socialLinks?.facebook || formData.socialLinks?.facebook || "";
+  const verifiedFacebookUrl = resolveVerifiedFacebookUrl(facebookAccount, profile?.facebookConnection);
+  const facebookUrl =
+    isFacebookLinked && verifiedFacebookUrl
+      ? verifiedFacebookUrl
+      : (profile?.socialLinks?.facebook || formData.socialLinks?.facebook || "");
   const dynamicWorkspacesCount =
     workspacePagination?.totalItems ??
     workspacePagination?.totalWorkspaces ??
@@ -1456,6 +2108,10 @@ export default function CreatorProfile() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
+      <Suspense fallback={null}>
+        <CreatorProfileSearchParamsBridge onOAuthQuery={handleOAuthQuery} />
+      </Suspense>
+
       {/* Hidden File Input for Avatar Uploads */}
       <input
         ref={fileInputRef}
@@ -1649,6 +2305,44 @@ export default function CreatorProfile() {
           {!isEditing && (
             <div className="space-y-6">
 
+              {/* VIEW MODE TABS: PROFILE | SOCIAL PRESENCE */}
+              <div
+                className="flex items-center gap-6 sm:gap-8 border-b border-border-theme font-sans"
+                role="tablist"
+                aria-label="Creator profile sections"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "profile"}
+                  onClick={() => setActiveTab("profile")}
+                  className={`pb-3 px-1 -mb-px text-sm font-semibold transition-all cursor-pointer border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                    activeTab === "profile"
+                      ? "border-[#FF3678] text-[#FF3678]"
+                      : "border-transparent text-slate-700 dark:text-text-secondary hover:text-slate-900 dark:hover:text-foreground"
+                  }`}
+                >
+                  <UserIcon className="w-4 h-4 shrink-0" />
+                  <span>Profile</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "social"}
+                  onClick={() => setActiveTab("social")}
+                  className={`pb-3 px-1 -mb-px text-sm font-semibold transition-all cursor-pointer border-b-2 flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                    activeTab === "social"
+                      ? "border-[#FF3678] text-[#FF3678]"
+                      : "border-transparent text-slate-700 dark:text-text-secondary hover:text-slate-900 dark:hover:text-foreground"
+                  }`}
+                >
+                  <LayersIcon className="w-4 h-4 shrink-0" />
+                  <span>Social Presence</span>
+                </button>
+              </div>
+
+              {activeTab === "profile" && (
+                <>
               {/* 1. HERO BANNER CARD (MATCHING BRAND PROFILE LAYOUT) */}
               <div className="bg-white dark:bg-surface border border-border-theme rounded-2xl p-6 sm:p-7 relative overflow-hidden shadow-xs">
                 {/* Dreamy subtle pastel wave accent in corner */}
@@ -1896,14 +2590,14 @@ export default function CreatorProfile() {
                 </div>
               </div>
 
-              {/* Administrative Verification Status & Feedback */}
-              <ProfileVerificationStatusCard
-                role="creator"
-                verification={profile?.verification}
-                onRefresh={() => dispatch(getCreatorProfile())}
-              />
+                  {/* Administrative Verification Status & Feedback */}
+                  <ProfileVerificationStatusCard
+                    role="creator"
+                    verification={profile?.verification}
+                    onRefresh={() => dispatch(getCreatorProfile())}
+                  />
 
-              {/* 2. TWO-COLUMN MAIN CONTENT GRID */}
+                  {/* 2. TWO-COLUMN MAIN CONTENT GRID */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
 
                 {/* LEFT COLUMN: 7 COLS on lg */}
@@ -2237,6 +2931,494 @@ export default function CreatorProfile() {
                 </div>
 
               </div>
+                </>
+              )}
+
+              {/* SOCIAL PRESENCE TAB */}
+              {activeTab === "social" && (
+                <section className="bg-white dark:bg-surface border border-border-theme rounded-3xl p-5 sm:p-7 shadow-xs space-y-6 font-sans">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-serif font-semibold text-xl sm:text-2xl text-slate-900 dark:text-foreground tracking-wide">
+                        Social Media Presence
+                      </h2>
+                      <p className="text-xs sm:text-sm text-text-secondary mt-0.5">
+                        Connect and sync your verified social accounts for accurate audience insights.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Two-Column Platform Cards */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-stretch">
+                    {/* ========================================== */}
+                    {/* INSTAGRAM CARD */}
+                    {/* ========================================== */}
+                    <div className="bg-background/40 dark:bg-[#131318] border border-border-theme rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-2xs">
+                      <div className="space-y-5">
+                        {/* Card Header */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {instagramAccount ? (
+                              <SocialAvatar
+                                url={instagramAccount.profilePictureUrl}
+                                alt={instagramAccount.username ? `@${instagramAccount.username}` : "Instagram"}
+                                className="w-11 h-11 rounded-xl"
+                                fallbackIcon={
+                                  <div className="w-11 h-11 rounded-xl bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] border border-[#ff2d6c]/20 flex items-center justify-center shrink-0">
+                                    <InstagramIcon className="w-5 h-5" />
+                                  </div>
+                                }
+                              />
+                            ) : (
+                              <div className="w-11 h-11 rounded-xl bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] border border-[#ff2d6c]/20 flex items-center justify-center shrink-0">
+                                <InstagramIcon className="w-5 h-5" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <h3 className="text-base font-bold text-foreground tracking-tight">
+                                Instagram
+                              </h3>
+                              {instagramAccount?.username ? (
+                                <a
+                                  href={`https://instagram.com/${instagramAccount.username}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-text-secondary hover:text-[#ff2d6c] transition-colors truncate max-w-full"
+                                >
+                                  <span className="truncate">@{instagramAccount.username}</span>
+                                  <ExternalLinkIcon className="w-3 h-3 shrink-0" />
+                                </a>
+                              ) : (
+                                <p className="text-xs text-text-secondary">
+                                  Professional Account
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Status Badge */}
+                          {isLoadingInstagram ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-neutral-500/10 text-neutral-400 border border-neutral-500/10 animate-pulse shrink-0">
+                              <span className="h-3 w-16 bg-neutral-400/20 rounded" />
+                            </span>
+                          ) : instagramAccount?.status === "EXPIRED" ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/40 shrink-0">
+                              <AlertCircleIcon className="w-3.5 h-3.5" />
+                              <span>Expired</span>
+                            </span>
+                          ) : instagramAccount ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40 shrink-0">
+                              <CheckIcon className="w-3 h-3" />
+                              <span>Connected</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-neutral-500/10 text-text-secondary border border-border-theme shrink-0">
+                              <span>Not Connected</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Instagram Feedback Banner */}
+                        {instagramFeedback && (
+                          <div
+                            className={`flex items-center justify-between gap-2.5 p-3 rounded-xl text-xs ${
+                              instagramFeedback.type === "success"
+                                ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                : instagramFeedback.type === "warning"
+                                ? "bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400"
+                                : instagramFeedback.type === "info"
+                                ? "bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400"
+                                : "bg-red-500/10 border border-red-500/20 text-red-500"
+                            }`}
+                          >
+                            <span className="font-medium leading-relaxed">{instagramFeedback.message}</span>
+                            <button
+                              type="button"
+                              onClick={() => setInstagramFeedback(null)}
+                              aria-label="Dismiss Instagram notification"
+                              className="opacity-60 hover:opacity-100 cursor-pointer shrink-0"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Card Body */}
+                        {isLoadingInstagram ? (
+                          <div className="space-y-3 animate-pulse">
+                            <div className="h-9 w-28 bg-foreground/10 rounded-lg" />
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="h-16 bg-foreground/10 rounded-xl" />
+                              <div className="h-16 bg-foreground/10 rounded-xl" />
+                            </div>
+                          </div>
+                        ) : instagramAccount ? (
+                          <div className="space-y-4">
+                            {instagramAccount.status === "EXPIRED" && (
+                              <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
+                                <AlertCircleIcon className="w-4 h-4 shrink-0 mt-0.5" />
+                                <span>
+                                  {instagramAccount.disconnectionReason ||
+                                    "Your Instagram connection has expired. Please reconnect to resume metric syncing."}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Primary Followers Headline */}
+                            <div>
+                              <div className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight leading-none">
+                                {formatSocialMetricCount(instagramAccount.followersCount)}
+                              </div>
+                              <div className="text-xs text-text-secondary font-medium mt-1">
+                                Followers
+                              </div>
+                            </div>
+
+                            {/* Verified Metric Subcards */}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="p-3.5 rounded-xl bg-surface border border-border-theme">
+                                <div className="text-[11px] font-medium text-text-secondary">
+                                  Engagement Rate
+                                </div>
+                                <div className="text-base sm:text-lg font-bold text-foreground mt-1">
+                                  {typeof instagramAccount.engagementRate === "number"
+                                    ? `${instagramAccount.engagementRate}%`
+                                    : "N/A"}
+                                </div>
+                              </div>
+                              <div className="p-3.5 rounded-xl bg-surface border border-border-theme">
+                                <div className="text-[11px] font-medium text-text-secondary">
+                                  Posts
+                                </div>
+                                <div className="text-base sm:text-lg font-bold text-foreground mt-1">
+                                  {formatSocialMetricCount(instagramAccount.mediaCount)}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Additional Verified Engagement Pills when available */}
+                            {(typeof instagramAccount.averageLikes === "number" ||
+                              typeof instagramAccount.averageComments === "number") && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                {typeof instagramAccount.averageLikes === "number" && (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-surface border border-border-theme text-foreground">
+                                    <HeartIcon className="w-3.5 h-3.5 text-[#ff2d6c]" />
+                                    <span>{instagramAccount.averageLikes.toLocaleString()} Avg Likes</span>
+                                  </span>
+                                )}
+                                {typeof instagramAccount.averageComments === "number" && (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-surface border border-border-theme text-foreground">
+                                    <span>{instagramAccount.averageComments.toLocaleString()} Avg Comments</span>
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Verified Profile Link Button */}
+                            {instagramAccount.username && (
+                              <a
+                                href={`https://instagram.com/${instagramAccount.username}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#fff0f4] dark:bg-[#2a171f] hover:bg-[#ffe3ec] dark:hover:bg-[#381d28] text-[#ff2d6c] border border-[#ff2d6c]/20 text-xs font-semibold transition-colors"
+                              >
+                                <span>View on Instagram</span>
+                                <ExternalLinkIcon className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="p-4 rounded-xl bg-surface border border-dashed border-border-theme space-y-1.5">
+                            <p className="text-xs sm:text-sm font-semibold text-foreground">
+                              No Instagram Professional account connected
+                            </p>
+                            <p className="text-xs text-text-secondary leading-relaxed">
+                              Connect your Instagram Creator or Business account via Meta to sync verified follower counts and post engagement rates.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Card Footer */}
+                      <div className="pt-4 border-t border-border-theme space-y-3">
+                        <div className="flex items-center gap-2 text-xs text-text-secondary">
+                          <ClockIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {instagramAccount
+                              ? formatSyncDateWithTime(instagramAccount.lastSyncedAt || instagramAccount.updatedAt)
+                              : "Not synced yet"}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleConnectInstagram}
+                            disabled={isConnectingInstagram || isRefreshingInstagram || isDisconnectingInstagram}
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#ff2d6c] hover:bg-[#e0144c] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isConnectingInstagram ? (
+                              <>
+                                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                <span>Connecting...</span>
+                              </>
+                            ) : (
+                              <>
+                                <InstagramIcon className="w-3.5 h-3.5" />
+                                <span>{instagramAccount ? "Reconnect Instagram" : "Connect Instagram"}</span>
+                              </>
+                            )}
+                          </button>
+
+                          {instagramAccount && instagramAccount.status !== "EXPIRED" && (
+                            <button
+                              type="button"
+                              onClick={handleRefreshInstagram}
+                              disabled={isRefreshingInstagram || isConnectingInstagram || isDisconnectingInstagram}
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-theme bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <SyncArrowsIcon className={`w-3.5 h-3.5 ${isRefreshingInstagram ? "animate-spin" : ""}`} />
+                              <span>{isRefreshingInstagram ? "Syncing..." : "Sync Metrics"}</span>
+                            </button>
+                          )}
+
+                          {instagramAccount && (
+                            <button
+                              type="button"
+                              onClick={handleDisconnectInstagram}
+                              disabled={isDisconnectingInstagram || isConnectingInstagram || isRefreshingInstagram}
+                              className="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ml-auto"
+                            >
+                              {isDisconnectingInstagram ? "Disconnecting..." : "Disconnect"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ========================================== */}
+                    {/* FACEBOOK PAGE CARD */}
+                    {/* ========================================== */}
+                    <div className="bg-background/40 dark:bg-[#131318] border border-border-theme rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-2xs">
+                      <div className="space-y-5">
+                        {/* Card Header */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {facebookAccount ? (
+                              <SocialAvatar
+                                url={facebookAccount.profilePictureUrl}
+                                alt={facebookAccount.pageName || "Facebook Page"}
+                                className="w-11 h-11 rounded-xl"
+                                fallbackIcon={
+                                  <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
+                                    <FacebookIcon className="w-5 h-5" />
+                                  </div>
+                                }
+                              />
+                            ) : (
+                              <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
+                                <FacebookIcon className="w-5 h-5" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <h3 className="text-base font-bold text-foreground tracking-tight">
+                                Facebook Page
+                              </h3>
+                              {facebookAccount ? (
+                                <p className="text-xs font-medium text-text-secondary truncate">
+                                  {facebookAccount.pageName}
+                                  {facebookAccount.username ? ` · @${facebookAccount.username}` : ""}
+                                </p>
+                              ) : (
+                                <p className="text-xs text-text-secondary">
+                                  Managed Creator Page
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Status Badge (never derived from manual URL) */}
+                          {isLoadingFacebook ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-neutral-500/10 text-neutral-400 border border-neutral-500/10 animate-pulse shrink-0">
+                              <span className="h-3 w-16 bg-neutral-400/20 rounded" />
+                            </span>
+                          ) : isFacebookExpired ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/40 shrink-0">
+                              <AlertCircleIcon className="w-3.5 h-3.5" />
+                              <span>Expired</span>
+                            </span>
+                          ) : isFacebookConnected ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40 shrink-0">
+                              <CheckIcon className="w-3 h-3" />
+                              <span>Connected</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-neutral-500/10 text-text-secondary border border-border-theme shrink-0">
+                              <span>Not Connected</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Facebook Feedback Banner */}
+                        {facebookFeedback && (
+                          <div
+                            className={`flex items-center justify-between gap-2.5 p-3 rounded-xl text-xs ${
+                              facebookFeedback.type === "success"
+                                ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                : facebookFeedback.type === "warning"
+                                ? "bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400"
+                                : facebookFeedback.type === "info"
+                                ? "bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400"
+                                : "bg-red-500/10 border border-red-500/20 text-red-500"
+                            }`}
+                          >
+                            <span className="font-medium leading-relaxed">{facebookFeedback.message}</span>
+                            <button
+                              type="button"
+                              onClick={() => setFacebookFeedback(null)}
+                              aria-label="Dismiss Facebook notification"
+                              className="opacity-60 hover:opacity-100 cursor-pointer shrink-0"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Card Body */}
+                        {isLoadingFacebook ? (
+                          <div className="space-y-3 animate-pulse">
+                            <div className="h-9 w-28 bg-foreground/10 rounded-lg" />
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="h-16 bg-foreground/10 rounded-xl" />
+                              <div className="h-16 bg-foreground/10 rounded-xl" />
+                            </div>
+                          </div>
+                        ) : facebookAccount ? (
+                          <div className="space-y-4">
+                            {isFacebookExpired && (
+                              <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
+                                <AlertCircleIcon className="w-4 h-4 shrink-0 mt-0.5" />
+                                <span>
+                                  {facebookAccount.disconnectionReason ||
+                                    "Your Facebook Page connection has expired. Please reconnect to resume metric syncing."}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Primary Followers Headline (separate from fanCount) */}
+                            <div>
+                              <div className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight leading-none">
+                                {formatSocialMetricCount(facebookAccount.followersCount)}
+                              </div>
+                              <div className="text-xs text-text-secondary font-medium mt-1">
+                                Followers
+                              </div>
+                            </div>
+
+                            {/* Page Likes & Page Category Subcards */}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="p-3.5 rounded-xl bg-surface border border-border-theme">
+                                <div className="text-[11px] font-medium text-text-secondary">
+                                  Page Likes
+                                </div>
+                                <div className="text-base sm:text-lg font-bold text-foreground mt-1">
+                                  {formatSocialMetricCount(facebookAccount.fanCount)}
+                                </div>
+                              </div>
+                              <div className="p-3.5 rounded-xl bg-surface border border-border-theme">
+                                <div className="text-[11px] font-medium text-text-secondary">
+                                  Page Category
+                                </div>
+                                <div className="text-sm sm:text-base font-bold text-foreground mt-1 truncate">
+                                  {facebookAccount.category || "N/A"}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Verified Page Link Button */}
+                            {facebookAccount.pageUrl && (
+                              <a
+                                href={facebookAccount.pageUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100/80 dark:hover:bg-blue-950/50 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 text-xs font-semibold transition-colors"
+                              >
+                                <span>View on Facebook</span>
+                                <ExternalLinkIcon className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="p-4 rounded-xl bg-surface border border-dashed border-border-theme space-y-1.5">
+                            <p className="text-xs sm:text-sm font-semibold text-foreground">
+                              No Facebook Page connected
+                            </p>
+                            <p className="text-xs text-text-secondary leading-relaxed">
+                              Connect a Facebook Page you manage via Meta to display verified Page followers, Page Likes, and category details.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Card Footer */}
+                      <div className="pt-4 border-t border-border-theme space-y-3">
+                        <div className="flex items-center gap-2 text-xs text-text-secondary">
+                          <ClockIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {facebookAccount
+                              ? formatSyncDateWithTime(facebookAccount.lastSyncedAt || facebookAccount.updatedAt)
+                              : "Not synced yet"}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleConnectFacebook}
+                            disabled={isConnectingFacebook || isRefreshingFacebook || isDisconnectingFacebook}
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#1465d1] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isConnectingFacebook ? (
+                              <>
+                                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                <span>Connecting...</span>
+                              </>
+                            ) : (
+                              <>
+                                <FacebookIcon className="w-3.5 h-3.5" />
+                                <span>{facebookAccount ? "Reconnect Facebook Page" : "Connect Facebook Page"}</span>
+                              </>
+                            )}
+                          </button>
+
+                          {isFacebookConnected && (
+                            <button
+                              type="button"
+                              onClick={handleRefreshFacebook}
+                              disabled={isRefreshingFacebook || isConnectingFacebook || isDisconnectingFacebook}
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-theme bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <SyncArrowsIcon className={`w-3.5 h-3.5 ${isRefreshingFacebook ? "animate-spin" : ""}`} />
+                              <span>{isRefreshingFacebook ? "Syncing..." : "Sync Metrics"}</span>
+                            </button>
+                          )}
+
+                          {facebookAccount && (
+                            <button
+                              type="button"
+                              onClick={handleDisconnectFacebook}
+                              disabled={isDisconnectingFacebook || isConnectingFacebook || isRefreshingFacebook}
+                              className="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ml-auto"
+                            >
+                              {isDisconnectingFacebook ? "Disconnecting..." : "Disconnect"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              )}
 
             </div>
           )}
@@ -2872,9 +4054,23 @@ export default function CreatorProfile() {
                   <div className="space-y-4">
                     {/* Instagram */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-foreground uppercase tracking-wider">
-                        Instagram
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-semibold text-foreground uppercase tracking-wider">
+                          Instagram
+                        </label>
+                        {isInstagramLinked && (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
+                              isInstagramExpired
+                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                            }`}
+                          >
+                            <InstagramIcon className="w-3 h-3 shrink-0" />
+                            <span>{isInstagramExpired ? "Synced via Instagram (Expired)" : "Synced via Instagram"}</span>
+                          </span>
+                        )}
+                      </div>
                       <div className="relative flex items-center">
                         <span className="absolute left-3.5 text-black dark:text-white pointer-events-none">
                           <InstagramIcon className="w-4 h-4" />
@@ -2882,12 +4078,23 @@ export default function CreatorProfile() {
                         <input
                           type="text"
                           name="instagram"
-                          value={formData.socialLinks.instagram}
+                          value={isInstagramLinked && verifiedInstagramUrl ? verifiedInstagramUrl : formData.socialLinks.instagram}
                           onChange={handleSocialChange}
+                          disabled={isInstagramLinked}
+                          readOnly={isInstagramLinked}
                           placeholder="https://www.instagram.com/yourhandle"
-                          className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-surface border border-slate-300 dark:border-border-theme text-foreground text-xs sm:text-sm rounded-xl focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-colors"
+                          className={`w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border focus:outline-none transition-colors ${
+                            isInstagramLinked
+                              ? "bg-slate-100 dark:bg-surface-muted/60 border-slate-200 dark:border-border-theme/60 text-text-secondary cursor-not-allowed select-none"
+                              : "bg-white dark:bg-surface border-slate-300 dark:border-border-theme text-foreground focus:border-secondary focus:ring-1 focus:ring-secondary/40"
+                          }`}
                         />
                       </div>
+                      {isInstagramLinked && (
+                        <p className="text-[11px] text-text-secondary">
+                          Managed via your connected Instagram account. Disconnect in Social Accounts to edit manually.
+                        </p>
+                      )}
                     </div>
 
                     {/* TikTok */}
@@ -2955,9 +4162,23 @@ export default function CreatorProfile() {
 
                     {/* Facebook */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-foreground uppercase tracking-wider">
-                        Facebook
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-semibold text-foreground uppercase tracking-wider">
+                          Facebook
+                        </label>
+                        {isFacebookLinked && (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
+                              isFacebookExpired
+                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                            }`}
+                          >
+                            <FacebookIcon className="w-3 h-3 shrink-0" />
+                            <span>{isFacebookExpired ? "Synced via Facebook (Expired)" : "Synced via Facebook"}</span>
+                          </span>
+                        )}
+                      </div>
                       <div className="relative flex items-center">
                         <span className="absolute left-3.5 text-black dark:text-white pointer-events-none">
                           <FacebookIcon className="w-4 h-4" />
@@ -2965,12 +4186,23 @@ export default function CreatorProfile() {
                         <input
                           type="text"
                           name="facebook"
-                          value={formData.socialLinks.facebook}
+                          value={isFacebookLinked && verifiedFacebookUrl ? verifiedFacebookUrl : formData.socialLinks.facebook}
                           onChange={handleSocialChange}
+                          disabled={isFacebookLinked}
+                          readOnly={isFacebookLinked}
                           placeholder="https://facebook.com/yourprofile"
-                          className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-surface border border-slate-300 dark:border-border-theme text-foreground text-xs sm:text-sm rounded-xl focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-colors"
+                          className={`w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border focus:outline-none transition-colors ${
+                            isFacebookLinked
+                              ? "bg-slate-100 dark:bg-surface-muted/60 border-slate-200 dark:border-border-theme/60 text-text-secondary cursor-not-allowed select-none"
+                              : "bg-white dark:bg-surface border-slate-300 dark:border-border-theme text-foreground focus:border-secondary focus:ring-1 focus:ring-secondary/40"
+                          }`}
                         />
                       </div>
+                      {isFacebookLinked && (
+                        <p className="text-[11px] text-text-secondary">
+                          Managed via your connected Facebook Page. Disconnect in Social Accounts to edit manually.
+                        </p>
+                      )}
                     </div>
 
                     {/* Twitter / X */}
@@ -3179,6 +4411,149 @@ export default function CreatorProfile() {
 
         </main>
       </div>
+
+      {/* Facebook Multiple-Page Selection Modal */}
+      <FacebookPageSelectionModal
+        isOpen={fbSelectionModalOpen}
+        onClose={handleCloseFacebookModal}
+        pages={fbSelectablePages}
+        selectedPageId={fbSelectedPageId}
+        onSelectPage={(pageId) => {
+          setFbSelectedPageId(pageId);
+          setFbSelectionError(null);
+        }}
+        onConfirm={handleConfirmFacebookPageSelection}
+        isLoading={isLoadingFbPages}
+        isSubmitting={isSelectingFbPage}
+        error={fbSelectionError}
+      />
+
+      {/* Instagram Multiple-Account Selection Modal (if Meta OAuth returns >1 IG account) */}
+      {igSelectionOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="instagram-account-selection-title"
+          onClick={() => {
+            if (!isSelectingIgAccount) {
+              setIgSelectionOpen(false);
+              setIgSelectionTicket(null);
+              setIgSelectedAccountId("");
+              setIgSelectableAccounts([]);
+              setIgSelectionError(null);
+            }
+          }}
+        >
+          <div
+            className="bg-surface border border-border-theme rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150 font-sans"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] flex items-center justify-center shrink-0">
+                <InstagramIcon className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 id="instagram-account-selection-title" className="text-base font-bold text-foreground">
+                  Select Instagram Account
+                </h3>
+                <p className="text-xs text-text-secondary mt-0.5">
+                  Multiple professional accounts were found. Choose which one to connect.
+                </p>
+              </div>
+            </div>
+
+            {igSelectionError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-red-500 text-xs font-medium">
+                {igSelectionError}
+              </div>
+            )}
+
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {isLoadingIgAccounts ? (
+                <div className="flex flex-col items-center justify-center py-8 text-text-secondary gap-2">
+                  <span className="w-5 h-5 border-2 border-[#ff2d6c]/30 border-t-[#ff2d6c] rounded-full animate-spin" />
+                  <p className="text-xs">Loading available Instagram accounts...</p>
+                </div>
+              ) : igSelectableAccounts.length === 0 ? (
+                <div className="text-center py-6 text-xs text-text-secondary">
+                  No accounts found. Please reconnect to try again.
+                </div>
+              ) : (
+                igSelectableAccounts.map((acc) => {
+                  const isSelected = igSelectedAccountId === acc.id;
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      disabled={isSelectingIgAccount}
+                      onClick={() => {
+                        setIgSelectedAccountId(acc.id);
+                        setIgSelectionError(null);
+                      }}
+                      className={`w-full flex items-center justify-between p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                        isSelected
+                          ? "border-[#ff2d6c] bg-[#fff0f4]/60 dark:bg-[#2a171f]/50 shadow-2xs"
+                          : "border-border-theme hover:border-[#ff2d6c]/40 bg-background/40"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 ${
+                            isSelected ? "bg-[#ff2d6c] text-white" : "bg-surface-muted text-foreground"
+                          }`}
+                        >
+                          @
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-foreground truncate">@{acc.username}</p>
+                          <p className="text-[10px] text-text-secondary truncate">ID: {acc.id}</p>
+                        </div>
+                      </div>
+                      <div
+                        className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                          isSelected ? "border-[#ff2d6c] bg-[#ff2d6c] text-white" : "border-border-theme"
+                        }`}
+                      >
+                        {isSelected && <CheckIcon className="w-3 h-3" />}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-theme">
+              <button
+                type="button"
+                disabled={isSelectingIgAccount}
+                onClick={() => {
+                  setIgSelectionOpen(false);
+                  setIgSelectionTicket(null);
+                  setIgSelectedAccountId("");
+                  setIgSelectableAccounts([]);
+                  setIgSelectionError(null);
+                  setInstagramFeedback({
+                    type: "warning",
+                    message: "Instagram account selection was cancelled.",
+                  });
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-text-secondary hover:text-foreground cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!igSelectedAccountId || isLoadingIgAccounts || isSelectingIgAccount}
+                onClick={handleConfirmInstagramSelection}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#ff2d6c] hover:bg-[#e0144c] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isSelectingIgAccount ? "Connecting..." : "Connect Selected Account"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

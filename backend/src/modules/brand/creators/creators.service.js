@@ -5,6 +5,8 @@ import Auth from "../../auth/auth.model.js";
 import CreatorService from "../../creator/services/services.model.js";
 import Portfolio from "../../creator/portfolio/portfolio.model.js";
 import Review from "../../reviews/reviews.model.js";
+import InstagramAccount from "../../creator/instagram/instagram.model.js";
+import FacebookAccount from "../../creator/facebook/facebook.model.js";
 import createApiError from "../../../utils/ApiError.js";
 import {
     getPagination,
@@ -25,6 +27,318 @@ const profileSocialPlatforms = new Set([
     "tiktok",
     "website"
 ]);
+
+const toNonNegativeMetric = (value) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+
+const sanitizeInstagramSocialPresence = (igAccount) => {
+    if (!igAccount || typeof igAccount !== "object" || igAccount.status === "DISCONNECTED") {
+        return null;
+    }
+
+    const cleanUsername = typeof igAccount.username === "string" ? igAccount.username.trim() : "";
+    const hasSyncedMetrics = Boolean(igAccount.lastSyncedAt);
+    const rawFollowers = toNonNegativeMetric(igAccount.followersCount);
+    const rawMedia = toNonNegativeMetric(igAccount.mediaCount);
+
+    return {
+        username: cleanUsername,
+        profilePictureUrl: typeof igAccount.profilePictureUrl === "string" ? igAccount.profilePictureUrl.trim() : "",
+        profileUrl: cleanUsername ? `https://instagram.com/${cleanUsername}` : "",
+        followersCount: rawFollowers !== null && (hasSyncedMetrics || rawFollowers > 0) ? rawFollowers : null,
+        mediaCount: rawMedia !== null && (hasSyncedMetrics || rawMedia > 0) ? rawMedia : null,
+        averageLikes: toNonNegativeMetric(igAccount.averageLikes),
+        averageComments: toNonNegativeMetric(igAccount.averageComments),
+        engagementRate: toNonNegativeMetric(igAccount.engagementRate),
+        engagementPostCount: toNonNegativeMetric(igAccount.engagementPostCount),
+        status: igAccount.status === "EXPIRED" ? "EXPIRED" : "CONNECTED",
+        lastSyncedAt: igAccount.lastSyncedAt || null
+    };
+};
+
+const sanitizeFacebookSocialPresence = (fbAccount) => {
+    if (!fbAccount || typeof fbAccount !== "object" || fbAccount.status === "DISCONNECTED") {
+        return null;
+    }
+
+    const hasSyncedMetrics = Boolean(fbAccount.lastSyncedAt);
+    const rawFollowers = toNonNegativeMetric(fbAccount.followersCount);
+    const rawFanCount = toNonNegativeMetric(fbAccount.fanCount);
+
+    return {
+        pageName: typeof fbAccount.pageName === "string" ? fbAccount.pageName.trim() : "",
+        username: typeof fbAccount.username === "string" ? fbAccount.username.trim() : "",
+        profilePictureUrl: typeof fbAccount.profilePictureUrl === "string" ? fbAccount.profilePictureUrl.trim() : "",
+        pageUrl: typeof fbAccount.pageUrl === "string" ? fbAccount.pageUrl.trim() : "",
+        followersCount: rawFollowers !== null && (hasSyncedMetrics || rawFollowers > 0) ? rawFollowers : null,
+        fanCount: rawFanCount !== null && (hasSyncedMetrics || rawFanCount > 0) ? rawFanCount : null,
+        category: typeof fbAccount.category === "string" ? fbAccount.category.trim() : "",
+        status: fbAccount.status === "EXPIRED" ? "EXPIRED" : "CONNECTED",
+        lastSyncedAt: fbAccount.lastSyncedAt || null
+    };
+};
+
+const formatBrandCreatorRecord = (creator) => {
+    if (!creator || typeof creator !== "object") {
+        return creator;
+    }
+
+    const {
+        activeInstagram,
+        activeFacebook,
+        instagramSyncVersion,
+        facebookSyncVersion: _fbSyncVer,
+        ...publicFields
+    } = creator;
+
+    const instagram = sanitizeInstagramSocialPresence(activeInstagram);
+    const facebook = sanitizeFacebookSocialPresence(activeFacebook);
+
+    let resolvedFollowerCount = toNonNegativeMetric(publicFields.followerCount);
+    let resolvedEngagementRate = toNonNegativeMetric(publicFields.engagementRate);
+
+    if (instagram) {
+        if (instagram.followersCount !== null) {
+            resolvedFollowerCount = instagram.followersCount;
+        }
+        if (instagram.engagementRate !== null) {
+            resolvedEngagementRate = instagram.engagementRate;
+        }
+    } else if (instagramSyncVersion) {
+        // Guard against orphaned Instagram snapshot on CreatorProfile
+        resolvedFollowerCount = null;
+        resolvedEngagementRate = null;
+    }
+
+    return {
+        ...publicFields,
+        followerCount: resolvedFollowerCount,
+        engagementRate: resolvedEngagementRate,
+        socialPresence: {
+            instagram,
+            facebook
+        }
+    };
+};
+
+const buildCreatorEnrichmentStages = () => [
+    {
+        $lookup: {
+            from: Auth.collection.name,
+            localField: "user",
+            foreignField: "_id",
+            as: "user"
+        }
+    },
+    {
+        $unwind: "$user"
+    },
+    {
+        $match: {
+            "user.role": "creator"
+        }
+    },
+    {
+        $lookup: {
+            from: CreatorService.collection.name,
+            let: { creatorAuthId: "$user._id" },
+            pipeline: [
+                {
+                    $match: {
+                        $expr: {
+                            $and: [
+                                { $eq: ["$creator", "$$creatorAuthId"] },
+                                { $eq: ["$isActive", true] }
+                            ]
+                        }
+                    }
+                },
+                { $sort: { price: 1, createdAt: -1 } }
+            ],
+            as: "services"
+        }
+    },
+    {
+        $lookup: {
+            from: Portfolio.collection.name,
+            let: { creatorAuthId: "$user._id" },
+            pipeline: [
+                {
+                    $match: {
+                        $expr: {
+                            $and: [
+                                { $eq: ["$creator", "$$creatorAuthId"] },
+                                { $eq: ["$isPublic", true] }
+                            ]
+                        }
+                    }
+                },
+                { $sort: { createdAt: -1 } }
+            ],
+            as: "portfolio"
+        }
+    },
+    {
+        $lookup: {
+            from: Review.collection.name,
+            let: { creatorAuthId: "$user._id" },
+            pipeline: [
+                {
+                    $match: {
+                        $expr: {
+                            $eq: ["$reviewee", "$$creatorAuthId"]
+                        }
+                    }
+                },
+                {
+                    $group: {
+                        _id: "$reviewee",
+                        averageRating: { $avg: "$rating" },
+                        reviewCount: { $sum: 1 }
+                    }
+                }
+            ],
+            as: "reviewStats"
+        }
+    },
+    {
+        $lookup: {
+            from: InstagramAccount.collection.name,
+            let: { creatorAuthId: "$user._id" },
+            pipeline: [
+                {
+                    $match: {
+                        $expr: {
+                            $and: [
+                                { $eq: ["$creator", "$$creatorAuthId"] },
+                                { $ne: ["$status", "DISCONNECTED"] }
+                            ]
+                        }
+                    }
+                },
+                { $sort: { updatedAt: -1 } },
+                { $limit: 1 },
+                {
+                    $project: {
+                        _id: 0,
+                        username: 1,
+                        profilePictureUrl: 1,
+                        followersCount: 1,
+                        mediaCount: 1,
+                        engagementRate: 1,
+                        averageLikes: 1,
+                        averageComments: 1,
+                        engagementPostCount: 1,
+                        status: 1,
+                        lastSyncedAt: 1
+                    }
+                }
+            ],
+            as: "instagramAccounts"
+        }
+    },
+    {
+        $lookup: {
+            from: FacebookAccount.collection.name,
+            let: { creatorAuthId: "$user._id" },
+            pipeline: [
+                {
+                    $match: {
+                        $expr: {
+                            $and: [
+                                { $eq: ["$creator", "$$creatorAuthId"] },
+                                { $ne: ["$status", "DISCONNECTED"] }
+                            ]
+                        }
+                    }
+                },
+                { $sort: { updatedAt: -1 } },
+                { $limit: 1 },
+                {
+                    $project: {
+                        _id: 0,
+                        pageName: 1,
+                        username: 1,
+                        category: 1,
+                        pageUrl: 1,
+                        profilePictureUrl: 1,
+                        followersCount: 1,
+                        fanCount: 1,
+                        status: 1,
+                        lastSyncedAt: 1
+                    }
+                }
+            ],
+            as: "facebookAccounts"
+        }
+    },
+    {
+        $addFields: {
+            reviewStats: { $arrayElemAt: ["$reviewStats", 0] },
+            activeInstagram: { $arrayElemAt: ["$instagramAccounts", 0] },
+            activeFacebook: { $arrayElemAt: ["$facebookAccounts", 0] },
+            minPrice: {
+                $cond: {
+                    if: { $gt: [{ $size: "$services" }, 0] },
+                    then: { $min: "$services.price" },
+                    else: null
+                }
+            }
+        }
+    },
+    {
+        $addFields: {
+            rating: {
+                $cond: {
+                    if: {
+                        $and: [
+                            { $ne: ["$reviewStats", null] },
+                            { $gt: ["$reviewStats.reviewCount", 0] }
+                        ]
+                    },
+                    then: { $round: ["$reviewStats.averageRating", 1] },
+                    else: null
+                }
+            },
+            reviewCount: {
+                $ifNull: ["$reviewStats.reviewCount", 0]
+            }
+        }
+    }
+];
+
+const PUBLIC_CREATOR_PROJECT_STAGE = {
+    $project: {
+        _id: 1,
+        user: {
+            _id: "$user._id",
+            name: "$user.name",
+            role: "$user.role",
+            isVerified: "$user.isVerified"
+        },
+        bio: 1,
+        title: 1,
+        category: 1,
+        keywords: 1,
+        location: 1,
+        profileImage: 1,
+        socialLinks: 1,
+        followerCount: 1,
+        engagementRate: 1,
+        instagramSyncVersion: 1,
+        isPublic: 1,
+        isVerifiedBadge: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        services: 1,
+        portfolio: 1,
+        rating: 1,
+        reviewCount: 1,
+        minPrice: 1,
+        activeInstagram: 1,
+        activeFacebook: 1
+    }
+};
 
 // Fetches discoverable creators for brands by combining CreatorProfile, Auth,
 // active CreatorService offerings, public Portfolio items, and verified Review ratings.
@@ -87,131 +401,8 @@ const getDiscoverCreatorsService = async (query = {}) => {
 
     pipeline.push({ $match: profileMatch });
 
-    // Stage 2: Join Auth collection to verify user existence and obtain creator name
-    pipeline.push({
-        $lookup: {
-            from: Auth.collection.name,
-            localField: "user",
-            foreignField: "_id",
-            as: "user"
-        }
-    });
-
-    // Unwind user (1:1 relationship with CreatorProfile)
-    pipeline.push({
-        $unwind: "$user"
-    });
-
-    // Stage 3: Restrict to accounts with role 'creator'
-    pipeline.push({
-        $match: {
-            "user.role": "creator"
-        }
-    });
-
-    // Stage 4: Lookup only ACTIVE services (isActive: true)
-    pipeline.push({
-        $lookup: {
-            from: CreatorService.collection.name,
-            let: { creatorAuthId: "$user._id" },
-            pipeline: [
-                {
-                    $match: {
-                        $expr: {
-                            $and: [
-                                { $eq: ["$creator", "$$creatorAuthId"] },
-                                { $eq: ["$isActive", true] }
-                            ]
-                        }
-                    }
-                },
-                { $sort: { price: 1, createdAt: -1 } }
-            ],
-            as: "services"
-        }
-    });
-
-    // Stage 5: Lookup only PUBLIC portfolio entries (isPublic: true)
-    pipeline.push({
-        $lookup: {
-            from: Portfolio.collection.name,
-            let: { creatorAuthId: "$user._id" },
-            pipeline: [
-                {
-                    $match: {
-                        $expr: {
-                            $and: [
-                                { $eq: ["$creator", "$$creatorAuthId"] },
-                                { $eq: ["$isPublic", true] }
-                            ]
-                        }
-                    }
-                },
-                { $sort: { createdAt: -1 } }
-            ],
-            as: "portfolio"
-        }
-    });
-
-    // Stage 6: Lookup real reviews from Review collection using creator's Auth ID
-    pipeline.push({
-        $lookup: {
-            from: Review.collection.name,
-            let: { creatorAuthId: "$user._id" },
-            pipeline: [
-                {
-                    $match: {
-                        $expr: {
-                            $eq: ["$reviewee", "$$creatorAuthId"]
-                        }
-                    }
-                },
-                {
-                    $group: {
-                        _id: "$reviewee",
-                        averageRating: { $avg: "$rating" },
-                        reviewCount: { $sum: 1 }
-                    }
-                }
-            ],
-            as: "reviewStats"
-        }
-    });
-
-    // Stage 7: Add computed fields (rating, reviewCount, minPrice)
-    pipeline.push({
-        $addFields: {
-            reviewStats: { $arrayElemAt: ["$reviewStats", 0] },
-            minPrice: {
-                $cond: {
-                    if: { $gt: [{ $size: "$services" }, 0] },
-                    then: { $min: "$services.price" },
-                    else: null
-                }
-            }
-        }
-    });
-
-    // If review data exists, round average to 1 decimal place; otherwise rating is null and reviewCount is 0
-    pipeline.push({
-        $addFields: {
-            rating: {
-                $cond: {
-                    if: {
-                        $and: [
-                            { $ne: ["$reviewStats", null] },
-                            { $gt: ["$reviewStats.reviewCount", 0] }
-                        ]
-                    },
-                    then: { $round: ["$reviewStats.averageRating", 1] },
-                    else: null
-                }
-            },
-            reviewCount: {
-                $ifNull: ["$reviewStats.reviewCount", 0]
-            }
-        }
-    });
+    // Stages 2-7: Auth, active services, public portfolio, review stats, Instagram & Facebook Social Presence
+    pipeline.push(...buildCreatorEnrichmentStages());
 
     // Stage 8: Post-lookup filters (search, category, platform, maxPrice)
     if (search && typeof search === "string" && search.trim()) {
@@ -244,6 +435,13 @@ const getDiscoverCreatorsService = async (query = {}) => {
             { "services.platform": plat },
             { "portfolio.contents.platform": plat }
         ];
+
+        // Include verified connected Social Presence accounts when filtering by Instagram or Facebook
+        if (plat === "instagram") {
+            platformOrConditions.push({ activeInstagram: { $ne: null } });
+        } else if (plat === "facebook") {
+            platformOrConditions.push({ activeFacebook: { $ne: null } });
+        }
 
         // Only query socialLinks if the platform key exists in CreatorProfile schema
         if (profileSocialPlatforms.has(plat)) {
@@ -317,35 +515,7 @@ const getDiscoverCreatorsService = async (query = {}) => {
     pipeline.push({ $sort: sortStages });
 
     // Stage 10: Projection of safe public properties (private user.email and credentials omitted)
-    pipeline.push({
-        $project: {
-            _id: 1,
-            user: {
-                _id: "$user._id",
-                name: "$user.name",
-                role: "$user.role",
-                isVerified: "$user.isVerified"
-            },
-            bio: 1,
-            title: 1,
-            category: 1,
-            keywords: 1,
-            location: 1,
-            profileImage: 1,
-            socialLinks: 1,
-            followerCount: 1,
-            engagementRate: 1,
-            isPublic: 1,
-            isVerifiedBadge: 1,
-            createdAt: 1,
-            updatedAt: 1,
-            services: 1,
-            portfolio: 1,
-            rating: 1,
-            reviewCount: 1,
-            minPrice: 1
-        }
-    });
+    pipeline.push(PUBLIC_CREATOR_PROJECT_STAGE);
 
     // Stage 11: Faceted pagination to prevent duplicate results and calculate totalItems
     pipeline.push({
@@ -361,7 +531,7 @@ const getDiscoverCreatorsService = async (query = {}) => {
     });
 
     const [aggregateResult] = await CreatorProfile.aggregate(pipeline);
-    const creators = aggregateResult?.data || [];
+    const creators = (aggregateResult?.data || []).map(formatBrandCreatorRecord);
     const totalItems = aggregateResult?.totalCount?.[0]?.count || 0;
     const pagination = getPaginationData(currentPage, itemsPerPage, totalItems);
 
@@ -389,145 +559,8 @@ const getDiscoverCreatorByIdService = async (creatorId) => {
                 isPublic: true
             }
         },
-        {
-            $lookup: {
-                from: Auth.collection.name,
-                localField: "user",
-                foreignField: "_id",
-                as: "user"
-            }
-        },
-        {
-            $unwind: "$user"
-        },
-        {
-            $match: {
-                "user.role": "creator"
-            }
-        },
-        {
-            $lookup: {
-                from: CreatorService.collection.name,
-                let: { creatorAuthId: "$user._id" },
-                pipeline: [
-                    {
-                        $match: {
-                            $expr: {
-                                $and: [
-                                    { $eq: ["$creator", "$$creatorAuthId"] },
-                                    { $eq: ["$isActive", true] }
-                                ]
-                            }
-                        }
-                    },
-                    { $sort: { price: 1, createdAt: -1 } }
-                ],
-                as: "services"
-            }
-        },
-        {
-            $lookup: {
-                from: Portfolio.collection.name,
-                let: { creatorAuthId: "$user._id" },
-                pipeline: [
-                    {
-                        $match: {
-                            $expr: {
-                                $and: [
-                                    { $eq: ["$creator", "$$creatorAuthId"] },
-                                    { $eq: ["$isPublic", true] }
-                                ]
-                            }
-                        }
-                    },
-                    { $sort: { createdAt: -1 } }
-                ],
-                as: "portfolio"
-            }
-        },
-        {
-            $lookup: {
-                from: Review.collection.name,
-                let: { creatorAuthId: "$user._id" },
-                pipeline: [
-                    {
-                        $match: {
-                            $expr: {
-                                $eq: ["$reviewee", "$$creatorAuthId"]
-                            }
-                        }
-                    },
-                    {
-                        $group: {
-                            _id: "$reviewee",
-                            averageRating: { $avg: "$rating" },
-                            reviewCount: { $sum: 1 }
-                        }
-                    }
-                ],
-                as: "reviewStats"
-            }
-        },
-        {
-            $addFields: {
-                reviewStats: { $arrayElemAt: ["$reviewStats", 0] },
-                minPrice: {
-                    $cond: {
-                        if: { $gt: [{ $size: "$services" }, 0] },
-                        then: { $min: "$services.price" },
-                        else: null
-                    }
-                }
-            }
-        },
-        {
-            $addFields: {
-                rating: {
-                    $cond: {
-                        if: {
-                            $and: [
-                                { $ne: ["$reviewStats", null] },
-                                { $gt: ["$reviewStats.reviewCount", 0] }
-                            ]
-                        },
-                        then: { $round: ["$reviewStats.averageRating", 1] },
-                        else: null
-                    }
-                },
-                reviewCount: {
-                    $ifNull: ["$reviewStats.reviewCount", 0]
-                }
-            }
-        },
-        {
-            $project: {
-                _id: 1,
-                user: {
-                    _id: "$user._id",
-                    name: "$user.name",
-                    role: "$user.role",
-                    isVerified: "$user.isVerified"
-                },
-                bio: 1,
-                title: 1,
-                category: 1,
-                keywords: 1,
-                location: 1,
-                profileImage: 1,
-                socialLinks: 1,
-                followerCount: 1,
-                engagementRate: 1,
-                isPublic: 1,
-                isVerifiedBadge: 1,
-                createdAt: 1,
-                updatedAt: 1,
-                services: 1,
-                portfolio: 1,
-                rating: 1,
-                reviewCount: 1,
-                minPrice: 1
-            }
-        }
+        ...buildCreatorEnrichmentStages(),
+        PUBLIC_CREATOR_PROJECT_STAGE
     ];
 
     const results = await CreatorProfile.aggregate(pipeline);
@@ -539,7 +572,7 @@ const getDiscoverCreatorByIdService = async (creatorId) => {
         );
     }
 
-    return results[0];
+    return formatBrandCreatorRecord(results[0]);
 };
 
 // Saves a creator to the brand's shortlist
@@ -648,148 +681,12 @@ const getSavedCreatorsService = async (brandId) => {
     const pipeline = [
         {
             $match: {
-                _id: { $in: creatorIds }
+                _id: { $in: creatorIds },
+                isPublic: true
             }
         },
-        {
-            $lookup: {
-                from: Auth.collection.name,
-                localField: "user",
-                foreignField: "_id",
-                as: "user"
-            }
-        },
-        {
-            $unwind: "$user"
-        },
-        {
-            $match: {
-                "user.role": "creator"
-            }
-        },
-        {
-            $lookup: {
-                from: CreatorService.collection.name,
-                let: { creatorAuthId: "$user._id" },
-                pipeline: [
-                    {
-                        $match: {
-                            $expr: {
-                                $and: [
-                                    { $eq: ["$creator", "$creatorAuthId"] },
-                                    { $eq: ["$isActive", true] }
-                                ]
-                            }
-                        }
-                    },
-                    { $sort: { price: 1, createdAt: -1 } }
-                ],
-                as: "services"
-            }
-        },
-        {
-            $lookup: {
-                from: Portfolio.collection.name,
-                let: { creatorAuthId: "$user._id" },
-                pipeline: [
-                    {
-                        $match: {
-                            $expr: {
-                                $and: [
-                                    { $eq: ["$creator", "$creatorAuthId"] },
-                                    { $eq: ["$isPublic", true] }
-                                ]
-                            }
-                        }
-                    },
-                    { $sort: { createdAt: -1 } }
-                ],
-                as: "portfolio"
-            }
-        },
-        {
-            $lookup: {
-                from: Review.collection.name,
-                let: { creatorAuthId: "$user._id" },
-                pipeline: [
-                    {
-                        $match: {
-                            $expr: {
-                                $eq: ["$reviewee", "$creatorAuthId"]
-                            }
-                        }
-                    },
-                    {
-                        $group: {
-                            _id: "$reviewee",
-                            averageRating: { $avg: "$rating" },
-                            reviewCount: { $sum: 1 }
-                        }
-                    }
-                ],
-                as: "reviewStats"
-            }
-        },
-        {
-            $addFields: {
-                reviewStats: { $arrayElemAt: ["$reviewStats", 0] },
-                minPrice: {
-                    $cond: {
-                        if: { $gt: [{ $size: "$services" }, 0] },
-                        then: { $min: "$services.price" },
-                        else: null
-                    }
-                }
-            }
-        },
-        {
-            $addFields: {
-                rating: {
-                    $cond: {
-                        if: {
-                            $and: [
-                                { $ne: ["$reviewStats", null] },
-                                { $gt: ["$reviewStats.reviewCount", 0] }
-                            ]
-                        },
-                        then: { $round: ["$reviewStats.averageRating", 1] },
-                        else: null
-                    }
-                },
-                reviewCount: {
-                    $ifNull: ["$reviewStats.reviewCount", 0]
-                }
-            }
-        },
-        {
-            $project: {
-                _id: 1,
-                user: {
-                    _id: "$user._id",
-                    name: "$user.name",
-                    role: "$user.role",
-                    isVerified: "$user.isVerified"
-                },
-                bio: 1,
-                title: 1,
-                category: 1,
-                keywords: 1,
-                location: 1,
-                profileImage: 1,
-                socialLinks: 1,
-                followerCount: 1,
-                engagementRate: 1,
-                isPublic: 1,
-                isVerifiedBadge: 1,
-                createdAt: 1,
-                updatedAt: 1,
-                services: 1,
-                portfolio: 1,
-                rating: 1,
-                reviewCount: 1,
-                minPrice: 1
-            }
-        }
+        ...buildCreatorEnrichmentStages(),
+        PUBLIC_CREATOR_PROJECT_STAGE
     ];
 
     const results = await CreatorProfile.aggregate(pipeline);
@@ -797,7 +694,7 @@ const getSavedCreatorsService = async (brandId) => {
     // Re-order results to match the order savedRecords was sorted (most recently saved first)
     const map = new Map();
     results.forEach((c) => {
-        map.set(c._id.toString(), c);
+        map.set(c._id.toString(), formatBrandCreatorRecord(c));
     });
 
     const sortedCreators = [];
@@ -820,5 +717,9 @@ export {
     saveCreatorService,
     unsaveCreatorService,
     getSavedCreatorsService,
-    getSavedCreatorIdsService
+    getSavedCreatorIdsService,
+    buildCreatorEnrichmentStages,
+    formatBrandCreatorRecord,
+    sanitizeInstagramSocialPresence,
+    sanitizeFacebookSocialPresence
 };

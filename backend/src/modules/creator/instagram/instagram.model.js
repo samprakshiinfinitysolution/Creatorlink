@@ -162,12 +162,42 @@ const instagramAccountSchema = new mongoose.Schema(
             type: String,
             trim: true,
             default: ""
+        },
+
+        // Timestamp of the most recent automatic or manual sync attempt.
+        lastSyncAttemptAt: {
+            type: Date,
+            default: null
+        },
+
+        // Earliest timestamp when a failed account is eligible for automatic retry.
+        nextSyncRetryAt: {
+            type: Date,
+            default: null
+        },
+
+        // Count of consecutive failed sync attempts (reset to 0 upon successful sync).
+        consecutiveSyncFailures: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
+
+        // Sanitized diagnostic summary of the most recent sync failure (never stores tokens).
+        lastSyncError: {
+            type: String,
+            trim: true,
+            default: ""
         }
     },
     {
         timestamps: true
     }
 );
+
+// Compound indexes for connected stale-account discovery, oldest-first sorting, and retry eligibility.
+instagramAccountSchema.index({ status: 1, lastSyncedAt: 1, nextSyncRetryAt: 1 });
+instagramAccountSchema.index({ status: 1, nextSyncRetryAt: 1 });
 
 const InstagramAccount = mongoose.model(
     "InstagramAccount",

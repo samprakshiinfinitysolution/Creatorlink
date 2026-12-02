@@ -152,6 +152,13 @@ const profileSchema = new mongoose.Schema(
             index: true
         },
 
+        // Monotonic version counter for Facebook Page syncs.
+        facebookSyncVersion: {
+            type: Number,
+            default: 0,
+            index: true
+        },
+
         // Indicates whether this profile is an explicitly seeded demo account.
         isDemo: {
             type: Boolean,

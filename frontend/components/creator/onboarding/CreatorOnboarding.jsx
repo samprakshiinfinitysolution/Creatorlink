@@ -29,6 +29,7 @@ import ServiceFormModal, {
   getContentTypeLabel,
   ServiceCardCover,
 } from "@/components/creator/services/ServiceFormModal";
+import FacebookPageSelectionModal from "@/components/creator/profile/FacebookPageSelectionModal";
 import { uploadSingleImageApi } from "@/lib/upload";
 
 // =========================================================
@@ -160,6 +161,20 @@ function normalizeInstagramUsername(input) {
 function isValidInstagramInput(input) {
   const { isValid } = parseInstagramInput(input);
   return isValid;
+}
+
+function resolveOnboardingFacebookUrl(account) {
+  if (!account || typeof account !== "object") return "";
+  if (typeof account.pageUrl === "string" && account.pageUrl.trim()) {
+    return account.pageUrl.trim();
+  }
+  if (typeof account.username === "string" && account.username.trim()) {
+    return `https://facebook.com/${account.username.trim()}`;
+  }
+  if (typeof account.pageId === "string" && account.pageId.trim()) {
+    return `https://facebook.com/${account.pageId.trim()}`;
+  }
+  return "";
 }
 
 // =========================================================
@@ -583,6 +598,21 @@ export default function CreatorOnboarding() {
   const [isSelectingAccount, setIsSelectingAccount] = useState(false);
   const [isSelectionModalOpen, setIsSelectionModalOpen] = useState(false);
 
+  // Facebook connection & verification state
+  const [connectedFacebookAccount, setConnectedFacebookAccount] = useState(null);
+  const [isLoadingFacebook, setIsLoadingFacebook] = useState(true);
+  const [isConnectingFacebook, setIsConnectingFacebook] = useState(false);
+  const [facebookFeedback, setFacebookFeedback] = useState(null);
+
+  // Multiple Facebook Pages selection state
+  const [fbSelectionModalOpen, setFbSelectionModalOpen] = useState(false);
+  const [fbSelectionTicket, setFbSelectionTicket] = useState(null);
+  const [fbSelectablePages, setFbSelectablePages] = useState([]);
+  const [fbSelectedPageId, setFbSelectedPageId] = useState("");
+  const [isLoadingFbPages, setIsLoadingFbPages] = useState(false);
+  const [isSelectingFbPage, setIsSelectingFbPage] = useState(false);
+  const [fbSelectionError, setFbSelectionError] = useState(null);
+
   // Current onboarding step (1 = Profile Info, 2 = Portfolio, 3 = Services, 4 = Payment Details)
   const [currentStep, setCurrentStep] = useState(1);
 
@@ -731,16 +761,50 @@ export default function CreatorOnboarding() {
       });
   }, []);
 
-  // Fetch Instagram connection on mount
+  // Fetch connected Facebook account details
+  const fetchConnectedFacebookAccount = useCallback(() => {
+    return axiosInstance
+      .get("/creator/facebook/account")
+      .then((res) => {
+        const account = res.data?.data?.account;
+        if (account && account.status !== "DISCONNECTED") {
+          setConnectedFacebookAccount(account);
+          if (account.status === "CONNECTED") {
+            const verifiedFbUrl = resolveOnboardingFacebookUrl(account);
+            if (verifiedFbUrl) {
+              setFormData((prev) => ({
+                ...prev,
+                socialLinks: {
+                  ...prev.socialLinks,
+                  facebook: verifiedFbUrl,
+                },
+              }));
+            }
+          }
+        } else {
+          setConnectedFacebookAccount(null);
+        }
+      })
+      .catch(() => {
+        setConnectedFacebookAccount(null);
+      })
+      .finally(() => {
+        setIsLoadingFacebook(false);
+      });
+  }, []);
+
+  // Fetch Instagram & Facebook connections on mount
   useEffect(() => {
     fetchConnectedInstagramAccount();
-  }, [fetchConnectedInstagramAccount]);
+    fetchConnectedFacebookAccount();
+  }, [fetchConnectedInstagramAccount, fetchConnectedFacebookAccount]);
 
   // Handle Meta OAuth redirect back to Creator Onboarding
   useEffect(() => {
     if (!searchParams) return;
     const instagramStatus = searchParams.get("instagram");
-    if (!instagramStatus) return;
+    const facebookStatus = searchParams.get("facebook");
+    if (!instagramStatus && !facebookStatus) return;
 
     const currentQueryKey = searchParams.toString();
     if (lastProcessedQueryRef.current === currentQueryKey) return;
@@ -812,15 +876,79 @@ export default function CreatorOnboarding() {
       });
     }
 
+    if (facebookStatus === "connected") {
+      setFacebookFeedback({
+        type: "success",
+        message: "Facebook account connected successfully!"
+      });
+      fetchConnectedFacebookAccount();
+    } else if (facebookStatus === "cancelled") {
+      setFacebookFeedback({
+        type: "warning",
+        message: "Facebook connection was cancelled. Facebook connection is required to proceed."
+      });
+    } else if (facebookStatus === "multiple_pages") {
+      const ticket = searchParams.get("ticket");
+      if (ticket) {
+        setFbSelectionTicket(ticket);
+        setFbSelectedPageId("");
+        setFbSelectablePages([]);
+        setFbSelectionError(null);
+        setIsLoadingFbPages(true);
+        setFbSelectionModalOpen(true);
+        setFacebookFeedback(null);
+
+        axiosInstance
+          .post("/creator/facebook/pending-accounts", { ticket })
+          .then((res) => {
+            const pages = res.data?.data?.pages || res.data?.data?.accounts;
+            if (Array.isArray(pages) && pages.length > 0) {
+              setFbSelectablePages(pages);
+            } else {
+              setFbSelectionModalOpen(false);
+              setFacebookFeedback({
+                type: "warning",
+                message: "No eligible Facebook Pages were found in this selection session. Please reconnect."
+              });
+            }
+          })
+          .catch((err) => {
+            setFbSelectionModalOpen(false);
+            setFacebookFeedback({
+              type: "error",
+              message:
+                err.response?.data?.message ||
+                "Failed to load eligible Facebook Pages. Please try reconnecting."
+            });
+          })
+          .finally(() => {
+            setIsLoadingFbPages(false);
+          });
+      } else {
+        setFacebookFeedback({
+          type: "error",
+          message: "Missing selection session ticket for Facebook Pages. Please try connecting again."
+        });
+      }
+    } else if (facebookStatus === "error") {
+      const msg = searchParams.get("message")?.trim();
+      setFacebookFeedback({
+        type: "error",
+        message: msg || "Facebook authorization failed. Please try again."
+      });
+    }
+
     const params = new URLSearchParams(searchParams.toString());
     params.delete("instagram");
+    params.delete("facebook");
     params.delete("username");
+    params.delete("page");
     params.delete("message");
     params.delete("ticket");
     const newQuery = params.toString();
     const cleanUrl = newQuery ? `${pathname}?${newQuery}` : pathname;
     router.replace(cleanUrl, { scroll: false });
-  }, [searchParams, router, pathname, fetchConnectedInstagramAccount]);
+  }, [searchParams, router, pathname, fetchConnectedInstagramAccount, fetchConnectedFacebookAccount]);
 
   // Handle account selection when multiple Instagram accounts are returned
   const handleConfirmAccountSelection = async () => {
@@ -878,6 +1006,76 @@ export default function CreatorOnboarding() {
         message: errorMsg
       });
       setIsConnectingInstagram(false);
+    }
+  };
+
+  // Initiate Facebook OAuth flow with origin=onboarding
+  const handleConnectFacebook = async () => {
+    setIsConnectingFacebook(true);
+    setFacebookFeedback(null);
+    try {
+      const res = await axiosInstance.get("/creator/facebook/connect?origin=onboarding");
+      const authUrl = res.data?.data?.authUrl;
+      if (!authUrl || typeof authUrl !== "string") {
+        throw new Error("Authorization URL was not returned by server.");
+      }
+      window.location.href = authUrl;
+    } catch (err) {
+      const errorMsg =
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to initiate Facebook connection. Please try again.";
+      setFacebookFeedback({
+        type: "error",
+        message: errorMsg
+      });
+      setIsConnectingFacebook(false);
+    }
+  };
+
+  const handleCloseFacebookModal = () => {
+    if (isSelectingFbPage) return;
+    setFbSelectionModalOpen(false);
+    setFbSelectionTicket(null);
+    setFbSelectedPageId("");
+    setFbSelectablePages([]);
+    setFbSelectionError(null);
+    setFacebookFeedback({
+      type: "warning",
+      message: "Facebook Page selection was cancelled. Facebook connection is required to proceed."
+    });
+  };
+
+  const handleConfirmFacebookPageSelection = async () => {
+    if (!fbSelectionTicket || !fbSelectedPageId || isSelectingFbPage) return;
+    setIsSelectingFbPage(true);
+    setFbSelectionError(null);
+    try {
+      const res = await axiosInstance.post("/creator/facebook/select-account", {
+        ticket: fbSelectionTicket,
+        selectedPageId: fbSelectedPageId,
+        origin: "onboarding"
+      });
+      const selectedName = res.data?.data?.account?.pageName;
+      setFbSelectionModalOpen(false);
+      setFbSelectionTicket(null);
+      setFbSelectablePages([]);
+      setFbSelectedPageId("");
+      setFacebookFeedback({
+        type: "success",
+        message: selectedName
+          ? `Facebook Page "${selectedName}" connected successfully!`
+          : "Facebook Page connected successfully!"
+      });
+      await fetchConnectedFacebookAccount();
+    } catch (err) {
+      setFbSelectionError(
+        err.response?.data?.message ||
+          err.message ||
+          "Failed to connect the selected Facebook Page. Please try again."
+      );
+    } finally {
+      setIsSelectingFbPage(false);
     }
   };
 
@@ -1118,6 +1316,11 @@ export default function CreatorOnboarding() {
               )
           );
 
+          const pStep1SocialConnectionsValid = Boolean(
+            p.instagramConnection?.status === "CONNECTED" &&
+              p.facebookConnection?.status === "CONNECTED"
+          );
+
           pStep1Done = Boolean(
             typeof p.title === "string" &&
               p.title.trim().length > 0 &&
@@ -1134,7 +1337,8 @@ export default function CreatorOnboarding() {
               p.gender.trim().length > 0 &&
               Array.isArray(p.languages) &&
               p.languages.length > 0 &&
-              pHasValidSocial
+              pHasValidSocial &&
+              pStep1SocialConnectionsValid
           );
         }
       } else {
@@ -1336,6 +1540,22 @@ export default function CreatorOnboarding() {
     }
   };
 
+  // Connected social account statuses
+  const isInstagramConnected = Boolean(
+    connectedInstagramAccount &&
+      connectedInstagramAccount.status === "CONNECTED" &&
+      connectedInstagramAccount.username
+  );
+  const isFacebookConnected = Boolean(
+    connectedFacebookAccount &&
+      connectedFacebookAccount.status === "CONNECTED" &&
+      connectedFacebookAccount.pageId
+  );
+  const isFacebookExpired = Boolean(
+    connectedFacebookAccount &&
+      connectedFacebookAccount.status === "EXPIRED"
+  );
+
   // Navigation & Submission
   const handleContinue = async (e) => {
     e?.preventDefault();
@@ -1389,20 +1609,29 @@ export default function CreatorOnboarding() {
         return;
       }
 
-      // Prevent Step 1 continuation while Instagram account status is still being fetched from the server
+      // Prevent Step 1 continuation while Instagram or Facebook account status is still being fetched from the server
       if (isLoadingInstagram) {
         triggerValidationError("Checking Instagram connection status... Please wait a moment.");
         return;
       }
 
-      const isInstagramConnected = Boolean(
-        connectedInstagramAccount &&
-        connectedInstagramAccount.status === "CONNECTED" &&
-        connectedInstagramAccount.username
-      );
-
       if (!isInstagramConnected) {
         triggerValidationError("Please click 'Connect Instagram' to authenticate and connect your account before continuing.");
+        return;
+      }
+
+      if (isLoadingFacebook) {
+        triggerValidationError("Checking Facebook connection status... Please wait a moment.");
+        return;
+      }
+
+      if (isFacebookExpired) {
+        triggerValidationError("Your Facebook connection has expired. Please reconnect your Facebook account before continuing.");
+        return;
+      }
+
+      if (!isFacebookConnected) {
+        triggerValidationError("Please click 'Connect Facebook' to authenticate and connect your Facebook account before continuing.");
         return;
       }
 
@@ -1531,6 +1760,22 @@ export default function CreatorOnboarding() {
         triggerValidationError("Profile information is incomplete. Please return to Step 1.");
         return;
       }
+      if (isLoadingInstagram || isLoadingFacebook) {
+        triggerValidationError("Verifying connected social accounts... Please wait a moment.");
+        return;
+      }
+      if (!isInstagramConnected) {
+        triggerValidationError("A connected Instagram account is required to complete onboarding. Please return to Step 1.");
+        return;
+      }
+      if (!isFacebookConnected) {
+        triggerValidationError(
+          isFacebookExpired
+            ? "Your Facebook connection has expired. Please reconnect your Facebook account in Step 1 before completing onboarding."
+            : "A connected Facebook account is required to complete onboarding. Please return to Step 1."
+        );
+        return;
+      }
       if (!Array.isArray(portfolios) || portfolios.length === 0) {
         triggerValidationError("At least 1 portfolio project is required. Please return to Step 2.");
         return;
@@ -1592,13 +1837,6 @@ export default function CreatorOnboarding() {
       setCurrentStep((prev) => prev - 1);
     }
   };
-
-  // Connected Instagram status
-  const isInstagramConnected = Boolean(
-    connectedInstagramAccount &&
-      connectedInstagramAccount.status === "CONNECTED" &&
-      connectedInstagramAccount.username
-  );
 
   return (
     <div className="w-full min-h-screen bg-[#fff0f3] dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col justify-between p-4 sm:p-8 lg:p-12 transition-colors duration-300 font-sans">
@@ -2139,6 +2377,127 @@ export default function CreatorOnboarding() {
                               </div>
                             )}
                           </div>
+
+                          {/* Facebook Channel Connection */}
+                          <div className="col-span-1 sm:col-span-2 space-y-2">
+                            {isLoadingFacebook ? (
+                              <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-neutral-200/80 dark:border-neutral-800 flex items-center gap-3">
+                                <svg className="animate-spin w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24">
+                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                                </svg>
+                                <span className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">
+                                  Checking Facebook connection status...
+                                </span>
+                              </div>
+                            ) : isFacebookConnected ? (
+                              <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-emerald-200/80 dark:border-emerald-800/80 transition-all">
+                                <div className="flex items-center justify-between gap-3">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-[#1877F2] shrink-0">
+                                      <FacebookIcon className="w-5 h-5" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 block">
+                                        Facebook Account
+                                      </span>
+                                      <span className="text-sm font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5 mt-0.5 truncate">
+                                        {connectedFacebookAccount.pageName || connectedFacebookAccount.username || "Facebook Page"}
+                                      </span>
+                                      {connectedFacebookAccount.username && connectedFacebookAccount.pageName && (
+                                        <span className="text-[11px] text-neutral-500 dark:text-neutral-400 block truncate">
+                                          @{connectedFacebookAccount.username}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 shrink-0">
+                                    <CheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 stroke-[3]" />
+                                    <span>Connected</span>
+                                  </span>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className={`p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border transition-all ${
+                                isFacebookExpired
+                                  ? "border-amber-300/90 dark:border-amber-800/80"
+                                  : "border-neutral-200/80 dark:border-neutral-800"
+                              }`}>
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-[#1877F2] shrink-0">
+                                      <FacebookIcon className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                                          Facebook Account
+                                        </span>
+                                        {isFacebookExpired && (
+                                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                            Connection Expired
+                                          </span>
+                                        )}
+                                      </div>
+                                      <h4 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 mt-0.5">
+                                        {isFacebookExpired ? "Reconnect your Facebook account" : "Connect your Facebook account"}
+                                      </h4>
+                                      <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                                        {isFacebookExpired
+                                          ? (connectedFacebookAccount?.disconnectionReason || "Your Facebook session expired. Reconnect your Page to proceed.")
+                                          : "Connect your Facebook Page to verify your identity and complete onboarding."}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={handleConnectFacebook}
+                                    disabled={isConnectingFacebook || isLoadingFacebook}
+                                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166fe5] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                                  >
+                                    {isConnectingFacebook ? (
+                                      <>
+                                        <svg className="animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
+                                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                                        </svg>
+                                        <span>Connecting...</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <FacebookIcon className="w-4 h-4 text-white" />
+                                        <span>{isFacebookExpired ? "Reconnect Facebook" : "Connect Facebook"}</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Facebook Notification Banner */}
+                            {facebookFeedback && (
+                              <div
+                                className={`text-[11px] p-2.5 rounded-xl flex items-center justify-between gap-2 ${
+                                  facebookFeedback.type === "success"
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900"
+                                    : facebookFeedback.type === "warning"
+                                    ? "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 border border-amber-200 dark:border-amber-900"
+                                    : "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border border-red-200 dark:border-red-900"
+                                }`}
+                              >
+                                <span>{facebookFeedback.message}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setFacebookFeedback(null)}
+                                  className="text-xs opacity-60 hover:opacity-100 cursor-pointer"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            )}
+                          </div>
                           {/* YouTube */}
                           <div className="relative flex items-center">
                             <YoutubeIcon className="w-4 h-4 text-red-500 absolute left-3" />
@@ -2160,18 +2519,6 @@ export default function CreatorOnboarding() {
                               value={formData.socialLinks.tiktok}
                               onChange={handleSocialChange}
                               placeholder="TikTok Username / URL"
-                              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:border-pink-500 transition-all"
-                            />
-                          </div>
-                          {/* Facebook */}
-                          <div className="relative flex items-center">
-                            <FacebookIcon className="w-4 h-4 text-blue-600 absolute left-3" />
-                            <input
-                              type="text"
-                              name="facebook"
-                              value={formData.socialLinks.facebook}
-                              onChange={handleSocialChange}
-                              placeholder="Facebook Profile URL"
                               className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:border-pink-500 transition-all"
                             />
                           </div>
@@ -2765,7 +3112,7 @@ export default function CreatorOnboarding() {
                     deletingProjectId ||
                     deletingServiceId ||
                     isInitialLoading ||
-                    (currentStep === 1 && isLoadingInstagram)
+                    ((currentStep === 1 || currentStep === 4) && (isLoadingInstagram || isLoadingFacebook))
                   }
                   className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-neutral-950 text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-neutral-200 text-sm font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
@@ -2938,6 +3285,21 @@ export default function CreatorOnboarding() {
           </div>
         </div>
       )}
+
+      {/* =========================================================
+          MODAL: MULTIPLE FACEBOOK PAGES SELECTION
+      ========================================================= */}
+      <FacebookPageSelectionModal
+        isOpen={fbSelectionModalOpen}
+        onClose={handleCloseFacebookModal}
+        pages={fbSelectablePages}
+        selectedPageId={fbSelectedPageId}
+        onSelectPage={setFbSelectedPageId}
+        onConfirm={handleConfirmFacebookPageSelection}
+        isLoading={isLoadingFbPages}
+        isSubmitting={isSelectingFbPage}
+        error={fbSelectionError}
+      />
     </div>
   );
 }

@@ -697,6 +697,37 @@ const completeOnboardingService = async (userId, data = {}) => {
         );
     }
 
+    // 2B. Strict backend verification of active connected Instagram and Facebook accounts
+    const hasValidInstagramConnection = Boolean(
+        linkedInstagram &&
+        linkedInstagram.status === "CONNECTED" &&
+        typeof linkedInstagram.username === "string" &&
+        linkedInstagram.username.trim().length > 0
+    );
+    if (!hasValidInstagramConnection) {
+        throw createApiError(
+            400,
+            linkedInstagram?.status === "EXPIRED"
+                ? "Your Instagram connection has expired. Please reconnect your Instagram account before completing onboarding."
+                : "An active connected Instagram account is required before completing onboarding."
+        );
+    }
+
+    const hasValidFacebookConnection = Boolean(
+        linkedFacebook &&
+        linkedFacebook.status === "CONNECTED" &&
+        typeof linkedFacebook.pageId === "string" &&
+        linkedFacebook.pageId.trim().length > 0
+    );
+    if (!hasValidFacebookConnection) {
+        throw createApiError(
+            400,
+            linkedFacebook?.status === "EXPIRED"
+                ? "Your Facebook connection has expired. Please reconnect your Facebook account before completing onboarding."
+                : "An active connected Facebook account is required before completing onboarding."
+        );
+    }
+
     // 3. Verify at least one portfolio item exists
     const hasPortfolio = await Portfolio.exists({
         creator: userId

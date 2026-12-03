@@ -951,7 +951,7 @@ test("CreatorProfile Instagram Data Sync & Metric Protection Suite", async (t) =
         assert.strictEqual(createdDocPayload["socialLinks.facebook"], undefined);
     });
 
-    await t.test("Case 17: completeOnboardingService protects linked IG & FB URLs on existing profile while allowing manual links when disconnected", async () => {
+    await t.test("Case 17: completeOnboardingService protects linked IG & FB URLs on existing profile when both are CONNECTED", async () => {
         const testUserId = new mongoose.Types.ObjectId();
 
         const mockExistingProfile = {
@@ -989,7 +989,14 @@ test("CreatorProfile Instagram Data Sync & Metric Protection Suite", async (t) =
 
         FacebookAccount.findOne = () => ({
             select: () => ({
-                lean: async () => null
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    pageId: "9988",
+                    pageName: "Fashion Studio",
+                    username: "fashionstudio",
+                    pageUrl: "https://facebook.com/fashionstudio"
+                })
             })
         });
 
@@ -1002,13 +1009,13 @@ test("CreatorProfile Instagram Data Sync & Metric Protection Suite", async (t) =
         });
 
         assert.strictEqual(mockExistingProfile.socialLinks.instagram, "https://instagram.com/verified_ig_onboard");
-        assert.strictEqual(mockExistingProfile.socialLinks.facebook, "https://facebook.com/manual_onboard_fb");
+        assert.strictEqual(mockExistingProfile.socialLinks.facebook, "https://facebook.com/fashionstudio");
         assert.strictEqual(mockExistingProfile.socialLinks.website, "https://creator.dev");
         assert.strictEqual(mockExistingProfile.socialLinks.twitter, "https://x.com/onboard");
         assert.strictEqual(mockExistingProfile.isOnboarded, true);
     });
 
-    await t.test("Case 18: completeOnboardingService new-profile path enforces verified IG & FB URLs when linked", async () => {
+    await t.test("Case 18: completeOnboardingService new-profile path enforces verified IG & FB URLs when both are CONNECTED", async () => {
         const testUserId = new mongoose.Types.ObjectId();
         let createdPayload = null;
 
@@ -1018,8 +1025,8 @@ test("CreatorProfile Instagram Data Sync & Metric Protection Suite", async (t) =
             select: () => ({
                 lean: async () => ({
                     creator: testUserId,
-                    status: "EXPIRED",
-                    username: "expired_onboard_ig",
+                    status: "CONNECTED",
+                    username: "connected_onboard_ig",
                     followersCount: 850,
                     engagementRate: 3.2
                 })
@@ -1064,9 +1071,243 @@ test("CreatorProfile Instagram Data Sync & Metric Protection Suite", async (t) =
             }
         });
 
-        assert.strictEqual(createdPayload.socialLinks.instagram, "https://instagram.com/expired_onboard_ig");
+        assert.strictEqual(createdPayload.socialLinks.instagram, "https://instagram.com/connected_onboard_ig");
         assert.strictEqual(createdPayload.socialLinks.facebook, "https://facebook.com/onboardstudio");
         assert.strictEqual(createdPayload.socialLinks.youtube, "https://youtube.com/@tech");
         assert.strictEqual(createdPayload.isOnboarded, true);
+    });
+
+    await t.test("Case 19: completeOnboardingService rejects when Instagram is CONNECTED but Facebook is disconnected/missing", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let saveCalled = false;
+
+        const mockExistingProfile = {
+            user: testUserId,
+            title: "Fashion Creator",
+            bio: "Bio",
+            category: "Fashion",
+            keywords: ["style"],
+            location: "Mumbai",
+            dob: new Date("1998-01-01"),
+            gender: "female",
+            languages: ["English"],
+            socialLinks: {
+                instagram: "https://instagram.com/verified_ig",
+                facebook: "https://facebook.com/manual_only"
+            },
+            isOnboarded: false,
+            save: async () => {
+                saveCalled = true;
+                return mockExistingProfile;
+            },
+            populate: async () => mockExistingProfile
+        };
+
+        CreatorProfile.findOne = async () => mockExistingProfile;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    username: "verified_ig"
+                })
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => null
+            })
+        });
+
+        await assert.rejects(
+            () => completeOnboardingService(testUserId, {}),
+            (err) => {
+                assert.strictEqual(err.statusCode, 400);
+                assert.ok(err.message.toLowerCase().includes("facebook"));
+                return true;
+            }
+        );
+
+        assert.strictEqual(saveCalled, false);
+        assert.strictEqual(mockExistingProfile.isOnboarded, false);
+    });
+
+    await t.test("Case 20: completeOnboardingService rejects when Facebook is CONNECTED but Instagram is disconnected/missing", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let saveCalled = false;
+
+        const mockExistingProfile = {
+            user: testUserId,
+            title: "Fashion Creator",
+            bio: "Bio",
+            category: "Fashion",
+            keywords: ["style"],
+            location: "Mumbai",
+            dob: new Date("1998-01-01"),
+            gender: "female",
+            languages: ["English"],
+            socialLinks: {
+                facebook: "https://facebook.com/onboardstudio"
+            },
+            isOnboarded: false,
+            save: async () => {
+                saveCalled = true;
+                return mockExistingProfile;
+            },
+            populate: async () => mockExistingProfile
+        };
+
+        CreatorProfile.findOne = async () => mockExistingProfile;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => null
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    pageId: "654",
+                    pageName: "Onboard Studio",
+                    username: "onboardstudio",
+                    pageUrl: "https://facebook.com/onboardstudio"
+                })
+            })
+        });
+
+        await assert.rejects(
+            () => completeOnboardingService(testUserId, {}),
+            (err) => {
+                assert.strictEqual(err.statusCode, 400);
+                assert.ok(err.message.toLowerCase().includes("instagram"));
+                return true;
+            }
+        );
+
+        assert.strictEqual(saveCalled, false);
+        assert.strictEqual(mockExistingProfile.isOnboarded, false);
+    });
+
+    await t.test("Case 21: completeOnboardingService rejects when Facebook account is EXPIRED", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+        let saveCalled = false;
+
+        const mockExistingProfile = {
+            user: testUserId,
+            title: "Fashion Creator",
+            bio: "Bio",
+            category: "Fashion",
+            keywords: ["style"],
+            location: "Mumbai",
+            dob: new Date("1998-01-01"),
+            gender: "female",
+            languages: ["English"],
+            socialLinks: {
+                instagram: "https://instagram.com/verified_ig",
+                facebook: "https://facebook.com/expired_page"
+            },
+            isOnboarded: false,
+            save: async () => {
+                saveCalled = true;
+                return mockExistingProfile;
+            },
+            populate: async () => mockExistingProfile
+        };
+
+        CreatorProfile.findOne = async () => mockExistingProfile;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    username: "verified_ig"
+                })
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "EXPIRED",
+                    pageId: "654",
+                    pageName: "Expired Studio",
+                    pageUrl: "https://facebook.com/expired_page"
+                })
+            })
+        });
+
+        await assert.rejects(
+            () => completeOnboardingService(testUserId, {}),
+            (err) => {
+                assert.strictEqual(err.statusCode, 400);
+                assert.ok(err.message.toLowerCase().includes("expired"));
+                return true;
+            }
+        );
+
+        assert.strictEqual(saveCalled, false);
+        assert.strictEqual(mockExistingProfile.isOnboarded, false);
+    });
+
+    await t.test("Case 22: completeOnboardingService rejects invalid Facebook record missing pageId", async () => {
+        const testUserId = new mongoose.Types.ObjectId();
+
+        const mockExistingProfile = {
+            user: testUserId,
+            title: "Fashion Creator",
+            bio: "Bio",
+            category: "Fashion",
+            keywords: ["style"],
+            location: "Mumbai",
+            dob: new Date("1998-01-01"),
+            gender: "female",
+            languages: ["English"],
+            socialLinks: {
+                instagram: "https://instagram.com/verified_ig"
+            },
+            isOnboarded: false,
+            save: async () => mockExistingProfile,
+            populate: async () => mockExistingProfile
+        };
+
+        CreatorProfile.findOne = async () => mockExistingProfile;
+
+        InstagramAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    username: "verified_ig"
+                })
+            })
+        });
+
+        FacebookAccount.findOne = () => ({
+            select: () => ({
+                lean: async () => ({
+                    creator: testUserId,
+                    status: "CONNECTED",
+                    pageId: ""
+                })
+            })
+        });
+
+        await assert.rejects(
+            () => completeOnboardingService(testUserId, {}),
+            (err) => {
+                assert.strictEqual(err.statusCode, 400);
+                assert.ok(err.message.toLowerCase().includes("facebook"));
+                return true;
+            }
+        );
+
+        assert.strictEqual(mockExistingProfile.isOnboarded, false);
     });
 });

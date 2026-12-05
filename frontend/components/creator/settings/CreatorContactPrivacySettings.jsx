@@ -3,6 +3,74 @@
 import React, { useState, useEffect } from "react";
 import axiosInstance from "@/lib/axios";
 
+const PHONE_REGEX = /^\+?[\d\s\-()]{7,20}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const isValidPhone = (value) => {
+  const trimmed = String(value || "").trim();
+  if (!PHONE_REGEX.test(trimmed)) return false;
+  const digitsOnly = trimmed.replace(/\D/g, "");
+  return digitsOnly.length >= 7 && digitsOnly.length <= 15;
+};
+
+const isValidEmail = (value) => {
+  const trimmed = String(value || "").trim();
+  return EMAIL_REGEX.test(trimmed);
+};
+
+const hasValidEnabledChannel = (data) => {
+  return (
+    (Boolean(data.allowWhatsApp) && isValidPhone(data.whatsappNumber)) ||
+    (Boolean(data.allowPhoneCall) && isValidPhone(data.businessPhone)) ||
+    (Boolean(data.allowBusinessEmail) && isValidEmail(data.businessEmail))
+  );
+};
+
+const validateContactPrivacyForm = (data) => {
+  const whatsappNumber = String(data.whatsappNumber || "").trim();
+  const businessPhone = String(data.businessPhone || "").trim();
+  const businessEmail = String(data.businessEmail || "").trim();
+
+  if (data.allowWhatsApp) {
+    if (!whatsappNumber) {
+      return "Please enter a WhatsApp number or disable WhatsApp sharing.";
+    }
+    if (!isValidPhone(whatsappNumber)) {
+      return "Please enter a valid WhatsApp number (7 to 15 digits).";
+    }
+  } else if (whatsappNumber && !isValidPhone(whatsappNumber)) {
+    return "Please enter a valid WhatsApp number (7 to 15 digits).";
+  }
+
+  if (data.allowPhoneCall) {
+    if (!businessPhone) {
+      return "Please enter a business phone number or disable phone call sharing.";
+    }
+    if (!isValidPhone(businessPhone)) {
+      return "Please enter a valid business phone number (7 to 15 digits).";
+    }
+  } else if (businessPhone && !isValidPhone(businessPhone)) {
+    return "Please enter a valid business phone number (7 to 15 digits).";
+  }
+
+  if (data.allowBusinessEmail) {
+    if (!businessEmail) {
+      return "Please enter a business email address or disable business email sharing.";
+    }
+    if (!isValidEmail(businessEmail)) {
+      return "Please enter a valid business email address.";
+    }
+  } else if (businessEmail && !isValidEmail(businessEmail)) {
+    return "Please enter a valid business email address.";
+  }
+
+  if (data.isConsentGiven && !hasValidEnabledChannel(data)) {
+    return "Please enable and enter at least one valid contact channel before enabling master contact sharing consent.";
+  }
+
+  return null;
+};
+
 export default function CreatorContactPrivacySettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -40,6 +108,9 @@ export default function CreatorContactPrivacySettings() {
         }
       } catch (err) {
         console.error("Failed to fetch contact privacy settings:", err);
+        if (isMounted) {
+          setError(err.response?.data?.message || "Failed to load contact privacy settings.");
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -63,25 +134,57 @@ export default function CreatorContactPrivacySettings() {
 
   const handleToggleMasterConsent = (e) => {
     const isChecked = e.target.checked;
+    setMessage(null);
+
+    if (isChecked && !hasValidEnabledChannel(formData)) {
+      setError("Please enable and enter at least one valid contact channel before enabling master contact sharing consent.");
+      return;
+    }
+
     setFormData((prev) => ({
       ...prev,
       isConsentGiven: isChecked,
     }));
-    setMessage(null);
     setError(null);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setMessage(null);
     setError(null);
 
+    const validationError = validateContactPrivacyForm(formData);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    setSaving(true);
+
+    const payload = {
+      ...formData,
+      whatsappNumber: formData.whatsappNumber.trim(),
+      businessPhone: formData.businessPhone.trim(),
+      businessEmail: formData.businessEmail.trim().toLowerCase(),
+    };
+
     try {
-      const res = await axiosInstance.put("/creator/profile/contact-privacy", formData);
+      const res = await axiosInstance.put("/creator/profile/contact-privacy", payload);
       if (res.data?.success) {
+        const saved = res.data?.data;
+        if (saved) {
+          setFormData({
+            isConsentGiven: Boolean(saved.isConsentGiven),
+            allowWhatsApp: Boolean(saved.allowWhatsApp),
+            allowPhoneCall: Boolean(saved.allowPhoneCall),
+            allowBusinessEmail: Boolean(saved.allowBusinessEmail),
+            whatsappNumber: saved.whatsappNumber || "",
+            businessPhone: saved.businessPhone || "",
+            businessEmail: saved.businessEmail || "",
+          });
+        }
         setMessage(
-          formData.isConsentGiven
+          payload.isConsentGiven
             ? "Contact privacy preferences updated successfully! Verified brands with an active plan can now unlock your permitted channels."
             : "Contact sharing disabled. All direct contact details are now hidden from brands."
         );
@@ -169,10 +272,17 @@ export default function CreatorContactPrivacySettings() {
           </label>
         </div>
 
-        {/* Channel Details & Controls (Active only if Master Consent is ON) */}
-        <div className={`space-y-4 transition-opacity ${formData.isConsentGiven ? "opacity-100" : "opacity-50 pointer-events-none"}`}>
-          <div className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-            Authorized Contact Channels
+        {/* Channel Details & Controls */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+              Authorized Contact Channels
+            </div>
+            {!formData.isConsentGiven && (
+              <span className="text-[11px] text-text-secondary">
+                Configure channels below, then enable Master Consent to share
+              </span>
+            )}
           </div>
 
           {/* 1. WhatsApp Channel */}
@@ -188,17 +298,21 @@ export default function CreatorContactPrivacySettings() {
                 </div>
               </div>
               <input
+                id="allowWhatsAppToggle"
                 type="checkbox"
                 name="allowWhatsApp"
+                aria-label="Enable WhatsApp sharing"
                 checked={formData.allowWhatsApp}
                 onChange={handleChange}
-                className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-neutral-300"
+                className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-neutral-300 cursor-pointer"
               />
             </div>
             {formData.allowWhatsApp && (
               <input
-                type="text"
+                id="whatsappNumberInput"
+                type="tel"
                 name="whatsappNumber"
+                aria-label="WhatsApp number"
                 value={formData.whatsappNumber}
                 onChange={handleChange}
                 placeholder="e.g. +91 98765 43210"
@@ -220,17 +334,21 @@ export default function CreatorContactPrivacySettings() {
                 </div>
               </div>
               <input
+                id="allowPhoneCallToggle"
                 type="checkbox"
                 name="allowPhoneCall"
+                aria-label="Enable phone call sharing"
                 checked={formData.allowPhoneCall}
                 onChange={handleChange}
-                className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-neutral-300"
+                className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-neutral-300 cursor-pointer"
               />
             </div>
             {formData.allowPhoneCall && (
               <input
-                type="text"
+                id="businessPhoneInput"
+                type="tel"
                 name="businessPhone"
+                aria-label="Business phone number"
                 value={formData.businessPhone}
                 onChange={handleChange}
                 placeholder="e.g. +91 98765 43210"
@@ -252,17 +370,21 @@ export default function CreatorContactPrivacySettings() {
                 </div>
               </div>
               <input
+                id="allowBusinessEmailToggle"
                 type="checkbox"
                 name="allowBusinessEmail"
+                aria-label="Enable business email sharing"
                 checked={formData.allowBusinessEmail}
                 onChange={handleChange}
-                className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-neutral-300"
+                className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-neutral-300 cursor-pointer"
               />
             </div>
             {formData.allowBusinessEmail && (
               <input
+                id="businessEmailInput"
                 type="email"
                 name="businessEmail"
+                aria-label="Business email"
                 value={formData.businessEmail}
                 onChange={handleChange}
                 placeholder="e.g. partnerships@mybrandname.com"

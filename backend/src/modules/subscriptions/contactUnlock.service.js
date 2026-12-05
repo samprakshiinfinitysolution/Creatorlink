@@ -433,6 +433,21 @@ export const getBrandUnlockedCreatorsService = async (brandId) => {
     });
 };
 
+const CONTACT_PHONE_REGEX = /^\+?[\d\s\-()]{7,20}$/;
+const CONTACT_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const isValidContactPhone = (value) => {
+    const trimmed = String(value || "").trim();
+    if (!CONTACT_PHONE_REGEX.test(trimmed)) return false;
+    const digitsOnly = trimmed.replace(/\D/g, "");
+    return digitsOnly.length >= 7 && digitsOnly.length <= 15;
+};
+
+const isValidContactEmail = (value) => {
+    const trimmed = String(value || "").trim();
+    return CONTACT_EMAIL_REGEX.test(trimmed);
+};
+
 /**
  * Updates Creator's contact privacy and sharing consent settings.
  * 
@@ -458,7 +473,7 @@ export const updateCreatorContactConsentService = async (creatorAuthId, consentD
 
     const currentPrivacy = profile.contactPrivacy || {};
 
-    profile.contactPrivacy = {
+    const nextPrivacy = {
         isConsentGiven: typeof isConsentGiven === "boolean" ? isConsentGiven : currentPrivacy.isConsentGiven || false,
         allowWhatsApp: typeof allowWhatsApp === "boolean" ? allowWhatsApp : currentPrivacy.allowWhatsApp || false,
         allowPhoneCall: typeof allowPhoneCall === "boolean" ? allowPhoneCall : currentPrivacy.allowPhoneCall || false,
@@ -467,6 +482,44 @@ export const updateCreatorContactConsentService = async (creatorAuthId, consentD
         businessPhone: typeof businessPhone === "string" ? businessPhone.trim() : currentPrivacy.businessPhone || "",
         businessEmail: typeof businessEmail === "string" ? businessEmail.trim().toLowerCase() : currentPrivacy.businessEmail || ""
     };
+
+    if (nextPrivacy.allowWhatsApp) {
+        if (!nextPrivacy.whatsappNumber || !isValidContactPhone(nextPrivacy.whatsappNumber)) {
+            throw createApiError(400, "A valid WhatsApp number is required when WhatsApp sharing is enabled");
+        }
+    } else if (nextPrivacy.whatsappNumber && !isValidContactPhone(nextPrivacy.whatsappNumber)) {
+        throw createApiError(400, "Invalid WhatsApp number format");
+    }
+
+    if (nextPrivacy.allowPhoneCall) {
+        if (!nextPrivacy.businessPhone || !isValidContactPhone(nextPrivacy.businessPhone)) {
+            throw createApiError(400, "A valid business phone number is required when phone call sharing is enabled");
+        }
+    } else if (nextPrivacy.businessPhone && !isValidContactPhone(nextPrivacy.businessPhone)) {
+        throw createApiError(400, "Invalid business phone number format");
+    }
+
+    if (nextPrivacy.allowBusinessEmail) {
+        if (!nextPrivacy.businessEmail || !isValidContactEmail(nextPrivacy.businessEmail)) {
+            throw createApiError(400, "A valid business email is required when business email sharing is enabled");
+        }
+    } else if (nextPrivacy.businessEmail && !isValidContactEmail(nextPrivacy.businessEmail)) {
+        throw createApiError(400, "Invalid business email format");
+    }
+
+    const hasValidChannel =
+        (nextPrivacy.allowWhatsApp && isValidContactPhone(nextPrivacy.whatsappNumber)) ||
+        (nextPrivacy.allowPhoneCall && isValidContactPhone(nextPrivacy.businessPhone)) ||
+        (nextPrivacy.allowBusinessEmail && isValidContactEmail(nextPrivacy.businessEmail));
+
+    if (nextPrivacy.isConsentGiven && !hasValidChannel) {
+        throw createApiError(
+            400,
+            "At least one valid, enabled contact channel is required before enabling master contact sharing consent"
+        );
+    }
+
+    profile.contactPrivacy = nextPrivacy;
 
     await profile.save();
 

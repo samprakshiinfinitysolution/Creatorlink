@@ -234,7 +234,6 @@ const generateFacebookConnectUrl = async (creatorId, origin = "settings") => {
     authUrl.searchParams.set("config_id", configId.trim());
     authUrl.searchParams.set("display", "popup");
     authUrl.searchParams.set("override_default_response_type", "true");
-    authUrl.searchParams.set("prompt", "login");
     authUrl.searchParams.set("redirect_uri", redirectUri.trim());
     authUrl.searchParams.set("response_type", "code");
     authUrl.searchParams.set("state", state);

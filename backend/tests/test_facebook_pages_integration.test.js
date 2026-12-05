@@ -94,6 +94,7 @@ test("Facebook Pages Integration Test Suite", async (t) => {
             assert.strictEqual(parsed.searchParams.get("redirect_uri"), process.env.META_FACEBOOK_REDIRECT_URI);
             assert.strictEqual(parsed.searchParams.get("response_type"), "code");
             assert.strictEqual(parsed.searchParams.get("display"), "popup");
+            assert.strictEqual(parsed.searchParams.has("prompt"), false);
 
             const state = parsed.searchParams.get("state");
             assert.ok(state, "state param must exist");

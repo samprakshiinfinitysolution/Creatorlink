@@ -29,7 +29,6 @@ import ServiceFormModal, {
   getContentTypeLabel,
   ServiceCardCover,
 } from "@/components/creator/services/ServiceFormModal";
-import FacebookPageSelectionModal from "@/components/creator/profile/FacebookPageSelectionModal";
 import { uploadSingleImageApi } from "@/lib/upload";
 
 // =========================================================
@@ -606,15 +605,6 @@ export default function CreatorOnboarding() {
   const [isConnectingFacebook, setIsConnectingFacebook] = useState(false);
   const [facebookFeedback, setFacebookFeedback] = useState(null);
 
-  // Multiple Facebook Pages selection state
-  const [fbSelectionModalOpen, setFbSelectionModalOpen] = useState(false);
-  const [fbSelectionTicket, setFbSelectionTicket] = useState(null);
-  const [fbSelectablePages, setFbSelectablePages] = useState([]);
-  const [fbSelectedPageId, setFbSelectedPageId] = useState("");
-  const [isLoadingFbPages, setIsLoadingFbPages] = useState(false);
-  const [isSelectingFbPage, setIsSelectingFbPage] = useState(false);
-  const [fbSelectionError, setFbSelectionError] = useState(null);
-
   // Current onboarding step (1 = Profile Info, 2 = Portfolio, 3 = Services, 4 = Payment Details)
   const [currentStep, setCurrentStep] = useState(1);
 
@@ -917,12 +907,15 @@ export default function CreatorOnboarding() {
         if (hasActivePage) {
           setFacebookFeedback({
             type: "success",
-            message: "Facebook Page connected successfully!"
+            message:
+              fbResult.connectedPages?.length > 1
+                ? `Facebook Profile and ${fbResult.connectedPages.length} Facebook Pages connected successfully!`
+                : "Facebook Profile and Page connected successfully!"
           });
         } else if (fbResult.personalProfile?.status === "CONNECTED") {
           setFacebookFeedback({
             type: "warning",
-            message: "Personal Facebook Profile connected! Connect a Facebook Page to complete onboarding."
+            message: "Personal Facebook Profile connected, but no Facebook Pages were authorized. Re-authorize and select at least one Facebook Page to complete onboarding."
           });
         } else {
           setFacebookFeedback({
@@ -931,54 +924,22 @@ export default function CreatorOnboarding() {
           });
         }
       });
+    } else if (facebookStatus === "partial") {
+      const connectedCount = searchParams.get("connected");
+      const failedCount = searchParams.get("failed");
+      const msg = searchParams.get("message")?.trim();
+      fetchConnectedFacebookAccount();
+      setFacebookFeedback({
+        type: "warning",
+        message:
+          `Connected ${connectedCount || "some"} Facebook Page(s), but ${failedCount || "1"} could not be linked` +
+          (msg ? `: ${msg}` : ".")
+      });
     } else if (facebookStatus === "cancelled") {
       setFacebookFeedback({
         type: "warning",
         message: "Facebook connection was cancelled. Facebook connection is required to proceed."
       });
-    } else if (facebookStatus === "multiple_pages") {
-      const ticket = searchParams.get("ticket");
-      if (ticket) {
-        setFbSelectionTicket(ticket);
-        setFbSelectedPageId("");
-        setFbSelectablePages([]);
-        setFbSelectionError(null);
-        setIsLoadingFbPages(true);
-        setFbSelectionModalOpen(true);
-        setFacebookFeedback(null);
-
-        axiosInstance
-          .post("/creator/facebook/pending-accounts", { ticket })
-          .then((res) => {
-            const pages = res.data?.data?.pages || res.data?.data?.accounts;
-            if (Array.isArray(pages) && pages.length > 0) {
-              setFbSelectablePages(pages);
-            } else {
-              setFbSelectionModalOpen(false);
-              setFacebookFeedback({
-                type: "warning",
-                message: "No eligible Facebook Pages were found in this selection session. Please reconnect."
-              });
-            }
-          })
-          .catch((err) => {
-            setFbSelectionModalOpen(false);
-            setFacebookFeedback({
-              type: "error",
-              message:
-                err.response?.data?.message ||
-                "Failed to load eligible Facebook Pages. Please try reconnecting."
-            });
-          })
-          .finally(() => {
-            setIsLoadingFbPages(false);
-          });
-      } else {
-        setFacebookFeedback({
-          type: "error",
-          message: "Missing selection session ticket for Facebook Pages. Please try connecting again."
-        });
-      }
     } else if (facebookStatus === "error") {
       const msg = searchParams.get("message")?.trim();
       setFacebookFeedback({
@@ -992,6 +953,8 @@ export default function CreatorOnboarding() {
     params.delete("facebook");
     params.delete("username");
     params.delete("page");
+    params.delete("connected");
+    params.delete("failed");
     params.delete("message");
     params.delete("ticket");
     const newQuery = params.toString();
@@ -1079,52 +1042,6 @@ export default function CreatorOnboarding() {
         message: errorMsg
       });
       setIsConnectingFacebook(false);
-    }
-  };
-
-  const handleCloseFacebookModal = () => {
-    if (isSelectingFbPage) return;
-    setFbSelectionModalOpen(false);
-    setFbSelectionTicket(null);
-    setFbSelectedPageId("");
-    setFbSelectablePages([]);
-    setFbSelectionError(null);
-    setFacebookFeedback({
-      type: "warning",
-      message: "Facebook Page selection was cancelled. Facebook connection is required to proceed."
-    });
-  };
-
-  const handleConfirmFacebookPageSelection = async () => {
-    if (!fbSelectionTicket || !fbSelectedPageId || isSelectingFbPage) return;
-    setIsSelectingFbPage(true);
-    setFbSelectionError(null);
-    try {
-      const res = await axiosInstance.post("/creator/facebook/select-account", {
-        ticket: fbSelectionTicket,
-        selectedPageId: fbSelectedPageId,
-        origin: "onboarding"
-      });
-      const selectedName = res.data?.data?.account?.pageName;
-      setFbSelectionModalOpen(false);
-      setFbSelectionTicket(null);
-      setFbSelectablePages([]);
-      setFbSelectedPageId("");
-      setFacebookFeedback({
-        type: "success",
-        message: selectedName
-          ? `Facebook Page "${selectedName}" connected successfully!`
-          : "Facebook Page connected successfully!"
-      });
-      await fetchConnectedFacebookAccount();
-    } catch (err) {
-      setFbSelectionError(
-        err.response?.data?.message ||
-          err.message ||
-          "Failed to connect the selected Facebook Page. Please try again."
-      );
-    } finally {
-      setIsSelectingFbPage(false);
     }
   };
 
@@ -1682,12 +1599,16 @@ export default function CreatorOnboarding() {
       }
 
       if (isFacebookExpired) {
-        triggerValidationError("Your Facebook connection has expired. Please reconnect your Facebook account before continuing.");
+        triggerValidationError("Your Facebook Page connection has expired. Please re-authorize your Facebook Page before continuing.");
         return;
       }
 
       if (!isFacebookConnected) {
-        triggerValidationError("Please click 'Connect Facebook' to authenticate and connect your Facebook account before continuing.");
+        triggerValidationError(
+          isFacebookProfileConnected
+            ? "Your Personal Facebook Profile is connected, but at least one active Facebook Page is required. Please re-authorize Facebook and select a Page to continue."
+            : "Please click 'Connect Facebook' to authenticate your Facebook Profile and Page before continuing."
+        );
         return;
       }
 
@@ -1827,8 +1748,10 @@ export default function CreatorOnboarding() {
       if (!isFacebookConnected) {
         triggerValidationError(
           isFacebookExpired
-            ? "Your Facebook connection has expired. Please reconnect your Facebook account in Step 1 before completing onboarding."
-            : "A connected Facebook account is required to complete onboarding. Please return to Step 1."
+            ? "Your Facebook Page connection has expired. Please re-authorize your Facebook Page in Step 1 before completing onboarding."
+            : isFacebookProfileConnected
+            ? "At least one active connected Facebook Page is required to complete onboarding. Please return to Step 1 and re-authorize Facebook with a Page selected."
+            : "At least one active connected Facebook Page is required to complete onboarding. Please return to Step 1."
         );
         return;
       }
@@ -2446,125 +2369,201 @@ export default function CreatorOnboarding() {
                                   Checking Facebook connection status...
                                 </span>
                               </div>
-                            ) : isFacebookConnected ? (
-                              <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-emerald-200/80 dark:border-emerald-800/80 transition-all">
-                                <div className="flex items-center justify-between gap-3">
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-[#1877F2] shrink-0">
-                                      <FacebookIcon className="w-5 h-5" />
-                                    </div>
-                                    <div className="min-w-0">
-                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 block">
-                                        Facebook Page Connected
-                                      </span>
-                                      <span className="text-sm font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5 mt-0.5 truncate">
-                                        {activeFacebookPage.pageName || activeFacebookPage.username || "Facebook Page"}
-                                      </span>
-                                      {activeFacebookPage.username && activeFacebookPage.pageName && (
-                                        <span className="text-[11px] text-neutral-500 dark:text-neutral-400 block truncate">
-                                          @{activeFacebookPage.username}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 shrink-0">
-                                    <CheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 stroke-[3]" />
-                                    <span>Connected</span>
-                                  </span>
-                                </div>
-                              </div>
-                            ) : isFacebookProfileConnected && !isFacebookExpired ? (
-                              <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-amber-300/90 dark:border-amber-800/80 transition-all space-y-3">
-                                <div className="flex items-center justify-between gap-3">
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-[#1877F2] shrink-0">
-                                      <FacebookIcon className="w-5 h-5" />
-                                    </div>
-                                    <div className="min-w-0">
-                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 block">
-                                        Personal Profile Connected
-                                      </span>
-                                      {facebookPersonalProfile?.name && (
-                                        <span className="text-sm font-bold text-neutral-900 dark:text-neutral-100 block mt-0.5 truncate">
-                                          {facebookPersonalProfile.name}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 shrink-0">
-                                    <CheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 stroke-[3]" />
-                                    <span>Connected</span>
-                                  </span>
-                                </div>
-
-                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-neutral-200/80 dark:border-neutral-800">
-                                  <div>
-                                    <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-                                      No Facebook Page connected
-                                    </p>
-                                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
-                                      Connect a Facebook Page you manage to complete onboarding.
-                                    </p>
-                                  </div>
-
-                                  <button
-                                    type="button"
-                                    onClick={handleConnectFacebook}
-                                    disabled={isConnectingFacebook || isLoadingFacebook}
-                                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166fe5] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                            ) : (isFacebookProfileConnected || isFacebookProfileExpired || connectedFacebookPages.length > 0) ? (
+                              <div className="space-y-3">
+                                {/* Personal Facebook Profile Card */}
+                                {facebookPersonalProfile && (
+                                  <div
+                                    className={`p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border transition-all ${
+                                      isFacebookProfileExpired
+                                        ? "border-amber-300/90 dark:border-amber-800/80"
+                                        : "border-emerald-200/80 dark:border-emerald-800/80"
+                                    }`}
                                   >
-                                    {isConnectingFacebook ? (
-                                      <>
-                                        <svg className="animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
-                                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                                        </svg>
-                                        <span>Connecting...</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <FacebookIcon className="w-4 h-4 text-white" />
-                                        <span>Connect Facebook Page</span>
-                                      </>
-                                    )}
-                                  </button>
-                                </div>
+                                    <div className="flex items-center justify-between gap-3">
+                                      <div className="flex items-center gap-3 min-w-0">
+                                        {facebookPersonalProfile.profilePictureUrl ? (
+                                          <img
+                                            src={facebookPersonalProfile.profilePictureUrl}
+                                            alt={facebookPersonalProfile.name || "Facebook Profile"}
+                                            className="w-10 h-10 rounded-full object-cover border border-neutral-200 dark:border-neutral-700 shrink-0"
+                                          />
+                                        ) : (
+                                          <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-[#1877F2] shrink-0">
+                                            <FacebookIcon className="w-5 h-5" />
+                                          </div>
+                                        )}
+                                        <div className="min-w-0">
+                                          <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 block">
+                                            Personal Profile Connected
+                                          </span>
+                                          <span className="text-sm font-bold text-neutral-900 dark:text-neutral-100 block mt-0.5 truncate">
+                                            {facebookPersonalProfile.name || "Facebook User"}
+                                          </span>
+                                          {isFacebookProfileExpired && (
+                                            <span className="text-[11px] text-amber-700 dark:text-amber-300 block mt-0.5">
+                                              {facebookPersonalProfile.disconnectionReason || "Personal Facebook Profile session expired."}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      <span
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${
+                                          isFacebookProfileExpired
+                                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                                            : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+                                        }`}
+                                      >
+                                        {isFacebookProfileExpired ? (
+                                          <span>Expired</span>
+                                        ) : (
+                                          <>
+                                            <CheckIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 stroke-[3]" />
+                                            <span>Connected</span>
+                                          </>
+                                        )}
+                                      </span>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Connected Facebook Pages Section */}
+                                {connectedFacebookPages.length > 0 ? (
+                                  <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-neutral-200/80 dark:border-neutral-800 space-y-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                                        {connectedFacebookPages.length > 1
+                                          ? `Facebook Pages Connected (${connectedFacebookPages.length})`
+                                          : "Facebook Page Connected"}
+                                      </span>
+                                      {isFacebookExpired && (
+                                        <button
+                                          type="button"
+                                          onClick={handleConnectFacebook}
+                                          disabled={isConnectingFacebook || isLoadingFacebook}
+                                          className="text-xs font-semibold text-[#1877F2] hover:underline cursor-pointer disabled:opacity-50"
+                                        >
+                                          {isConnectingFacebook ? "Reconnecting..." : "Re-authorize"}
+                                        </button>
+                                      )}
+                                    </div>
+
+                                    <div className="space-y-2">
+                                      {connectedFacebookPages.map((page) => {
+                                        const isPageExpired = page.status === "EXPIRED";
+                                        return (
+                                          <div
+                                            key={page.pageId}
+                                            className={`p-3 rounded-xl bg-white dark:bg-neutral-950 border flex items-center justify-between gap-3 ${
+                                              isPageExpired
+                                                ? "border-amber-300/90 dark:border-amber-800/80"
+                                                : "border-emerald-200/80 dark:border-emerald-800/80"
+                                            }`}
+                                          >
+                                            <div className="flex items-center gap-3 min-w-0">
+                                              {page.profilePictureUrl ? (
+                                                <img
+                                                  src={page.profilePictureUrl}
+                                                  alt={page.pageName || "Facebook Page"}
+                                                  className="w-9 h-9 rounded-lg object-cover border border-neutral-200 dark:border-neutral-700 shrink-0"
+                                                />
+                                              ) : (
+                                                <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-[#1877F2] shrink-0">
+                                                  <FacebookIcon className="w-4 h-4" />
+                                                </div>
+                                              )}
+                                              <div className="min-w-0">
+                                                <span className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-neutral-100 block truncate">
+                                                  {page.pageName || page.username || "Facebook Page"}
+                                                </span>
+                                                {page.username && page.pageName && (
+                                                  <span className="text-[11px] text-neutral-500 dark:text-neutral-400 block truncate">
+                                                    @{page.username}
+                                                  </span>
+                                                )}
+                                                {isPageExpired && (
+                                                  <span className="text-[11px] text-amber-700 dark:text-amber-300 block truncate">
+                                                    {page.disconnectionReason || "Page token expired."}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            </div>
+
+                                            <span
+                                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                                                isPageExpired
+                                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                                                  : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+                                              }`}
+                                            >
+                                              {isPageExpired ? (
+                                                <span>Expired</span>
+                                              ) : (
+                                                <>
+                                                  <CheckIcon className="w-3 h-3 text-emerald-600 dark:text-emerald-400 stroke-[3]" />
+                                                  <span>Connected</span>
+                                                </>
+                                              )}
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-amber-300/90 dark:border-amber-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                    <div>
+                                      <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                                        No Facebook Page connected
+                                      </p>
+                                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                                        {isFacebookProfileExpired
+                                          ? "Your Facebook session expired. Re-authorize Facebook and select at least one Facebook Page."
+                                          : "No managed Facebook Page was authorized. Re-authorize Facebook and select at least one Page to complete onboarding."}
+                                      </p>
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={handleConnectFacebook}
+                                      disabled={isConnectingFacebook || isLoadingFacebook}
+                                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166fe5] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                                    >
+                                      {isConnectingFacebook ? (
+                                        <>
+                                          <svg className="animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                                          </svg>
+                                          <span>Connecting...</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <FacebookIcon className="w-4 h-4 text-white" />
+                                          <span>Re-authorize Facebook</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             ) : (
-                              <div className={`p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border transition-all ${
-                                isFacebookExpired || isFacebookProfileExpired
-                                  ? "border-amber-300/90 dark:border-amber-800/80"
-                                  : "border-neutral-200/80 dark:border-neutral-800"
-                              }`}>
+                              <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-neutral-200/80 dark:border-neutral-800 transition-all">
                                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                   <div className="flex items-center gap-3">
                                     <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-[#1877F2] shrink-0">
                                       <FacebookIcon className="w-5 h-5" />
                                     </div>
                                     <div>
-                                      <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                                          Facebook Account
-                                        </span>
-                                        {(isFacebookExpired || isFacebookProfileExpired) && (
-                                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                            {isFacebookExpired ? "Connection Expired" : "Personal Profile Expired"}
-                                          </span>
-                                        )}
-                                      </div>
+                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                                        Facebook Account
+                                      </span>
                                       <h4 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 mt-0.5">
-                                        {isFacebookExpired || isFacebookProfileExpired
-                                          ? "Reconnect your Facebook account"
-                                          : "Connect your Facebook account"}
+                                        Connect your Facebook account
                                       </h4>
                                       <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                                        {isFacebookExpired
-                                          ? (expiredFacebookPage?.disconnectionReason || "Your Facebook session expired. Reconnect your Page to proceed.")
-                                          : isFacebookProfileExpired
-                                          ? (facebookPersonalProfile?.disconnectionReason || "Your Personal Facebook Profile session expired. Reconnect to link a Facebook Page.")
-                                          : "Connect your Facebook Page to verify your identity and complete onboarding."}
+                                        Connect your Facebook Profile and Pages in one step to verify your identity and complete onboarding.
                                       </p>
                                     </div>
                                   </div>
@@ -2586,7 +2585,7 @@ export default function CreatorOnboarding() {
                                     ) : (
                                       <>
                                         <FacebookIcon className="w-4 h-4 text-white" />
-                                        <span>{isFacebookExpired || isFacebookProfileExpired ? "Reconnect Facebook" : "Connect Facebook"}</span>
+                                        <span>Connect Facebook</span>
                                       </>
                                     )}
                                   </button>
@@ -3404,20 +3403,6 @@ export default function CreatorOnboarding() {
         </div>
       )}
 
-      {/* =========================================================
-          MODAL: MULTIPLE FACEBOOK PAGES SELECTION
-      ========================================================= */}
-      <FacebookPageSelectionModal
-        isOpen={fbSelectionModalOpen}
-        onClose={handleCloseFacebookModal}
-        pages={fbSelectablePages}
-        selectedPageId={fbSelectedPageId}
-        onSelectPage={setFbSelectedPageId}
-        onConfirm={handleConfirmFacebookPageSelection}
-        isLoading={isLoadingFbPages}
-        isSubmitting={isSelectingFbPage}
-        error={fbSelectionError}
-      />
     </div>
   );
 }

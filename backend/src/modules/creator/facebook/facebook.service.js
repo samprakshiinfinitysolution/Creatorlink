@@ -970,7 +970,7 @@ const persistFacebookConnection = async ({
                 }
 
                 const fallbackSaved = await FacebookAccount.findOneAndUpdate(
-                    { creator: creatorId },
+                    { creator: creatorId, pageId: pageData.pageId.trim() },
                     {
                         $set: {
                             ...fbSetFields,
@@ -997,7 +997,7 @@ const persistFacebookConnection = async ({
                         }
                     );
                     await FacebookAccount.updateOne(
-                        { creator: creatorId, syncVersion: currentVer },
+                        { creator: creatorId, pageId: pageData.pageId.trim(), syncVersion: currentVer },
                         { $set: { needsProfileSync: false } }
                     );
                 } catch (standaloneProfileErr) {
@@ -1129,12 +1129,10 @@ const processFacebookOAuthCallback = async ({
     try {
         discoveryResult = await fetchManagedFacebookPages(tokenData.accessToken, { creatorId });
     } catch (discoveryErr) {
-        let safeMessage = "Unable to find managed Facebook Pages. Please ensure you have created or manage a Facebook Page.";
-        const errMsg = (discoveryErr && discoveryErr.message) || "";
-        if (errMsg.includes("Network error")) {
+        const rawErrMsg = (discoveryErr && (discoveryErr.userFriendlyReason || discoveryErr.message)) || "";
+        let safeMessage = sanitizeSyncErrorMessage(discoveryErr) || "Failed to retrieve managed Facebook Pages from Meta.";
+        if (rawErrMsg.includes("Network error")) {
             safeMessage = "Unable to reach Facebook servers during page discovery.";
-        } else if (errMsg.includes("No managed Facebook Pages found")) {
-            safeMessage = errMsg;
         }
 
         return {
@@ -1144,85 +1142,112 @@ const processFacebookOAuthCallback = async ({
     }
 
     if (discoveryResult.pages.length === 0) {
-        return { success: true, completed: true, redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=connected` };
+        return {
+            success: true,
+            completed: true,
+            profileOnly: true,
+            redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=profile_connected`
+        };
     }
 
-    if (discoveryResult.requiresSelection) {
-        let selectionTicket = null;
-        try {
-            selectionTicket = await generateAccountSelectionTicket({
-                creatorId,
-                accessToken: tokenData.accessToken,
-                expiresIn: tokenData.expiresIn || 5184000,
-                accounts: discoveryResult.pages,
-                origin
-            });
-        } catch (ticketErr) {
-            console.error("[Facebook Selection Ticket Generation Error]", ticketErr);
-        }
+    // Unified OAuth flow: persist every authorized Facebook Page in the same callback without requiring a second OAuth step.
+    const persistedResults = [];
+    const failedPages = [];
+    let firstFailure = null;
 
-        if (!selectionTicket) {
-            return {
-                success: false,
-                redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=error&message=${encodeURIComponent("Failed to prepare Facebook Page selection. Please try connecting again.")}`
+    for (const page of discoveryResult.pages) {
+        const pageAccessToken = page.accessToken || tokenData.accessToken;
+
+        let pageProfile;
+        try {
+            pageProfile = await fetchFacebookPageProfile(page.id, pageAccessToken, {
+                creatorId,
+                pageId: page.id
+            });
+        } catch (profileErr) {
+            console.warn("[Facebook Page Profile Fetch Warning]", profileErr?.message);
+            // Fallback to discovered fields if profile refresh fails
+            pageProfile = {
+                pageId: page.id,
+                pageName: page.name,
+                username: page.username || "",
+                category: page.category || "",
+                pageUrl: page.pageUrl || page.link || "",
+                followersCount: page.followersCount || 0,
+                fanCount: page.fanCount || 0,
+                profilePictureUrl: page.profilePictureUrl || ""
             };
         }
 
-        const ticketParam = `&ticket=${encodeURIComponent(selectionTicket)}`;
-
-        return {
-            success: false,
-            completed: false,
-            requiresSelection: true,
+        const persistResult = await persistFacebookConnection({
             creatorId,
-            origin,
-            pages: discoveryResult.pages,
-            accounts: discoveryResult.pages,
-            selectionTicket,
-            redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=multiple_pages${ticketParam}`
-        };
-    }
-
-    // Exactly one Facebook Page discovered: connect directly
-    const singlePage = discoveryResult.selectedPage;
-    const pageAccessToken = singlePage.accessToken || tokenData.accessToken;
-
-    let pageProfile;
-    try {
-        pageProfile = await fetchFacebookPageProfile(singlePage.id, pageAccessToken, {
-            creatorId,
-            pageId: singlePage.id
+            tokenData: {
+                pageAccessToken,
+                userAccessToken: tokenData.accessToken,
+                expiresIn: tokenData.expiresIn
+            },
+            pageData: {
+                ...pageProfile,
+                tasks: page.tasks || []
+            },
+            origin
         });
-    } catch (profileErr) {
-        console.warn("[Facebook Page Profile Fetch Warning]", profileErr?.message);
-        // Fallback to discovered fields if profile refresh fails
-        pageProfile = {
-            pageId: singlePage.id,
-            pageName: singlePage.name,
-            username: singlePage.username || "",
-            category: singlePage.category || "",
-            pageUrl: singlePage.pageUrl || singlePage.link || "",
-            followersCount: singlePage.followersCount || 0,
-            fanCount: singlePage.fanCount || 0,
-            profilePictureUrl: singlePage.profilePictureUrl || ""
+
+        if (persistResult?.success) {
+            persistedResults.push(persistResult);
+        } else {
+            failedPages.push({
+                pageId: page.id,
+                pageName: page.name || "",
+                message: persistResult?.message || "Failed to connect Facebook Page."
+            });
+            if (!firstFailure) {
+                firstFailure = persistResult;
+            }
+        }
+    }
+
+    if (persistedResults.length === 0) {
+        return firstFailure || {
+            success: false,
+            redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=error&message=${encodeURIComponent("Failed to persist authorized Facebook Pages. Please try again.")}`
         };
     }
 
-    const persistResult = await persistFacebookConnection({
-        creatorId,
-        tokenData: {
-            pageAccessToken,
-            userAccessToken: tokenData.accessToken,
-            expiresIn: tokenData.expiresIn
-        },
-        pageData: {
-            ...pageProfile,
-            tasks: singlePage.tasks || []
-        },
-        origin
-    });
+    if (persistedResults.length > 1) {
+        const primaryAccount = persistedResults[0]?.account;
+        const primaryUrl = primaryAccount?.pageUrl || "";
+        if (primaryUrl) {
+            try {
+                await CreatorProfile.updateOne(
+                    { user: creatorId },
+                    { $set: { "socialLinks.facebook": primaryUrl } }
+                );
+            } catch (syncErr) {
+                console.warn("[Facebook Multi-Page Primary URL Sync Warning]", syncErr?.message);
+            }
+        }
+    }
 
-    return persistResult;
+    if (failedPages.length > 0) {
+        const partialMsg = failedPages[0]?.message || "One or more authorized Facebook Pages could not be connected.";
+        return {
+            ...persistedResults[0],
+            success: true,
+            partialSuccess: true,
+            connectedPagesCount: persistedResults.length,
+            failedPagesCount: failedPages.length,
+            failedPages,
+            accounts: persistedResults.map((res) => res.account).filter(Boolean),
+            redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=partial&connected=${persistedResults.length}&failed=${failedPages.length}&message=${encodeURIComponent(partialMsg)}`
+        };
+    }
+
+    return {
+        ...persistedResults[0],
+        connectedPagesCount: persistedResults.length,
+        accounts: persistedResults.map((res) => res.account).filter(Boolean)
+    };
 };
 
 // Retrieves eligible accounts from a verified selection ticket with strict token sanitization.

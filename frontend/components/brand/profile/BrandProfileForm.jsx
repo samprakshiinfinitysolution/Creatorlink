@@ -820,7 +820,7 @@ export default function BrandProfileForm() {
           )}
 
           {/* Initial Loading Skeleton */}
-          {loading && !profile && !initialFetchDone && !isRetrying && (
+          {(loading || !initialFetchDone) && !profile && !isRetrying && !error && (
             <div className="space-y-6 animate-pulse">
               <div className="bg-white dark:bg-surface border border-border-theme rounded-2xl p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-6">
                 <div className="w-20 h-20 rounded-2xl bg-surface-muted shrink-0" />
@@ -829,13 +829,18 @@ export default function BrandProfileForm() {
                   <div className="h-4 w-72 bg-surface-muted rounded-md" />
                 </div>
               </div>
+              <div className="bg-white dark:bg-surface border border-border-theme rounded-2xl p-6 sm:p-8 shadow-xs space-y-4">
+                <div className="h-5 w-40 bg-surface-muted rounded-md" />
+                <div className="h-4 w-full bg-surface-muted rounded-md" />
+                <div className="h-4 w-2/3 bg-surface-muted rounded-md" />
+              </div>
             </div>
           )}
 
           {/* ========================================================= */}
           {/* VIEW MODE: EXACT MATCH TO USER'S REFERENCE SCREENSHOT */}
           {/* ========================================================= */}
-          {!isEditing && (
+          {!isEditing && !((loading || !initialFetchDone) && !profile && !isRetrying && !error) && (Boolean(profile) || isNotFoundError || (initialFetchDone && !error)) && (
             <div className="space-y-6">
 
               {/* 1. HERO BANNER CARD */}
@@ -1351,7 +1356,7 @@ export default function BrandProfileForm() {
           {/* ========================================================= */}
           {/* EDIT MODE: FULL PROFILE FORM */}
           {/* ========================================================= */}
-          {isEditing && (
+          {isEditing && !((loading || !initialFetchDone) && !profile && !isRetrying && !error) && (Boolean(profile) || isNotFoundError || (initialFetchDone && !error)) && (
             <form onSubmit={handleSubmit} className="space-y-6">
 
               {/* Admin Verification Feedback Banner (visible while editing) */}

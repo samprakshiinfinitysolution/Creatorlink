@@ -2,6 +2,7 @@ import CreatorProfile from "./profile.model.js";
 import Auth from "../../auth/auth.model.js";
 import InstagramAccount from "../instagram/instagram.model.js";
 import FacebookAccount from "../facebook/facebook.model.js";
+import FacebookProfile from "../facebook/facebookProfile.model.js";
 import createApiError from "../../../utils/ApiError.js";
 import Portfolio from "../portfolio/portfolio.model.js";
 import CreatorService from "../services/services.model.js";
@@ -42,6 +43,12 @@ const formatInstagramConnection = (igAccount) => {
     };
 };
 
+const selectPrimaryFacebookPage = (fbAccounts = []) => {
+    if (!Array.isArray(fbAccounts) || fbAccounts.length === 0) return null;
+    const connectedPage = fbAccounts.find((page) => !page?.status || page.status === "CONNECTED");
+    return connectedPage || fbAccounts[0] || null;
+};
+
 const formatFacebookConnection = (fbAccount) => {
     if (!fbAccount) return null;
     const isConnected = fbAccount.status ? fbAccount.status === "CONNECTED" : true;
@@ -54,6 +61,66 @@ const formatFacebookConnection = (fbAccount) => {
         pageName: fbAccount.pageName || "",
         username: fbAccount.username || "",
         pageUrl: resolveVerifiedFacebookUrl(fbAccount)
+    };
+};
+
+const formatFacebookPageItem = (fbAccount) => {
+    if (!fbAccount) return null;
+    const isConnected = fbAccount.status ? fbAccount.status === "CONNECTED" : true;
+    const isExpired = fbAccount.status === "EXPIRED";
+    return {
+        isConnected,
+        isExpired,
+        status: fbAccount.status || "CONNECTED",
+        pageId: fbAccount.pageId || "",
+        pageName: fbAccount.pageName || "",
+        username: fbAccount.username || "",
+        category: fbAccount.category || "",
+        pageUrl: resolveVerifiedFacebookUrl(fbAccount),
+        followersCount: typeof fbAccount.followersCount === "number" ? fbAccount.followersCount : 0,
+        fanCount: typeof fbAccount.fanCount === "number" ? fbAccount.fanCount : 0,
+        profilePictureUrl: fbAccount.profilePictureUrl || "",
+        lastSyncedAt: fbAccount.lastSyncedAt || null,
+        disconnectionReason: fbAccount.disconnectionReason || ""
+    };
+};
+
+const formatFacebookProfileConnection = (fbProfile) => {
+    if (!fbProfile || fbProfile.status === "DISCONNECTED") return null;
+    const isConnected = fbProfile.status ? fbProfile.status === "CONNECTED" : true;
+    const isExpired = fbProfile.status === "EXPIRED";
+    return {
+        isConnected,
+        isExpired,
+        status: fbProfile.status || "CONNECTED",
+        facebookUserId: fbProfile.facebookUserId || "",
+        name: fbProfile.name || "",
+        profilePictureUrl: fbProfile.profilePictureUrl || "",
+        disconnectionReason: fbProfile.disconnectionReason || ""
+    };
+};
+
+const fetchLinkedFacebookState = async (userId) => {
+    const [fbPages, fbProfile] = await Promise.all([
+        FacebookAccount.find({
+            creator: userId,
+            status: { $ne: "DISCONNECTED" }
+        })
+            .sort({ createdAt: 1 })
+            .select("status pageId pageName username pageUrl category followersCount fanCount profilePictureUrl lastSyncedAt disconnectionReason syncVersion createdAt updatedAt")
+            .lean(),
+        FacebookProfile.findOne({ creator: userId })
+            .select("facebookUserId name profilePictureUrl status disconnectionReason")
+            .lean()
+    ]);
+
+    const pages = Array.isArray(fbPages) ? fbPages : [];
+    const primaryPage = selectPrimaryFacebookPage(pages);
+
+    return {
+        fbPages: pages,
+        primaryPage,
+        fbProfile
     };
 };
 
@@ -88,16 +155,14 @@ const createProfileService = async (userId, profileData) => {
     delete sanitizedData.isOnboarded;
 
     // Check for linked Instagram and Facebook accounts (CONNECTED or EXPIRED) to protect verified fields
-    const [linkedInstagram, linkedFacebook] = await Promise.all([
+    const [linkedInstagram, facebookState] = await Promise.all([
         InstagramAccount.findOne({
             creator: userId,
             status: { $ne: "DISCONNECTED" }
         }).select("username followersCount engagementRate status").lean(),
-        FacebookAccount.findOne({
-            creator: userId,
-            status: { $ne: "DISCONNECTED" }
-        }).select("pageId pageName username pageUrl status").lean()
+        fetchLinkedFacebookState(userId)
     ]);
+    const linkedFacebook = facebookState.primaryPage;
 
     if (linkedInstagram) {
         // Protect verified metrics: populate from Instagram and ignore client-supplied input
@@ -297,14 +362,13 @@ const getMyProfileService = async (userId) => {
     }
 
     try {
-        const facebookAccount = await FacebookAccount.findOne({
-            creator: userId,
-            status: { $ne: "DISCONNECTED" }
-        }).select("status pageId pageName username pageUrl syncVersion").lean();
+        const { fbPages, primaryPage: facebookAccount, fbProfile } = await fetchLinkedFacebookState(userId);
 
         const isFbConnected = facebookAccount ? (facebookAccount.status ? facebookAccount.status === "CONNECTED" : true) : false;
 
         profileObj.facebookConnection = formatFacebookConnection(facebookAccount);
+        profileObj.facebookPages = fbPages.map(formatFacebookPageItem).filter(Boolean);
+        profileObj.facebookProfileConnection = formatFacebookProfileConnection(fbProfile);
 
         // Auto-heal orphaned Facebook snapshots:
         // If profile has facebookSyncVersion set, but no active connected/expired FacebookAccount exists,
@@ -385,16 +449,14 @@ const updateProfileService = async (userId, profileData) => {
     delete updateOps.isOnboarded;
 
     // Check if creator has active/linked Instagram or Facebook accounts (CONNECTED or EXPIRED)
-    const [linkedInstagram, linkedFacebook] = await Promise.all([
+    const [linkedInstagram, facebookState] = await Promise.all([
         InstagramAccount.findOne({
             creator: userId,
             status: { $ne: "DISCONNECTED" }
         }).select("status username followersCount engagementRate").lean(),
-        FacebookAccount.findOne({
-            creator: userId,
-            status: { $ne: "DISCONNECTED" }
-        }).select("status pageId pageName username pageUrl").lean()
+        fetchLinkedFacebookState(userId)
     ]);
+    const linkedFacebook = facebookState.primaryPage;
 
     const isInstagramLinked = Boolean(linkedInstagram);
     const isFacebookLinked = Boolean(linkedFacebook);
@@ -526,6 +588,8 @@ const updateProfileService = async (userId, profileData) => {
 
     profileObj.instagramConnection = formatInstagramConnection(linkedInstagram);
     profileObj.facebookConnection = formatFacebookConnection(linkedFacebook);
+    profileObj.facebookPages = facebookState.fbPages.map(formatFacebookPageItem).filter(Boolean);
+    profileObj.facebookProfileConnection = formatFacebookProfileConnection(facebookState.fbProfile);
 
     return profileObj;
 };
@@ -548,16 +612,14 @@ const completeOnboardingService = async (userId, data = {}) => {
     }
 
     // Check for linked Instagram & Facebook accounts (CONNECTED or EXPIRED) to protect verified social data
-    const [linkedInstagram, linkedFacebook] = await Promise.all([
+    const [linkedInstagram, facebookState] = await Promise.all([
         InstagramAccount.findOne({
             creator: userId,
             status: { $ne: "DISCONNECTED" }
         }).select("status username followersCount engagementRate").lean(),
-        FacebookAccount.findOne({
-            creator: userId,
-            status: { $ne: "DISCONNECTED" }
-        }).select("status pageId pageName username pageUrl").lean()
+        fetchLinkedFacebookState(userId)
     ]);
+    const linkedFacebook = facebookState.primaryPage;
 
     const verifiedIgUrl = resolveVerifiedInstagramUrl(linkedInstagram);
     const verifiedFbUrl = resolveVerifiedFacebookUrl(linkedFacebook);
@@ -713,6 +775,9 @@ const completeOnboardingService = async (userId, data = {}) => {
         );
     }
 
+    // Product rule: Creator onboarding strictly requires at least one active CONNECTED Facebook Page
+    // (a FacebookAccount record with status === "CONNECTED" and a valid pageId).
+    // A Personal Facebook Profile connection alone (FacebookProfile) does NOT satisfy onboarding.
     const hasValidFacebookConnection = Boolean(
         linkedFacebook &&
         linkedFacebook.status === "CONNECTED" &&

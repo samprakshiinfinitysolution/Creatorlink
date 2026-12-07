@@ -8,7 +8,8 @@ import {
     refreshFacebookAccountMetrics,
     disconnectFacebookAccount,
     selectAndPersistFacebookAccount,
-    getEligibleAccountsFromSelectionTicket
+    getEligibleAccountsFromSelectionTicket,
+    disconnectFacebookProfile
 } from "./facebook.service.js";
 import {
     getVerifiedOriginFromState,
@@ -70,7 +71,7 @@ const getConnectedFacebookAccountDetails = asyncHandler(async (req, res) => {
 
 // Manually refreshes Facebook Page metrics for the authenticated creator.
 const refreshFacebookAccount = asyncHandler(async (req, res) => {
-    const data = await refreshFacebookAccountMetrics(req.user.userId);
+    const data = await refreshFacebookAccountMetrics(req.user.userId, req.params?.pageId || null);
 
     return sendResponse(
         res,
@@ -82,7 +83,7 @@ const refreshFacebookAccount = asyncHandler(async (req, res) => {
 
 // Disconnects the Facebook Page for the authenticated creator and resets social link.
 const disconnectFacebookAccountHandler = asyncHandler(async (req, res) => {
-    const data = await disconnectFacebookAccount(req.user.userId);
+    const data = await disconnectFacebookAccount(req.user.userId, req.params?.pageId || null);
 
     return sendResponse(
         res,
@@ -90,6 +91,11 @@ const disconnectFacebookAccountHandler = asyncHandler(async (req, res) => {
         data.message || "Facebook Page disconnected successfully",
         data
     );
+});
+
+const disconnectFacebookProfileHandler = asyncHandler(async (req, res) => {
+    const data = await disconnectFacebookProfile(req.user.userId);
+    return sendResponse(res, 200, data.message, data);
 });
 
 // Retrieves eligible Facebook Pages from an encrypted selection ticket.
@@ -145,5 +151,6 @@ export {
     refreshFacebookAccount,
     disconnectFacebookAccountHandler,
     getPendingFacebookAccounts,
-    selectFacebookAccount
+    selectFacebookAccount,
+    disconnectFacebookProfileHandler
 };

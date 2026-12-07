@@ -14,6 +14,7 @@ import {
 import FacebookOAuthState from "./facebookOAuthState.model.js";
 import { encryptToken, decryptToken } from "../../../utils/helpers/encryption.helper.js";
 import FacebookAccount from "./facebook.model.js";
+import FacebookProfile from "./facebookProfile.model.js";
 import CreatorProfile from "../profile/profile.model.js";
 import { invalidateHomepageCache } from "../../homepage/homepage.service.js";
 
@@ -314,20 +315,90 @@ const exchangeMetaAuthorizationCode = async (code) => {
     };
 };
 
+const inspectMetaAccessToken = async (accessToken) => {
+    const appId = process.env.META_APP_ID;
+    const appSecret = process.env.META_APP_SECRET;
+    if (!appId || !appSecret) throw new Error("Meta token inspection is not configured.");
+    const url = new URL("https://graph.facebook.com/v27.0/debug_token");
+    url.searchParams.set("input_token", accessToken);
+    let response;
+    try {
+        response = await fetch(url, {
+            headers: { Authorization: `Bearer ${appId.trim()}|${appSecret.trim()}`, Accept: "application/json" }
+        });
+    } catch {
+        throw new Error("Network error occurred while verifying Facebook access token type.");
+    }
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload?.error || payload?.data?.is_valid !== true) {
+        throw new Error("Meta could not verify the Facebook access token.");
+    }
+    return {
+        type: typeof payload.data.type === "string" ? payload.data.type.toUpperCase() : "UNKNOWN",
+        scopes: Array.isArray(payload.data.scopes) ? payload.data.scopes.filter((scope) => typeof scope === "string") : []
+    };
+};
+
+// Facebook identity and granted scopes are fetched independently from Page discovery.
+const fetchFacebookIdentity = async (accessToken, context = {}) => {
+    const request = async (path, fields) => {
+        const url = new URL(`https://graph.facebook.com/v27.0/${path}`);
+        if (fields) url.searchParams.set("fields", fields);
+        const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" } });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || data?.error) {
+            if (data?.error) await handleMetaGraphApiError(data.error, { ...context, operation: `fetchFacebook${path}` });
+            throw new Error(`Meta API rejected the request to fetch Facebook ${path}.`);
+        }
+        return data;
+    };
+    const [identity, permissionData] = await Promise.all([
+        request("me", "id,name,picture.type(large)"),
+        request("me/permissions")
+    ]);
+    if (typeof identity?.id !== "string" || typeof identity?.name !== "string") {
+        throw new Error("Meta returned an invalid Facebook user identity.");
+    }
+    const permissions = Array.isArray(permissionData?.data)
+        ? permissionData.data.filter((item) => item?.status === "granted").map((item) => item.permission).filter(Boolean)
+        : [];
+    return {
+        facebookUserId: identity.id,
+        name: identity.name,
+        profilePictureUrl: identity.picture?.data?.url || "",
+        permissions
+    };
+};
+
+const persistFacebookIdentity = async (creatorId, identity, tokenData) => {
+    const encryptedUserAccessToken = encryptToken(tokenData.accessToken);
+    const tokenExpiresAt = tokenData.expiresIn ? new Date(Date.now() + tokenData.expiresIn * 1000) : null;
+    return FacebookProfile.findOneAndUpdate(
+        { creator: creatorId },
+        { $set: { ...identity, encryptedUserAccessToken, tokenExpiresAt, status: "CONNECTED", disconnectionReason: "" } },
+        { upsert: true, new: true, runValidators: true }
+    );
+};
+
 // Fetches managed Facebook Pages via Meta Graph API v27.0 (/me/accounts) with bounded pagination.
 const fetchManagedFacebookPages = async (accessToken, context = {}) => {
     if (!accessToken || typeof accessToken !== "string" || accessToken.trim().length === 0) {
         throw new Error("Access token is required for Facebook Pages discovery.");
     }
 
-    const MAX_DISCOVERY_PAGES = 5;
+    const MAX_DISCOVERY_PAGES = 100;
     const BATCH_SIZE = 50;
     const rawPages = [];
     let currentCursor = null;
     let pagesFetched = 0;
 
     while (pagesFetched < MAX_DISCOVERY_PAGES) {
-        const discoveryUrl = new URL("https://graph.facebook.com/v27.0/me/accounts");
+        const tokenModel = (process.env.META_FACEBOOK_TOKEN_MODEL || "user").trim().toLowerCase();
+        const edge = tokenModel === "business_scoped_user" ? "me/assigned_pages" : "me/accounts";
+        if (!["user", "business_scoped_user"].includes(tokenModel)) {
+            throw new Error("META_FACEBOOK_TOKEN_MODEL must be user or business_scoped_user.");
+        }
+        const discoveryUrl = new URL(`https://graph.facebook.com/v27.0/${edge}`);
         // Note: 'username' is intentionally omitted from fields to prevent Meta API (#100) Tried accessing nonexisting field errors
         discoveryUrl.searchParams.set("fields", "id,name,category,link,tasks,access_token,followers_count,fan_count,picture");
         discoveryUrl.searchParams.set("limit", String(BATCH_SIZE));
@@ -380,9 +451,7 @@ const fetchManagedFacebookPages = async (accessToken, context = {}) => {
         }
     }
 
-    if (rawPages.length === 0) {
-        throw new Error("No managed Facebook Pages found. Please ensure you have created or manage a Facebook Page with appropriate permissions.");
-    }
+    if (rawPages.length === 0) return { pages: [], selectedPage: null, requiresSelection: false };
 
     const parsedPages = [];
     for (const page of rawPages) {
@@ -618,25 +687,6 @@ const persistFacebookConnection = async ({
             };
         }
 
-        // 2. Same-creator different page check: prevent silent overwrite of an existing connected page
-        const existingCreatorAccount = await FacebookAccount.findOne({
-            creator: creatorId,
-            status: "CONNECTED"
-        });
-
-        if (
-            existingCreatorAccount &&
-            existingCreatorAccount.pageId &&
-            existingCreatorAccount.pageId.trim() !== pageData.pageId.trim()
-        ) {
-            const conflictMsg = `You already have "${existingCreatorAccount.pageName || "another Facebook Page"}" connected. Please disconnect it first before connecting a different page.`;
-            return {
-                success: false,
-                isClaimFencingError: Boolean(claimContext),
-                message: conflictMsg,
-                redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=error&message=${encodeURIComponent(conflictMsg)}`
-            };
-        }
     } catch (checkErr) {
         console.error("[Facebook Persistence Availability Check Error]:", checkErr?.message);
         return {
@@ -778,7 +828,7 @@ const persistFacebookConnection = async ({
         }
 
         const savedAccount = await FacebookAccount.findOneAndUpdate(
-            { creator: creatorId },
+            { creator: creatorId, pageId: pageData.pageId.trim() },
             {
                 $set: {
                     ...fbSetFields,
@@ -1060,6 +1110,21 @@ const processFacebookOAuthCallback = async ({
         };
     }
 
+    let identity;
+    try {
+        const tokenInfo = await inspectMetaAccessToken(tokenData.accessToken);
+        if (tokenInfo.type !== "USER") throw new Error("Facebook Login returned an unsupported access token type.");
+        identity = await fetchFacebookIdentity(tokenData.accessToken, { creatorId });
+        identity.grantedPermissions = identity.permissions;
+        identity.tokenType = tokenInfo.type;
+        await persistFacebookIdentity(creatorId, identity, tokenData);
+    } catch (identityErr) {
+        const safeMessage = identityErr.message?.includes("Network error")
+            ? "Unable to reach Facebook servers while fetching your profile."
+            : "Could not verify your Facebook profile. Please review Meta permissions and reconnect.";
+        return { success: false, redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=error&message=${encodeURIComponent(safeMessage)}` };
+    }
+
     let discoveryResult;
     try {
         discoveryResult = await fetchManagedFacebookPages(tokenData.accessToken, { creatorId });
@@ -1076,6 +1141,10 @@ const processFacebookOAuthCallback = async ({
             success: false,
             redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=error&message=${encodeURIComponent(safeMessage)}`
         };
+    }
+
+    if (discoveryResult.pages.length === 0) {
+        return { success: true, completed: true, redirectUrl: `${frontendBaseUrl}/creator/${targetRoute}?facebook=connected` };
     }
 
     if (discoveryResult.requiresSelection) {
@@ -1459,21 +1528,26 @@ const getConnectedFacebookAccount = async (creatorId) => {
         throw createApiError(400, "Creator ID is required to fetch connected Facebook account.");
     }
 
-    const account = await FacebookAccount.findOne({ creator: creatorId })
+    const [accounts, personalProfile] = await Promise.all([
+      FacebookAccount.find({ creator: creatorId, status: { $ne: "DISCONNECTED" } })
         .select("-encryptedPageAccessToken -encryptedUserAccessToken")
-        .lean();
+        .sort({ createdAt: 1 }).lean(),
+      FacebookProfile.findOne({ creator: creatorId }).select("-encryptedUserAccessToken").lean()
+    ]);
+    const connectedPages = accounts.map((account) => ({
+        pageId: account.pageId, pageName: account.pageName, username: account.username || "",
+        category: account.category || "", pageUrl: account.pageUrl || "",
+        followersCount: account.followersCount || 0, fanCount: account.fanCount || 0,
+        profilePictureUrl: account.profilePictureUrl || "", tasks: account.tasks || [],
+        status: account.status, disconnectionReason: account.disconnectionReason || "",
+        needsProfileSync: Boolean(account.needsProfileSync), lastSyncedAt: account.lastSyncedAt || null,
+        createdAt: account.createdAt, updatedAt: account.updatedAt
+    }));
+    const account = connectedPages[0] || null;
 
-    if (!account || account.status === "DISCONNECTED") {
-        return {
-            isConnected: false,
-            account: null,
-            status: account ? "DISCONNECTED" : "NOT_CONNECTED"
-        };
-    }
+    const isConnected = connectedPages.some((page) => page.status === "CONNECTED");
 
-    const isConnected = account.status === "CONNECTED";
-
-    if (account.needsProfileSync && isConnected) {
+    if (account?.needsProfileSync && isConnected) {
         const healed = await reconcilePendingProfileSync(creatorId, account);
         if (healed) {
             account.needsProfileSync = false;
@@ -1482,7 +1556,17 @@ const getConnectedFacebookAccount = async (creatorId) => {
 
     return {
         isConnected,
-        account: {
+        personalProfile: personalProfile ? {
+            facebookUserId: personalProfile.facebookUserId,
+            name: personalProfile.name,
+            profilePictureUrl: personalProfile.profilePictureUrl || "",
+            grantedPermissions: personalProfile.grantedPermissions || [],
+            tokenType: personalProfile.tokenType || "USER",
+            status: personalProfile.status,
+            disconnectionReason: personalProfile.disconnectionReason || ""
+        } : null,
+        connectedPages,
+        account: account ? {
             pageId: account.pageId,
             pageName: account.pageName,
             username: account.username || "",
@@ -1498,13 +1582,13 @@ const getConnectedFacebookAccount = async (creatorId) => {
             lastSyncedAt: account.lastSyncedAt || null,
             createdAt: account.createdAt,
             updatedAt: account.updatedAt
-        }
+        } : null
     };
 };
 
 
 // Refreshes Facebook Page metrics from Meta Graph API.
-const refreshFacebookAccountMetrics = async (creatorId) => {
+const refreshFacebookAccountMetrics = async (creatorId, pageId = null) => {
     if (!creatorId) {
         throw createApiError(400, "Creator ID is required to refresh Facebook account metrics.");
     }
@@ -1517,7 +1601,7 @@ const refreshFacebookAccountMetrics = async (creatorId) => {
     activeRefreshLocks.add(creatorKey);
 
     try {
-        const account = await FacebookAccount.findOne({ creator: creatorId });
+        const account = await FacebookAccount.findOne({ creator: creatorId, status: { $ne: "DISCONNECTED" }, ...(pageId ? { pageId } : {}) });
 
         if (!account || account.status === "DISCONNECTED") {
             throw createApiError(404, "No active Facebook Page connection found for this creator.");
@@ -1693,7 +1777,7 @@ const syncStaleFacebookAccounts = async ({
         }
 
         try {
-            await refreshFacebookAccountMetrics(account.creator);
+            await refreshFacebookAccountMetrics(account.creator, account.pageId);
             results.synced++;
         } catch (err) {
             results.failed++;
@@ -1761,12 +1845,12 @@ const syncStaleFacebookAccounts = async ({
 };
 
 // Disconnects connected Facebook Page and clears social link from CreatorProfile.
-const disconnectFacebookAccount = async (creatorId) => {
+const disconnectFacebookAccount = async (creatorId, pageId = null) => {
     if (!creatorId) {
         throw createApiError(400, "Creator ID is required to disconnect Facebook account.");
     }
 
-    const account = await FacebookAccount.findOne({ creator: creatorId });
+    const account = await FacebookAccount.findOne({ creator: creatorId, status: { $ne: "DISCONNECTED" }, ...(pageId ? { pageId } : {}) });
 
     if (!account || account.status === "DISCONNECTED") {
         return {
@@ -1792,15 +1876,9 @@ const disconnectFacebookAccount = async (creatorId) => {
         }
     );
 
-    await CreatorProfile.updateOne(
-        { user: creatorId },
-        {
-            $set: {
-                "socialLinks.facebook": "",
-                facebookSyncVersion: null
-            }
-        }
-    );
+    const remainingPage = await FacebookAccount.findOne({ creator: creatorId, status: "CONNECTED" }).sort({ createdAt: 1 });
+    const remainingUrl = remainingPage?.pageUrl || "";
+    await CreatorProfile.updateOne({ user: creatorId }, { $set: { "socialLinks.facebook": remainingUrl, facebookSyncVersion: remainingPage?.syncVersion ?? null } });
 
     try {
         invalidateHomepageCache();
@@ -1812,10 +1890,22 @@ const disconnectFacebookAccount = async (creatorId) => {
     };
 };
 
+const disconnectFacebookProfile = async (creatorId) => {
+    const profile = await FacebookProfile.findOne({ creator: creatorId });
+    if (!profile) return { success: true, message: "No Facebook Profile connection found." };
+    profile.status = "DISCONNECTED";
+    profile.disconnectionReason = "Disconnected by creator";
+    profile.encryptedUserAccessToken = null;
+    await profile.save();
+    // Page-scoped tokens are independent credentials, so connected Pages remain connected.
+    return { success: true, message: "Facebook Profile disconnected successfully." };
+};
+
 export {
     generateFacebookConnectUrl,
     processFacebookOAuthCallback,
     exchangeMetaAuthorizationCode,
+    inspectMetaAccessToken,
     fetchManagedFacebookPages,
     fetchFacebookPageProfile,
     persistFacebookConnection,
@@ -1825,6 +1915,9 @@ export {
     refreshFacebookAccountMetrics,
     syncStaleFacebookAccounts,
     disconnectFacebookAccount,
+    disconnectFacebookProfile,
+    fetchFacebookIdentity,
+    persistFacebookIdentity,
     classifyMetaError,
     handleMetaGraphApiError,
     isTransactionUnsupportedError,

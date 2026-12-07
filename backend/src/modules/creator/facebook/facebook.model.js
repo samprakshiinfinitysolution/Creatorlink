@@ -31,16 +31,13 @@ const facebookAccountSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "Auth",
             required: true,
-            unique: true,
             index: true
         },
 
-        // Unique Facebook Page ID assigned by Meta.
-        // Enforces that a Page cannot be linked to multiple CreatorLink creators simultaneously.
+        // Unique Facebook Page ID assigned by Meta; scoped by the Creator + Page compound index.
         pageId: {
             type: String,
             required: true,
-            unique: true,
             trim: true,
             index: true
         },
@@ -187,6 +184,7 @@ const facebookAccountSchema = new mongoose.Schema(
 // Compound indexes for connected stale-page discovery, oldest-first sorting, and retry eligibility.
 facebookAccountSchema.index({ status: 1, lastSyncedAt: 1, nextSyncRetryAt: 1 });
 facebookAccountSchema.index({ status: 1, nextSyncRetryAt: 1 });
+facebookAccountSchema.index({ creator: 1, pageId: 1 }, { unique: true });
 
 const FacebookAccount = mongoose.model("FacebookAccount", facebookAccountSchema);
 

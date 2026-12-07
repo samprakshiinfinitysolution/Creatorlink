@@ -43,14 +43,14 @@ try {
     assert.strictEqual(parsedUrl.searchParams.get('config_id'), process.env.META_CONFIG_ID);
     assert.strictEqual(parsedUrl.searchParams.get('display'), 'popup');
     assert.strictEqual(parsedUrl.searchParams.get('override_default_response_type'), 'true');
-    assert.strictEqual(parsedUrl.searchParams.get('prompt'), 'login');
+    assert.strictEqual(parsedUrl.searchParams.has('prompt'), false);
     assert.strictEqual(parsedUrl.searchParams.get('redirect_uri'), process.env.META_REDIRECT_URI);
     assert.strictEqual(parsedUrl.searchParams.get('response_type'), 'code');
 
     const stateParam = parsedUrl.searchParams.get('state');
     assert.ok(stateParam, 'state parameter must be present');
 
-    console.log('✓ All 8 query parameters match exact Meta Unified Login requirements.');
+    console.log('✓ All 7 query parameters match exact Meta Unified Login requirements.');
 
     // Verify state returned in URL can be decoded and verified by state helper
     const consumedState = await consumeOAuthState(stateParam);
@@ -153,7 +153,7 @@ try {
     assert.strictEqual(returnedUrl.searchParams.get('config_id'), process.env.META_CONFIG_ID);
     assert.strictEqual(returnedUrl.searchParams.get('display'), 'popup');
     assert.strictEqual(returnedUrl.searchParams.get('override_default_response_type'), 'true');
-    assert.strictEqual(returnedUrl.searchParams.get('prompt'), 'login');
+    assert.strictEqual(returnedUrl.searchParams.has('prompt'), false);
     assert.strictEqual(returnedUrl.searchParams.get('redirect_uri'), process.env.META_REDIRECT_URI);
     assert.strictEqual(returnedUrl.searchParams.get('response_type'), 'code');
     assert.ok(returnedUrl.searchParams.get('state'), 'state parameter must exist');

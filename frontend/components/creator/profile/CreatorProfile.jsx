@@ -912,10 +912,15 @@ export default function CreatorProfile() {
 
   // Facebook Social Presence state
   const [facebookAccount, setFacebookAccount] = useState(null);
+  const [facebookPages, setFacebookPages] = useState([]);
+  const [facebookPersonalProfile, setFacebookPersonalProfile] = useState(null);
   const [isLoadingFacebook, setIsLoadingFacebook] = useState(true);
   const [isConnectingFacebook, setIsConnectingFacebook] = useState(false);
   const [isRefreshingFacebook, setIsRefreshingFacebook] = useState(false);
+  const [refreshingFbPageId, setRefreshingFbPageId] = useState(null);
   const [isDisconnectingFacebook, setIsDisconnectingFacebook] = useState(false);
+  const [disconnectingFbPageId, setDisconnectingFbPageId] = useState(null);
+  const [isDisconnectingFbProfile, setIsDisconnectingFbProfile] = useState(false);
   const [facebookFeedback, setFacebookFeedback] = useState(null);
 
   // Facebook multiple-Page selection modal state
@@ -963,15 +968,28 @@ export default function CreatorProfile() {
     return axiosInstance
       .get("/creator/facebook/account")
       .then((res) => {
-        const account = res.data?.data?.account;
-        if (account && account.status !== "DISCONNECTED") {
-          setFacebookAccount(account);
-        } else {
-          setFacebookAccount(null);
-        }
+        const data = res.data?.data || {};
+        const account = data.account && data.account.status !== "DISCONNECTED" ? data.account : null;
+        const pages = Array.isArray(data.connectedPages)
+          ? data.connectedPages.filter((page) => page && page.status !== "DISCONNECTED")
+          : account
+          ? [account]
+          : [];
+        const personalProfile =
+          data.personalProfile && data.personalProfile.status !== "DISCONNECTED"
+            ? data.personalProfile
+            : null;
+        setFacebookPages(pages);
+        setFacebookPersonalProfile(personalProfile);
+        setFacebookAccount(account);
+        return { account, connectedPages: pages, personalProfile };
       })
       .catch(() => {
         setFacebookAccount(null);
+        setFacebookPages([]);
+        setFacebookPersonalProfile(null);
+        setFacebookFeedback({ type: "error", message: "Could not load Facebook connection status. Please refresh and try again." });
+        return null;
       })
       .finally(() => {
         setIsLoadingFacebook(false);
@@ -1062,12 +1080,26 @@ export default function CreatorProfile() {
       }
 
       if (facebookStatus) {
-        if (facebookStatus === "connected") {
-          setFacebookFeedback({
-            type: "success",
-            message: "Facebook Page connected successfully!",
+        if (facebookStatus === "connected" || facebookStatus === "profile_connected") {
+          fetchConnectedFacebookAccount().then((fbResult) => {
+            if (!fbResult) return;
+            if (fbResult.connectedPages?.length > 0) {
+              setFacebookFeedback({
+                type: "success",
+                message: "Facebook Page connected successfully!",
+              });
+            } else if (fbResult.personalProfile?.status === "CONNECTED") {
+              setFacebookFeedback({
+                type: "info",
+                message: "Personal Facebook Profile connected! No Facebook Pages were found to link.",
+              });
+            } else {
+              setFacebookFeedback({
+                type: "success",
+                message: "Facebook connection updated successfully!",
+              });
+            }
           });
-          fetchConnectedFacebookAccount();
           dispatch(getCreatorProfile());
         } else if (facebookStatus === "cancelled") {
           setFacebookFeedback({
@@ -1265,57 +1297,65 @@ export default function CreatorProfile() {
     }
   };
 
-  const handleRefreshFacebook = async () => {
-    if (isRefreshingFacebook || !facebookAccount) return;
+  const refreshFacebookPage = async (pageId, pageName = "Facebook Page") => {
+    if (!pageId || refreshingFbPageId) return;
+    setRefreshingFbPageId(pageId);
     setIsRefreshingFacebook(true);
     setFacebookFeedback(null);
     try {
-      const res = await axiosInstance.post("/creator/facebook/refresh");
-      const updatedAccount = res.data?.data?.account;
-      if (updatedAccount) {
-        setFacebookAccount(updatedAccount);
-      }
+      const res = await axiosInstance.post(`/creator/facebook/pages/${encodeURIComponent(pageId)}/refresh`);
+      await fetchConnectedFacebookAccount();
       dispatch(getCreatorProfile());
       setFacebookFeedback({
         type: "success",
-        message: res.data?.message || "Facebook Page metrics refreshed successfully!",
+        message: res.data?.message || `${pageName} metrics refreshed successfully!`,
       });
     } catch (err) {
       setFacebookFeedback({
         type: "error",
-        message:
-          err.response?.data?.message ||
-          "Failed to refresh Facebook Page metrics. Please try again later.",
+        message: err.response?.data?.message || `Failed to refresh ${pageName}.`,
       });
-      if (err.response?.status === 401) {
-        fetchConnectedFacebookAccount();
-      }
+      await fetchConnectedFacebookAccount();
     } finally {
+      setRefreshingFbPageId(null);
       setIsRefreshingFacebook(false);
     }
   };
 
-  const handleDisconnectFacebook = async () => {
-    if (isDisconnectingFacebook || !facebookAccount) return;
+  const disconnectFacebookPage = async (pageId, pageName = "Facebook Page") => {
+    if (!pageId || disconnectingFbPageId) return;
+    setDisconnectingFbPageId(pageId);
     setIsDisconnectingFacebook(true);
     setFacebookFeedback(null);
     try {
-      const res = await axiosInstance.post("/creator/facebook/disconnect");
-      setFacebookAccount(null);
+      const res = await axiosInstance.delete(`/creator/facebook/pages/${encodeURIComponent(pageId)}`);
+      await fetchConnectedFacebookAccount();
       dispatch(getCreatorProfile());
       setFacebookFeedback({
         type: "warning",
-        message: res.data?.message || "Facebook Page disconnected.",
+        message: res.data?.message || `${pageName} disconnected.`,
       });
     } catch (err) {
-      setFacebookFeedback({
-        type: "error",
-        message:
-          err.response?.data?.message ||
-          "Failed to disconnect Facebook Page. Please try again.",
-      });
+      setFacebookFeedback({ type: "error", message: err.response?.data?.message || `Failed to disconnect ${pageName}.` });
     } finally {
+      setDisconnectingFbPageId(null);
       setIsDisconnectingFacebook(false);
+    }
+  };
+
+  const disconnectFacebookProfile = async () => {
+    if (isDisconnectingFbProfile) return;
+    setIsDisconnectingFbProfile(true);
+    setFacebookFeedback(null);
+    try {
+      await axiosInstance.post("/creator/facebook/profile/disconnect");
+      await fetchConnectedFacebookAccount();
+      dispatch(getCreatorProfile());
+      setFacebookFeedback({ type: "warning", message: "Personal Facebook Profile disconnected." });
+    } catch (err) {
+      setFacebookFeedback({ type: "error", message: err.response?.data?.message || "Failed to disconnect Facebook Profile." });
+    } finally {
+      setIsDisconnectingFbProfile(false);
     }
   };
 
@@ -1376,14 +1416,21 @@ export default function CreatorProfile() {
   );
 
   const isFacebookLinked = Boolean(
+    facebookPages.some((p) => p && p.status !== "DISCONNECTED") ||
     (facebookAccount && facebookAccount.status !== "DISCONNECTED") ||
     (profile?.facebookConnection && profile.facebookConnection.status !== "DISCONNECTED")
   );
-  const isFacebookConnected = Boolean(facebookAccount && facebookAccount.status === "CONNECTED");
-  const isFacebookExpired = Boolean(
-    facebookAccount?.status === "EXPIRED" ||
-    profile?.facebookConnection?.status === "EXPIRED"
+  const isFacebookConnected = Boolean(
+    facebookPages.some((p) => p && p.status === "CONNECTED") ||
+    (facebookAccount && facebookAccount.status === "CONNECTED")
   );
+  const isFacebookExpired = Boolean(
+    !isFacebookConnected &&
+    (facebookPages.some((p) => p && p.status === "EXPIRED") ||
+      facebookAccount?.status === "EXPIRED" ||
+      profile?.facebookConnection?.status === "EXPIRED")
+  );
+  const isFacebookProfileExpired = Boolean(facebookPersonalProfile?.status === "EXPIRED");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -3196,44 +3243,102 @@ export default function CreatorProfile() {
                       </div>
                     </div>
 
+                    <div className="bg-background/40 dark:bg-[#131318] border border-border-theme rounded-2xl p-5 sm:p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <h3 className="text-base font-bold text-foreground">Personal Facebook Profile</h3>
+                        {facebookPersonalProfile && facebookPersonalProfile.status !== "DISCONNECTED" ? (
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${
+                              facebookPersonalProfile.status === "EXPIRED"
+                                ? "bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/40"
+                                : "bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40"
+                            }`}
+                          >
+                            {facebookPersonalProfile.status === "EXPIRED" ? (
+                              <>
+                                <AlertCircleIcon className="w-3.5 h-3.5" />
+                                <span>Expired</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckIcon className="w-3 h-3" />
+                                <span>Connected</span>
+                              </>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-neutral-500/10 text-text-secondary border border-border-theme shrink-0">
+                            <span>Not Connected</span>
+                          </span>
+                        )}
+                      </div>
+                      {facebookPersonalProfile && facebookPersonalProfile.status !== "DISCONNECTED" ? (
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <SocialAvatar url={facebookPersonalProfile.profilePictureUrl} alt={facebookPersonalProfile.name || "Facebook profile"} className="w-12 h-12 rounded-full" fallbackIcon={<FacebookIcon />} />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold text-foreground truncate">{facebookPersonalProfile.name}</p>
+                              <p className="text-xs text-text-secondary">Facebook ID: {facebookPersonalProfile.facebookUserId}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={disconnectFacebookProfile}
+                              disabled={isDisconnectingFbProfile || isConnectingFacebook}
+                              className="inline-flex items-center justify-center px-3 py-1.5 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {isDisconnectingFbProfile ? "Disconnecting..." : "Disconnect Profile"}
+                            </button>
+                          </div>
+                          {facebookPersonalProfile.status === "EXPIRED" && (
+                            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
+                              <AlertCircleIcon className="w-4 h-4 shrink-0 mt-0.5" />
+                              <span>
+                                {facebookPersonalProfile.disconnectionReason ||
+                                  "Your Personal Facebook Profile connection has expired. Please reconnect Facebook."}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <p className="text-xs text-text-secondary">Personal Facebook Profile is not connected.</p>
+                          <button
+                            type="button"
+                            onClick={handleConnectFacebook}
+                            disabled={isConnectingFacebook}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1877F2] hover:bg-[#1465d1] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            <FacebookIcon className="w-3.5 h-3.5" />
+                            <span>{isConnectingFacebook ? "Connecting..." : "Connect Facebook"}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
                     {/* ========================================== */}
-                    {/* FACEBOOK PAGE CARD */}
+                    {/* FACEBOOK PAGES CARD */}
                     {/* ========================================== */}
                     <div className="bg-background/40 dark:bg-[#131318] border border-border-theme rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-2xs">
                       <div className="space-y-5">
                         {/* Card Header */}
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
-                            {facebookAccount ? (
-                              <SocialAvatar
-                                url={facebookAccount.profilePictureUrl}
-                                alt={facebookAccount.pageName || "Facebook Page"}
-                                className="w-11 h-11 rounded-xl"
-                                fallbackIcon={
-                                  <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
-                                    <FacebookIcon className="w-5 h-5" />
-                                  </div>
-                                }
-                              />
-                            ) : (
-                              <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
-                                <FacebookIcon className="w-5 h-5" />
-                              </div>
-                            )}
+                            <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
+                              <FacebookIcon className="w-5 h-5" />
+                            </div>
                             <div className="min-w-0">
                               <h3 className="text-base font-bold text-foreground tracking-tight">
-                                Facebook Page
+                                Facebook Pages
                               </h3>
-                              {facebookAccount ? (
-                                <p className="text-xs font-medium text-text-secondary truncate">
-                                  {facebookAccount.pageName}
-                                  {facebookAccount.username ? ` · @${facebookAccount.username}` : ""}
-                                </p>
-                              ) : (
-                                <p className="text-xs text-text-secondary">
-                                  Managed Creator Page
-                                </p>
-                              )}
+                              <p className="text-xs text-text-secondary truncate">
+                                {facebookPages.length > 0
+                                  ? `${facebookPages.length} managed ${facebookPages.length === 1 ? "Page" : "Pages"} linked`
+                                  : facebookPersonalProfile?.status === "CONNECTED"
+                                  ? "Personal Profile connected · No Page linked"
+                                  : isFacebookProfileExpired
+                                  ? "Personal Profile expired · No Page linked"
+                                  : "Managed Creator Pages"}
+                              </p>
                             </div>
                           </div>
 
@@ -3242,15 +3347,24 @@ export default function CreatorProfile() {
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-neutral-500/10 text-neutral-400 border border-neutral-500/10 animate-pulse shrink-0">
                               <span className="h-3 w-16 bg-neutral-400/20 rounded" />
                             </span>
+                          ) : isFacebookConnected ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40 shrink-0">
+                              <CheckIcon className="w-3 h-3" />
+                              <span>{facebookPages.length > 1 ? `${facebookPages.filter((p) => p.status === "CONNECTED").length} Connected` : "Connected"}</span>
+                            </span>
                           ) : isFacebookExpired ? (
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/40 shrink-0">
                               <AlertCircleIcon className="w-3.5 h-3.5" />
                               <span>Expired</span>
                             </span>
-                          ) : isFacebookConnected ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40 shrink-0">
-                              <CheckIcon className="w-3 h-3" />
-                              <span>Connected</span>
+                          ) : isFacebookProfileExpired ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/40 shrink-0">
+                              <AlertCircleIcon className="w-3.5 h-3.5" />
+                              <span>Profile Expired</span>
+                            </span>
+                          ) : facebookPersonalProfile?.status === "CONNECTED" ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-[#1877F2] border border-blue-200/60 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800/40 shrink-0">
+                              <span>Profile Only</span>
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-neutral-500/10 text-text-secondary border border-border-theme shrink-0">
@@ -3293,60 +3407,130 @@ export default function CreatorProfile() {
                               <div className="h-16 bg-foreground/10 rounded-xl" />
                             </div>
                           </div>
-                        ) : facebookAccount ? (
+                        ) : facebookPages.length > 0 ? (
                           <div className="space-y-4">
-                            {isFacebookExpired && (
-                              <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
-                                <AlertCircleIcon className="w-4 h-4 shrink-0 mt-0.5" />
-                                <span>
-                                  {facebookAccount.disconnectionReason ||
-                                    "Your Facebook Page connection has expired. Please reconnect to resume metric syncing."}
-                                </span>
-                              </div>
-                            )}
+                            {facebookPages.map((page) => {
+                              const isPageExpired = page.status === "EXPIRED";
+                              const isPageRefreshing = refreshingFbPageId === page.pageId;
+                              const isPageDisconnecting = disconnectingFbPageId === page.pageId;
+                              return (
+                                <div key={page.pageId} className="p-4 rounded-xl border border-border-theme bg-surface space-y-3.5">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <SocialAvatar
+                                        url={page.profilePictureUrl}
+                                        alt={page.pageName || "Facebook Page"}
+                                        className="w-10 h-10 rounded-lg"
+                                        fallbackIcon={<FacebookIcon className="w-4 h-4" />}
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="text-sm font-semibold text-foreground truncate">{page.pageName}</p>
+                                        <p className="text-[11px] text-text-secondary truncate">
+                                          {page.username ? `@${page.username} · ` : ""}Page ID: {page.pageId}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                                        isPageExpired
+                                          ? "bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/40"
+                                          : "bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40"
+                                      }`}
+                                    >
+                                      {isPageExpired ? "Expired" : "Connected"}
+                                    </span>
+                                  </div>
 
-                            {/* Primary Followers Headline (separate from fanCount) */}
-                            <div>
-                              <div className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight leading-none">
-                                {formatSocialMetricCount(facebookAccount.followersCount)}
-                              </div>
-                              <div className="text-xs text-text-secondary font-medium mt-1">
-                                Followers
-                              </div>
-                            </div>
+                                  {isPageExpired && (
+                                    <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
+                                      <AlertCircleIcon className="w-4 h-4 shrink-0 mt-0.5" />
+                                      <span>
+                                        {page.disconnectionReason ||
+                                          "Your Facebook Page connection has expired. Please reconnect to resume metric syncing."}
+                                      </span>
+                                    </div>
+                                  )}
 
-                            {/* Page Likes & Page Category Subcards */}
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="p-3.5 rounded-xl bg-surface border border-border-theme">
-                                <div className="text-[11px] font-medium text-text-secondary">
-                                  Page Likes
-                                </div>
-                                <div className="text-base sm:text-lg font-bold text-foreground mt-1">
-                                  {formatSocialMetricCount(facebookAccount.fanCount)}
-                                </div>
-                              </div>
-                              <div className="p-3.5 rounded-xl bg-surface border border-border-theme">
-                                <div className="text-[11px] font-medium text-text-secondary">
-                                  Page Category
-                                </div>
-                                <div className="text-sm sm:text-base font-bold text-foreground mt-1 truncate">
-                                  {facebookAccount.category || "N/A"}
-                                </div>
-                              </div>
-                            </div>
+                                  <div className="grid grid-cols-3 gap-2.5">
+                                    <div className="p-2.5 rounded-lg bg-background/60 border border-border-theme">
+                                      <div className="text-[11px] font-medium text-text-secondary">Followers</div>
+                                      <div className="text-sm sm:text-base font-bold text-foreground mt-0.5">
+                                        {formatSocialMetricCount(page.followersCount)}
+                                      </div>
+                                    </div>
+                                    <div className="p-2.5 rounded-lg bg-background/60 border border-border-theme">
+                                      <div className="text-[11px] font-medium text-text-secondary">Page Likes</div>
+                                      <div className="text-sm sm:text-base font-bold text-foreground mt-0.5">
+                                        {formatSocialMetricCount(page.fanCount)}
+                                      </div>
+                                    </div>
+                                    <div className="p-2.5 rounded-lg bg-background/60 border border-border-theme">
+                                      <div className="text-[11px] font-medium text-text-secondary">Category</div>
+                                      <div className="text-xs sm:text-sm font-bold text-foreground mt-0.5 truncate">
+                                        {page.category || "N/A"}
+                                      </div>
+                                    </div>
+                                  </div>
 
-                            {/* Verified Page Link Button */}
-                            {facebookAccount.pageUrl && (
-                              <a
-                                href={facebookAccount.pageUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100/80 dark:hover:bg-blue-950/50 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 text-xs font-semibold transition-colors"
-                              >
-                                <span>View on Facebook</span>
-                                <ExternalLinkIcon className="w-3.5 h-3.5" />
-                              </a>
-                            )}
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border-theme">
+                                    <div className="flex items-center gap-1.5 text-[11px] text-text-secondary">
+                                      <ClockIcon className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{formatSyncDateWithTime(page.lastSyncedAt || page.updatedAt)}</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      {page.pageUrl && (
+                                        <a
+                                          href={page.pageUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 text-[#1877F2] text-xs font-semibold hover:bg-blue-100/80 transition-colors"
+                                        >
+                                          <span>View</span>
+                                          <ExternalLinkIcon className="w-3 h-3" />
+                                        </a>
+                                      )}
+                                      {!isPageExpired && (
+                                        <button
+                                          type="button"
+                                          onClick={() => refreshFacebookPage(page.pageId, page.pageName)}
+                                          disabled={isPageRefreshing || isPageDisconnecting || isConnectingFacebook}
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-theme bg-background hover:bg-surface-muted text-xs font-semibold text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                          <SyncArrowsIcon className={`w-3.5 h-3.5 ${isPageRefreshing ? "animate-spin" : ""}`} />
+                                          <span>{isPageRefreshing ? "Syncing..." : "Sync Metrics"}</span>
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => disconnectFacebookPage(page.pageId, page.pageName)}
+                                        disabled={isPageDisconnecting || isPageRefreshing || isConnectingFacebook}
+                                        className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                      >
+                                        {isPageDisconnecting ? "Disconnecting..." : "Disconnect"}
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : isFacebookProfileExpired ? (
+                          <div className="p-4 rounded-xl bg-surface border border-dashed border-amber-500/40 space-y-1.5">
+                            <p className="text-xs sm:text-sm font-semibold text-foreground">
+                              Personal Profile expired — no Facebook Page linked
+                            </p>
+                            <p className="text-xs text-text-secondary leading-relaxed">
+                              Your Personal Facebook Profile connection has expired and no Facebook Page is currently linked. Reconnect Facebook to restore access or link a Facebook Page.
+                            </p>
+                          </div>
+                        ) : facebookPersonalProfile?.status === "CONNECTED" ? (
+                          <div className="p-4 rounded-xl bg-surface border border-dashed border-border-theme space-y-1.5">
+                            <p className="text-xs sm:text-sm font-semibold text-foreground">
+                              Personal Profile connected — no Facebook Page linked
+                            </p>
+                            <p className="text-xs text-text-secondary leading-relaxed">
+                              Your Personal Facebook Profile is connected, but no managed Facebook Page is currently linked. Connect a Facebook Page to display verified Page followers, Page Likes, and category details.
+                            </p>
                           </div>
                         ) : (
                           <div className="p-4 rounded-xl bg-surface border border-dashed border-border-theme space-y-1.5">
@@ -3361,59 +3545,25 @@ export default function CreatorProfile() {
                       </div>
 
                       {/* Card Footer */}
-                      <div className="pt-4 border-t border-border-theme space-y-3">
-                        <div className="flex items-center gap-2 text-xs text-text-secondary">
-                          <ClockIcon className="w-3.5 h-3.5 shrink-0" />
-                          <span>
-                            {facebookAccount
-                              ? formatSyncDateWithTime(facebookAccount.lastSyncedAt || facebookAccount.updatedAt)
-                              : "Not synced yet"}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={handleConnectFacebook}
-                            disabled={isConnectingFacebook || isRefreshingFacebook || isDisconnectingFacebook}
-                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#1465d1] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {isConnectingFacebook ? (
-                              <>
-                                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                <span>Connecting...</span>
-                              </>
-                            ) : (
-                              <>
-                                <FacebookIcon className="w-3.5 h-3.5" />
-                                <span>{facebookAccount ? "Reconnect Facebook Page" : "Connect Facebook Page"}</span>
-                              </>
-                            )}
-                          </button>
-
-                          {isFacebookConnected && (
-                            <button
-                              type="button"
-                              onClick={handleRefreshFacebook}
-                              disabled={isRefreshingFacebook || isConnectingFacebook || isDisconnectingFacebook}
-                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-theme bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              <SyncArrowsIcon className={`w-3.5 h-3.5 ${isRefreshingFacebook ? "animate-spin" : ""}`} />
-                              <span>{isRefreshingFacebook ? "Syncing..." : "Sync Metrics"}</span>
-                            </button>
+                      <div className="pt-4 border-t border-border-theme flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={handleConnectFacebook}
+                          disabled={isConnectingFacebook || isRefreshingFacebook || isDisconnectingFacebook}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#1465d1] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {isConnectingFacebook ? (
+                            <>
+                              <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                              <span>Connecting...</span>
+                            </>
+                          ) : (
+                            <>
+                              <FacebookIcon className="w-3.5 h-3.5" />
+                              <span>{facebookPages.length > 0 ? "Connect Another Page" : "Connect Facebook Page"}</span>
+                            </>
                           )}
-
-                          {facebookAccount && (
-                            <button
-                              type="button"
-                              onClick={handleDisconnectFacebook}
-                              disabled={isDisconnectingFacebook || isConnectingFacebook || isRefreshingFacebook}
-                              className="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ml-auto"
-                            >
-                              {isDisconnectingFacebook ? "Disconnecting..." : "Disconnect"}
-                            </button>
-                          )}
-                        </div>
+                        </button>
                       </div>
                     </div>
                   </div>

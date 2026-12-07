@@ -315,6 +315,8 @@ const exchangeMetaAuthorizationCode = async (code) => {
     };
 };
 
+const PAGE_GRANULAR_SCOPES = new Set(["pages_show_list", "pages_read_engagement"]);
+
 const inspectMetaAccessToken = async (accessToken) => {
     const appId = process.env.META_APP_ID;
     const appSecret = process.env.META_APP_SECRET;
@@ -333,9 +335,24 @@ const inspectMetaAccessToken = async (accessToken) => {
     if (!response.ok || payload?.error || payload?.data?.is_valid !== true) {
         throw new Error("Meta could not verify the Facebook access token.");
     }
+
+    const authorizedPageIdSet = new Set();
+    const granularScopes = Array.isArray(payload.data.granular_scopes) ? payload.data.granular_scopes : [];
+    for (const entry of granularScopes) {
+        if (!entry || !PAGE_GRANULAR_SCOPES.has(entry.scope) || !Array.isArray(entry.target_ids)) {
+            continue;
+        }
+        for (const targetId of entry.target_ids) {
+            if (typeof targetId === "string" && targetId.trim().length > 0) {
+                authorizedPageIdSet.add(targetId.trim());
+            }
+        }
+    }
+
     return {
         type: typeof payload.data.type === "string" ? payload.data.type.toUpperCase() : "UNKNOWN",
-        scopes: Array.isArray(payload.data.scopes) ? payload.data.scopes.filter((scope) => typeof scope === "string") : []
+        scopes: Array.isArray(payload.data.scopes) ? payload.data.scopes.filter((scope) => typeof scope === "string") : [],
+        authorizedPageIds: Array.from(authorizedPageIdSet)
     };
 };
 
@@ -448,6 +465,42 @@ const fetchManagedFacebookPages = async (accessToken, context = {}) => {
             currentCursor = nextCursor.trim();
         } else {
             break;
+        }
+    }
+
+    if (rawPages.length === 0) {
+        const fallbackPageIds = Array.isArray(context.authorizedPageIds)
+            ? Array.from(new Set(context.authorizedPageIds.filter((id) => typeof id === "string" && id.trim().length > 0).map((id) => id.trim())))
+            : [];
+
+        for (const targetPageId of fallbackPageIds) {
+            try {
+                const directUrl = new URL(`https://graph.facebook.com/v27.0/${encodeURIComponent(targetPageId)}`);
+                directUrl.searchParams.set("fields", "id,name,category,link,tasks,access_token,followers_count,fan_count,picture");
+                const directRes = await fetch(directUrl.toString(), {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${accessToken.trim()}`,
+                        Accept: "application/json"
+                    }
+                });
+                const directData = await directRes.json().catch(() => null);
+                if (
+                    directRes.ok &&
+                    directData &&
+                    !directData.error &&
+                    typeof directData.id === "string" &&
+                    directData.id.trim() === targetPageId &&
+                    typeof directData.name === "string" &&
+                    directData.name.trim().length > 0
+                ) {
+                    rawPages.push(directData);
+                } else {
+                    console.warn(`[Facebook Direct Page Lookup Skipped] Page ID ${targetPageId} unavailable or invalid.`);
+                }
+            } catch (directErr) {
+                console.warn(`[Facebook Direct Page Lookup Error] Page ID ${targetPageId}:`, directErr?.message || "Lookup failed");
+            }
         }
     }
 
@@ -1111,9 +1164,11 @@ const processFacebookOAuthCallback = async ({
     }
 
     let identity;
+    let authorizedPageIds = [];
     try {
         const tokenInfo = await inspectMetaAccessToken(tokenData.accessToken);
         if (tokenInfo.type !== "USER") throw new Error("Facebook Login returned an unsupported access token type.");
+        authorizedPageIds = Array.isArray(tokenInfo.authorizedPageIds) ? tokenInfo.authorizedPageIds : [];
         identity = await fetchFacebookIdentity(tokenData.accessToken, { creatorId });
         identity.grantedPermissions = identity.permissions;
         identity.tokenType = tokenInfo.type;
@@ -1127,7 +1182,7 @@ const processFacebookOAuthCallback = async ({
 
     let discoveryResult;
     try {
-        discoveryResult = await fetchManagedFacebookPages(tokenData.accessToken, { creatorId });
+        discoveryResult = await fetchManagedFacebookPages(tokenData.accessToken, { creatorId, authorizedPageIds });
     } catch (discoveryErr) {
         const rawErrMsg = (discoveryErr && (discoveryErr.userFriendlyReason || discoveryErr.message)) || "";
         let safeMessage = sanitizeSyncErrorMessage(discoveryErr) || "Failed to retrieve managed Facebook Pages from Meta.";

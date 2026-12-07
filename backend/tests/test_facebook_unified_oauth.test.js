@@ -359,4 +359,121 @@ test("Facebook Unified OAuth Flow Suite", async (t) => {
             mongoose.startSession = origStartSession;
         }
     });
+
+    await t.test("6. Empty /me/accounts with granular_scopes target_ids discovers and persists authorized Page(s) without duplicating existing records", async () => {
+        const { inspectMetaAccessToken } = await import("../src/modules/creator/facebook/facebook.service.js");
+        const creatorId = new mongoose.Types.ObjectId();
+        const { pageStore } = setupInMemoryStores(creatorId, "onboarding");
+        const fetchedUrls = [];
+
+        const state1 = await generateOAuthState(creatorId, "onboarding");
+        global.fetch = async (url) => {
+            const u = String(url);
+            fetchedUrls.push(u);
+            if (u.includes("oauth/access_token")) return { ok: true, json: async () => ({ access_token: "USR_GRANULAR", expires_in: 3600 }) };
+            if (u.includes("debug_token")) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        data: {
+                            is_valid: true,
+                            type: "USER",
+                            scopes: ["pages_show_list", "pages_read_engagement", "public_profile"],
+                            granular_scopes: [
+                                { scope: "pages_show_list", target_ids: ["535958702941804", "535958702941805"] },
+                                { scope: "pages_read_engagement", target_ids: ["535958702941804"] },
+                                { scope: "unrelated_scope", target_ids: ["999999999999999"] }
+                            ]
+                        }
+                    })
+                };
+            }
+            if (u.includes("me/permissions")) return { ok: true, json: async () => ({ data: [{ permission: "public_profile", status: "granted" }, { permission: "pages_show_list", status: "granted" }] }) };
+            if (u.includes("/me?")) return { ok: true, json: async () => ({ id: "fb_inf_s", name: "Infinity S" }) };
+            if (u.includes("me/accounts")) return { ok: true, json: async () => ({ data: [] }) };
+            if (u.includes("/535958702941804?")) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        id: "535958702941804",
+                        name: "Infinity Solution",
+                        access_token: "PG_TOK_INF",
+                        link: "https://www.facebook.com/535958702941804",
+                        followers_count: 120,
+                        fan_count: 100
+                    })
+                };
+            }
+            if (u.includes("/535958702941805?")) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        id: "535958702941805",
+                        name: "Infinity Studio 2",
+                        access_token: "PG_TOK_INF2",
+                        link: "https://www.facebook.com/535958702941805",
+                        followers_count: 45,
+                        fan_count: 40
+                    })
+                };
+            }
+            return { ok: false, json: async () => ({ error: { message: "Unexpected URL" } }) };
+        };
+
+        const tokenInfo = await inspectMetaAccessToken("USR_GRANULAR");
+        assert.deepStrictEqual(tokenInfo.authorizedPageIds, ["535958702941804", "535958702941805"]);
+        assert.equal(tokenInfo.authorizedPageIds.includes("999999999999999"), false);
+
+        const res1 = await processFacebookOAuthCallback({ code: "code_granular_1", state: state1 });
+        assert.equal(res1.success, true);
+        assert.equal(res1.connectedPagesCount, 2);
+        assert.equal(pageStore.size, 2);
+        assert.equal(pageStore.get(`${creatorId.toString()}:535958702941804`).pageName, "Infinity Solution");
+        assert.equal(pageStore.get(`${creatorId.toString()}:535958702941805`).pageName, "Infinity Studio 2");
+        assert.equal(fetchedUrls.some((u) => u.includes("999999999999999")), false);
+
+        // Reconnect again -> existing Page records are updated in place without duplication
+        const state2 = await generateOAuthState(creatorId, "onboarding");
+        const res2 = await processFacebookOAuthCallback({ code: "code_granular_2", state: state2 });
+        assert.equal(res2.success, true);
+        assert.equal(pageStore.size, 2);
+    });
+
+    await t.test("7. Empty /me/accounts with failed direct Page lookup retains profile-only result without false Page connection", async () => {
+        const creatorId = new mongoose.Types.ObjectId();
+        const { pageStore, profileStore } = setupInMemoryStores(creatorId, "onboarding");
+        const state = await generateOAuthState(creatorId, "onboarding");
+
+        global.fetch = async (url) => {
+            const u = String(url);
+            if (u.includes("oauth/access_token")) return { ok: true, json: async () => ({ access_token: "USR_FAIL_DIRECT", expires_in: 3600 }) };
+            if (u.includes("debug_token")) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        data: {
+                            is_valid: true,
+                            type: "USER",
+                            scopes: ["pages_show_list", "public_profile"],
+                            granular_scopes: [{ scope: "pages_show_list", target_ids: ["535958702941804"] }]
+                        }
+                    })
+                };
+            }
+            if (u.includes("me/permissions")) return { ok: true, json: async () => ({ data: [{ permission: "public_profile", status: "granted" }] }) };
+            if (u.includes("/me?")) return { ok: true, json: async () => ({ id: "fb_inf_s", name: "Infinity S" }) };
+            if (u.includes("me/accounts")) return { ok: true, json: async () => ({ data: [] }) };
+            if (u.includes("/535958702941804?")) {
+                return { ok: false, status: 400, json: async () => ({ error: { code: 100, message: "Unsupported get request" } }) };
+            }
+            return { ok: false, json: async () => ({}) };
+        };
+
+        const res = await processFacebookOAuthCallback({ code: "code_fail_direct", state });
+        assert.equal(res.success, true);
+        assert.equal(res.profileOnly, true);
+        assert.ok(res.redirectUrl.includes("facebook=profile_connected"));
+        assert.equal(pageStore.size, 0);
+        assert.equal(profileStore.size, 1);
+    });
 });

@@ -3454,11 +3454,11 @@ export default function CreatorProfile() {
                                           </div>
                                         }
                                       />
-                                      <div className="min-w-0">
-                                        <p className="text-sm font-semibold text-foreground truncate">
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-semibold text-foreground break-words">
                                           {facebookPersonalProfile.name || "Facebook User"}
                                         </p>
-                                        <p className="text-xs text-text-secondary truncate">
+                                        <p className="text-xs text-text-secondary break-all">
                                           Facebook ID: {facebookPersonalProfile.facebookUserId}
                                         </p>
                                       </div>
@@ -3514,9 +3514,9 @@ export default function CreatorProfile() {
                                     const isPageRefreshing = refreshingFbPageId === page.pageId;
                                     const isPageDisconnecting = disconnectingFbPageId === page.pageId;
                                     return (
-                                      <div key={page.pageId} className="p-3 rounded-xl border border-border-theme bg-surface space-y-2">
-                                        <div className="flex flex-wrap items-center justify-between gap-2.5">
-                                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                                      <div key={page.pageId} className="p-3.5 rounded-xl border border-border-theme bg-surface space-y-2">
+                                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                                          <div className="flex items-start gap-3 min-w-0 flex-1">
                                             <SocialAvatar
                                               url={page.profilePictureUrl}
                                               alt={page.pageName || "Facebook Page"}
@@ -3527,9 +3527,9 @@ export default function CreatorProfile() {
                                                 </div>
                                               }
                                             />
-                                            <div className="min-w-0">
-                                              <div className="flex items-center gap-1.5 min-w-0">
-                                                <p className="text-sm font-semibold text-foreground truncate">
+                                            <div className="min-w-0 flex-1 space-y-1">
+                                              <div className="flex items-center gap-1.5 flex-wrap">
+                                                <p className="text-sm font-semibold text-foreground break-words">
                                                   {page.pageName}
                                                 </p>
                                                 {page.pageUrl && (
@@ -3540,21 +3540,23 @@ export default function CreatorProfile() {
                                                     aria-label={`View ${page.pageName} on Facebook`}
                                                     className="text-text-secondary hover:text-[#1877F2] shrink-0"
                                                   >
-                                                    <ExternalLinkIcon className="w-3 h-3" />
+                                                    <ExternalLinkIcon className="w-3.5 h-3.5" />
                                                   </a>
                                                 )}
                                               </div>
-                                              <p className="text-[11px] text-text-secondary truncate">
-                                                Page ID: {page.pageId}
-                                                {typeof page.followersCount === "number"
-                                                  ? ` · Followers: ${formatSocialMetricCount(page.followersCount)}`
-                                                  : ""}
-                                                {page.category ? ` · ${page.category}` : ""}
-                                              </p>
+                                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-text-secondary leading-relaxed">
+                                                <span className="break-all">Page ID: {page.pageId}</span>
+                                                {typeof page.followersCount === "number" && (
+                                                  <span>· Followers: {formatSocialMetricCount(page.followersCount)}</span>
+                                                )}
+                                                {page.category && (
+                                                  <span>· {page.category}</span>
+                                                )}
+                                              </div>
                                             </div>
                                           </div>
 
-                                          <div className="flex items-center gap-1.5 shrink-0">
+                                          <div className="flex flex-wrap items-center gap-1.5 shrink-0 sm:pt-0.5">
                                             <span
                                               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                                                 isPageExpired

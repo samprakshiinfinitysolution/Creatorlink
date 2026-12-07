@@ -2330,3 +2330,149 @@ test("Scenario 43 (Problem 5): Account A -> same Account A successful reconnect/
         store.restore();
     }
 });
+
+test("Regression: refreshInstagramAccountMetrics updates expired profilePictureUrl, username, and accountType when returned by Meta", async () => {
+    const creatorId = new mongoose.Types.ObjectId();
+    const origFetch = global.fetch;
+    const origIgFindOne = InstagramAccount.findOne;
+    const origIgFindOneAndUpdate = InstagramAccount.findOneAndUpdate;
+    const origIgUpdateOne = InstagramAccount.updateOne;
+    const origProfileFindOneAndUpdate = CreatorProfile.findOneAndUpdate;
+
+    const storedDoc = {
+        _id: new mongoose.Types.ObjectId(),
+        creator: creatorId,
+        instagramUserId: "ig_user_avatar_1",
+        username: "old_handle",
+        accountType: "BUSINESS",
+        profilePictureUrl: "https://scontent-iad3-2.xx.fbcdn.net/expired.jpg?oe=6B09AAB4",
+        followersCount: 1000,
+        mediaCount: 20,
+        status: "CONNECTED",
+        syncVersion: 1,
+        encryptedAccessToken: encryptToken("valid_ig_access_token")
+    };
+
+    let capturedIgSet = null;
+
+    InstagramAccount.findOne = async () => storedDoc;
+    InstagramAccount.findOneAndUpdate = async (_filter, update) => {
+        capturedIgSet = update.$set;
+        Object.assign(storedDoc, update.$set);
+        storedDoc.syncVersion += 1;
+        return { ...storedDoc };
+    };
+    InstagramAccount.updateOne = async () => ({ modifiedCount: 1 });
+    CreatorProfile.findOneAndUpdate = async (_filter, update) => ({ user: creatorId, ...update.$set });
+
+    global.fetch = async (url) => {
+        const u = String(url);
+        if (u.includes("/media?")) {
+            return {
+                ok: true,
+                json: async () => ({
+                    data: [{ id: "m1", like_count: 100, comments_count: 10 }]
+                })
+            };
+        }
+        return {
+            ok: true,
+            json: async () => ({
+                id: "ig_user_avatar_1",
+                username: "new_handle",
+                account_type: "MEDIA_CREATOR",
+                profile_picture_url: "https://scontent-iad3-2.xx.fbcdn.net/fresh.jpg?oe=6C000000",
+                followers_count: 1500,
+                media_count: 42
+            })
+        };
+    };
+
+    try {
+        const result = await refreshInstagramAccountMetrics(creatorId);
+        assert.equal(result.success, true);
+        assert.equal(capturedIgSet.profilePictureUrl, "https://scontent-iad3-2.xx.fbcdn.net/fresh.jpg?oe=6C000000");
+        assert.equal(capturedIgSet.username, "new_handle");
+        assert.equal(capturedIgSet.accountType, "CREATOR");
+        assert.equal(result.account.profilePictureUrl, "https://scontent-iad3-2.xx.fbcdn.net/fresh.jpg?oe=6C000000");
+        assert.equal(result.account.followersCount, 1500);
+        assert.equal(result.account.mediaCount, 42);
+    } finally {
+        global.fetch = origFetch;
+        InstagramAccount.findOne = origIgFindOne;
+        InstagramAccount.findOneAndUpdate = origIgFindOneAndUpdate;
+        InstagramAccount.updateOne = origIgUpdateOne;
+        CreatorProfile.findOneAndUpdate = origProfileFindOneAndUpdate;
+    }
+});
+
+test("Regression: refreshInstagramAccountMetrics does not overwrite existing valid profilePictureUrl when Meta omits it", async () => {
+    const creatorId = new mongoose.Types.ObjectId();
+    const origFetch = global.fetch;
+    const origIgFindOne = InstagramAccount.findOne;
+    const origIgFindOneAndUpdate = InstagramAccount.findOneAndUpdate;
+    const origIgUpdateOne = InstagramAccount.updateOne;
+    const origProfileFindOneAndUpdate = CreatorProfile.findOneAndUpdate;
+
+    const storedDoc = {
+        _id: new mongoose.Types.ObjectId(),
+        creator: creatorId,
+        instagramUserId: "ig_user_avatar_2",
+        username: "keep_handle",
+        accountType: "MEDIA_CREATOR",
+        profilePictureUrl: "https://scontent-iad3-2.xx.fbcdn.net/valid.jpg?oe=6C111111",
+        followersCount: 2000,
+        mediaCount: 30,
+        status: "CONNECTED",
+        syncVersion: 1,
+        encryptedAccessToken: encryptToken("valid_ig_access_token_2")
+    };
+
+    let capturedIgSet = null;
+
+    InstagramAccount.findOne = async () => storedDoc;
+    InstagramAccount.findOneAndUpdate = async (_filter, update) => {
+        capturedIgSet = update.$set;
+        Object.assign(storedDoc, update.$set);
+        storedDoc.syncVersion += 1;
+        return { ...storedDoc };
+    };
+    InstagramAccount.updateOne = async () => ({ modifiedCount: 1 });
+    CreatorProfile.findOneAndUpdate = async (_filter, update) => ({ user: creatorId, ...update.$set });
+
+    global.fetch = async (url) => {
+        const u = String(url);
+        if (u.includes("/media?")) {
+            return {
+                ok: true,
+                json: async () => ({ data: [] })
+            };
+        }
+        return {
+            ok: true,
+            json: async () => ({
+                id: "ig_user_avatar_2",
+                username: "keep_handle",
+                profile_picture_url: "",
+                followers_count: 2100,
+                media_count: 31
+            })
+        };
+    };
+
+    try {
+        const result = await refreshInstagramAccountMetrics(creatorId);
+        assert.equal(result.success, true);
+        assert.equal("profilePictureUrl" in capturedIgSet, false);
+        assert.equal("accountType" in capturedIgSet, false);
+        assert.equal(storedDoc.profilePictureUrl, "https://scontent-iad3-2.xx.fbcdn.net/valid.jpg?oe=6C111111");
+        assert.equal(result.account.profilePictureUrl, "https://scontent-iad3-2.xx.fbcdn.net/valid.jpg?oe=6C111111");
+        assert.equal(result.account.followersCount, 2100);
+    } finally {
+        global.fetch = origFetch;
+        InstagramAccount.findOne = origIgFindOne;
+        InstagramAccount.findOneAndUpdate = origIgFindOneAndUpdate;
+        InstagramAccount.updateOne = origIgUpdateOne;
+        CreatorProfile.findOneAndUpdate = origProfileFindOneAndUpdate;
+    }
+});

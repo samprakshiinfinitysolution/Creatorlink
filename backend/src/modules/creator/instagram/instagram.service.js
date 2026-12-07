@@ -1877,6 +1877,16 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
             lastSyncError: ""
         };
 
+        if (typeof profileData?.profilePictureUrl === "string" && profileData.profilePictureUrl.trim().length > 0) {
+            igUpdateFields.profilePictureUrl = profileData.profilePictureUrl.trim();
+        }
+        if (typeof profileData?.username === "string" && profileData.username.trim().length > 0) {
+            igUpdateFields.username = profileData.username.trim();
+        }
+        if (typeof profileData?.accountType === "string" && profileData.accountType.trim().length > 0) {
+            igUpdateFields.accountType = profileData.accountType.trim();
+        }
+
         const profileUpdateFields = {
             followerCount: Math.floor(followersCount)
         };

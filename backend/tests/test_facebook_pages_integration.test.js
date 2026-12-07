@@ -765,23 +765,39 @@ test("Facebook Pages Integration Test Suite", async (t) => {
     });
 
     // 11. OAuth Callback: Ticket Generation Failure Handling
-    await t.test("11. processFacebookOAuthCallback: Handles Ticket Generation Failure Safely", async () => {
+    await t.test("11. processFacebookOAuthCallback: Persists multiple authorized Pages in one unified OAuth flow", async () => {
         const creatorId = new mongoose.Types.ObjectId();
         const origFetch = global.fetch;
         const origFindOne = FacebookOAuthState.findOne;
         const origFindOneAndUpdate = FacebookOAuthState.findOneAndUpdate;
         const origCreate = FacebookOAuthState.create;
         const origProfileUpsert = FacebookProfile.findOneAndUpdate;
+        const origAccountFindOne = FacebookAccount.findOne;
+        const origAccountUpdateOne = FacebookAccount.updateOne;
+        const origAccountUpsert = FacebookAccount.findOneAndUpdate;
+        const origCreatorProfileUpsert = CreatorProfile.findOneAndUpdate;
+        const origCreatorProfileUpdateOne = CreatorProfile.updateOne;
 
         FacebookOAuthState.create = async (doc) => doc;
         FacebookOAuthState.findOne = async () => null;
-        const state = await generateOAuthState(creatorId, "settings");
+        const state = await generateOAuthState(creatorId, "onboarding");
 
         FacebookOAuthState.findOneAndUpdate = async () => ({
             creator: creatorId,
-            origin: "settings"
+            origin: "onboarding"
         });
-        FacebookProfile.findOneAndUpdate = async (filter, update) => update.$set;
+        FacebookProfile.findOneAndUpdate = async (_filter, update) => update.$set;
+
+        const savedPages = [];
+        FacebookAccount.findOne = async () => null;
+        FacebookAccount.updateOne = async () => ({ modifiedCount: 1 });
+        FacebookAccount.findOneAndUpdate = async (filter, update) => {
+            const doc = { ...filter, ...update.$set, syncVersion: 1 };
+            savedPages.push(doc);
+            return doc;
+        };
+        CreatorProfile.findOneAndUpdate = async () => ({ user: creatorId });
+        CreatorProfile.updateOne = async () => ({ modifiedCount: 1 });
 
         global.fetch = async (url) => {
             const u = url.toString();
@@ -792,10 +808,10 @@ test("Facebook Pages Integration Test Suite", async (t) => {
                 };
             }
             if (u.includes("debug_token")) {
-                return { ok: true, json: async () => ({ data: { is_valid: true, type: "USER", scopes: ["public_profile"] } }) };
+                return { ok: true, json: async () => ({ data: { is_valid: true, type: "USER", scopes: ["public_profile", "pages_show_list"] } }) };
             }
             if (u.includes("me/permissions")) {
-                return { ok: true, json: async () => ({ data: [{ permission: "public_profile", status: "granted" }] }) };
+                return { ok: true, json: async () => ({ data: [{ permission: "public_profile", status: "granted" }, { permission: "pages_show_list", status: "granted" }] }) };
             }
             if (u.includes("/me?")) {
                 return { ok: true, json: async () => ({ id: "u1", name: "Test Creator", picture: { data: { url: "https://example.test/u.jpg" } } }) };
@@ -805,18 +821,17 @@ test("Facebook Pages Integration Test Suite", async (t) => {
                     ok: true,
                     json: async () => ({
                         data: [
-                            { id: "p1", name: "Page 1", access_token: "T1" },
-                            { id: "p2", name: "Page 2", access_token: "T2" }
+                            { id: "p1", name: "Page 1", access_token: "T1", link: "https://facebook.com/p1" },
+                            { id: "p2", name: "Page 2", access_token: "T2", link: "https://facebook.com/p2" }
                         ]
                     })
                 };
             }
+            if (u.includes("/p1?") || u.includes("/p2?")) {
+                const pid = u.includes("/p1?") ? "p1" : "p2";
+                return { ok: true, json: async () => ({ id: pid, name: `Page ${pid}`, link: `https://facebook.com/${pid}`, followers_count: 100, fan_count: 80 }) };
+            }
             return { ok: false };
-        };
-
-        // Simulate DB failure during ticket generation
-        FacebookOAuthState.create = async () => {
-            throw new Error("Simulated database failure during selection ticket creation");
         };
 
         try {
@@ -825,15 +840,22 @@ test("Facebook Pages Integration Test Suite", async (t) => {
                 state
             });
 
-            assert.strictEqual(result.success, false);
-            assert.ok(result.redirectUrl.includes("facebook=error"));
-            assert.ok(!result.redirectUrl.includes("facebook=multiple_pages"), "Must not navigate to multiple_pages without a ticket");
+            assert.strictEqual(result.success, true);
+            assert.strictEqual(result.connectedPagesCount, 2);
+            assert.strictEqual(savedPages.length, 2);
+            assert.ok(result.redirectUrl.includes("/creator/onboarding?facebook=connected"));
+            assert.ok(!result.redirectUrl.includes("facebook=multiple_pages"));
         } finally {
             global.fetch = origFetch;
             FacebookOAuthState.findOne = origFindOne;
             FacebookOAuthState.findOneAndUpdate = origFindOneAndUpdate;
             FacebookOAuthState.create = origCreate;
             FacebookProfile.findOneAndUpdate = origProfileUpsert;
+            FacebookAccount.findOne = origAccountFindOne;
+            FacebookAccount.updateOne = origAccountUpdateOne;
+            FacebookAccount.findOneAndUpdate = origAccountUpsert;
+            CreatorProfile.findOneAndUpdate = origCreatorProfileUpsert;
+            CreatorProfile.updateOne = origCreatorProfileUpdateOne;
         }
     });
 
@@ -860,7 +882,8 @@ test("Facebook Pages Integration Test Suite", async (t) => {
         try {
             const result = await processFacebookOAuthCallback({ code: "temporary_test_code", state });
             assert.equal(result.success, true);
-            assert.match(result.redirectUrl, /facebook=connected/);
+            assert.equal(result.profileOnly, true);
+            assert.match(result.redirectUrl, /facebook=profile_connected/);
             assert.equal(profileWrite.facebookUserId, "user_profile_only");
             assert.equal(decryptToken(profileWrite.encryptedUserAccessToken), "PERSONAL_TOKEN");
         } finally {

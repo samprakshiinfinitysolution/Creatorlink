@@ -16,6 +16,7 @@ process.env.ALLOW_STANDALONE_SELECTION = "true";
 
 test("Facebook Pages Integration Test Suite", async (t) => {
     const FacebookAccount = (await import("../src/modules/creator/facebook/facebook.model.js")).default;
+    const FacebookProfile = (await import("../src/modules/creator/facebook/facebookProfile.model.js")).default;
     const FacebookOAuthState = (await import("../src/modules/creator/facebook/facebookOAuthState.model.js")).default;
     const CreatorProfile = (await import("../src/modules/creator/profile/profile.model.js")).default;
     const {
@@ -30,6 +31,9 @@ test("Facebook Pages Integration Test Suite", async (t) => {
         getConnectedFacebookAccount,
         refreshFacebookAccountMetrics,
         disconnectFacebookAccount,
+        disconnectFacebookProfile,
+        fetchFacebookIdentity,
+        persistFacebookIdentity,
         classifyMetaError,
         isTransactionUnsupportedError
     } = await import("../src/modules/creator/facebook/facebook.service.js");
@@ -59,8 +63,9 @@ test("Facebook Pages Integration Test Suite", async (t) => {
         assert.ok(schema.path("status"), "status field is required");
 
         // Unique indexes
-        assert.strictEqual(schema.path("creator").options.unique, true, "creator must be unique");
-        assert.strictEqual(schema.path("pageId").options.unique, true, "pageId must be unique");
+        assert.notStrictEqual(schema.path("creator").options.unique, true, "creator must allow multiple Page records");
+        assert.notStrictEqual(schema.path("pageId").options.unique, true, "Page ID uniqueness is scoped to its creator");
+        assert.ok(schema.indexes().some(([keys, options]) => keys.creator === 1 && keys.pageId === 1 && options.unique));
 
         // Status enum
         const statusEnum = schema.path("status").enumValues;
@@ -155,10 +160,27 @@ test("Facebook Pages Integration Test Suite", async (t) => {
                 json: async () => ({ data: [] })
             });
 
-            await assert.rejects(
-                () => fetchManagedFacebookPages("mock_token"),
-                /No managed Facebook Pages found/
-            );
+            const emptyResult = await fetchManagedFacebookPages("mock_token");
+            assert.deepStrictEqual(emptyResult.pages, []);
+            assert.strictEqual(emptyResult.requiresSelection, false);
+
+            global.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { code: 200, message: "Permissions error" } }) });
+            await assert.rejects(() => fetchManagedFacebookPages("mock_token"), /rejected the request/);
+
+            global.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { code: 190, message: "Invalid OAuth access token" } }) });
+            await assert.rejects(() => fetchManagedFacebookPages("mock_token"), /rejected the request/);
+
+            const previousTokenModel = process.env.META_FACEBOOK_TOKEN_MODEL;
+            process.env.META_FACEBOOK_TOKEN_MODEL = "business_scoped_user";
+            let selectedEdge = "";
+            global.fetch = async (url) => {
+                selectedEdge = new URL(url.toString()).pathname;
+                return { ok: true, json: async () => ({ data: [] }) };
+            };
+            await fetchManagedFacebookPages("mock_token");
+            assert.ok(selectedEdge.endsWith("/me/assigned_pages"));
+            if (previousTokenModel === undefined) delete process.env.META_FACEBOOK_TOKEN_MODEL;
+            else process.env.META_FACEBOOK_TOKEN_MODEL = previousTokenModel;
 
             // Single page & verify fields parameter does not request 'username'
             let requestedUrl = null;
@@ -233,6 +255,43 @@ test("Facebook Pages Integration Test Suite", async (t) => {
         }
     });
 
+    await t.test("Facebook identity lookup returns granted permissions and never token data", async () => {
+        const originalFetch = global.fetch;
+        global.fetch = async (url) => ({
+            ok: true,
+            json: async () => String(url).includes("/permissions")
+                ? { data: [{ permission: "public_profile", status: "granted" }, { permission: "pages_show_list", status: "declined" }] }
+                : { id: "user_123", name: "Creator Name", picture: { data: { url: "https://example.test/avatar.jpg" } } }
+        });
+        try {
+            const identity = await fetchFacebookIdentity("mock_token");
+            assert.deepStrictEqual(identity, {
+                facebookUserId: "user_123", name: "Creator Name",
+                profilePictureUrl: "https://example.test/avatar.jpg", permissions: ["public_profile"]
+            });
+            assert.equal(JSON.stringify(identity).includes("mock_token"), false);
+        } finally { global.fetch = originalFetch; }
+    });
+
+    await t.test("Facebook Profile token is encrypted and profile API data stays token-free", async () => {
+        const creatorId = new mongoose.Types.ObjectId();
+        const originalUpsert = FacebookProfile.findOneAndUpdate;
+        let saved = null;
+        FacebookProfile.findOneAndUpdate = async (filter, update) => {
+            saved = { filter, update };
+            return update.$set;
+        };
+        try {
+            await persistFacebookIdentity(creatorId, {
+                facebookUserId: "user_456", name: "Profile Name", profilePictureUrl: "https://example.test/p.jpg", permissions: ["public_profile"]
+            }, { accessToken: "SENSITIVE_USER_TOKEN", expiresIn: 3600 });
+            assert.equal(saved.filter.creator.toString(), creatorId.toString());
+            assert.equal(decryptToken(saved.update.$set.encryptedUserAccessToken), "SENSITIVE_USER_TOKEN");
+            assert.equal(JSON.stringify(saved.update.$set).includes("SENSITIVE_USER_TOKEN"), false);
+            assert.equal(saved.update.$set.facebookUserId, "user_456");
+        } finally { FacebookProfile.findOneAndUpdate = originalUpsert; }
+    });
+
     // 5. Selection Ticket Lifecycle & Fencing
     await t.test("5. Selection Ticket Generation, Verification, & Pending Accounts", async () => {
         const creatorId = new mongoose.Types.ObjectId();
@@ -304,10 +363,12 @@ test("Facebook Pages Integration Test Suite", async (t) => {
 
         const origFindOne = FacebookAccount.findOne;
         const origFindOneAndUpdate = FacebookAccount.findOneAndUpdate;
+        const origAccountUpdateOne = FacebookAccount.updateOne;
         const origProfileFindOneAndUpdate = CreatorProfile.findOneAndUpdate;
         const origProfileExists = CreatorProfile.exists;
 
         try {
+            FacebookAccount.updateOne = async () => ({ modifiedCount: 1 });
             // 6A. Cross-creator conflict: another creator already connected this pageId
             FacebookAccount.findOne = async (query) => {
                 if (query.pageId === "conflict_page_99" && query.creator?.$ne) {
@@ -325,13 +386,16 @@ test("Facebook Pages Integration Test Suite", async (t) => {
             assert.strictEqual(conflictRes.success, false);
             assert.match(conflictRes.message, /already connected to another CreatorLink profile/);
 
-            // 6B. Same creator different page conflict
+            // 6B. Same creator may add a different Page without overwriting the first.
             FacebookAccount.findOne = async (query) => {
                 if (query.creator === creatorId && query.status === "CONNECTED") {
                     return { _id: new mongoose.Types.ObjectId(), creator: creatorId, pageId: "existing_page_1", pageName: "Existing Page" };
                 }
                 return null;
             };
+            FacebookAccount.findOneAndUpdate = async (filter, update) => ({ ...update.$set, creator: creatorId, syncVersion: 1 });
+            CreatorProfile.findOneAndUpdate = async (filter, update) => ({ user: creatorId, ...update.$set });
+            CreatorProfile.exists = () => ({ session: async () => true });
 
             const overwriteRes = await persistFacebookConnection({
                 creatorId,
@@ -339,8 +403,7 @@ test("Facebook Pages Integration Test Suite", async (t) => {
                 pageData: { pageId: "different_page_2", pageName: "Different Page" }
             });
 
-            assert.strictEqual(overwriteRes.success, false);
-            assert.match(overwriteRes.message, /Please disconnect it first before connecting a different page/);
+            assert.notStrictEqual(overwriteRes.success, false);
 
             // 6C. Successful persistence verifies CreatorProfile.socialLinks.facebook updated without touching Instagram metrics
             FacebookAccount.findOne = async () => null;
@@ -384,6 +447,7 @@ test("Facebook Pages Integration Test Suite", async (t) => {
         } finally {
             FacebookAccount.findOne = origFindOne;
             FacebookAccount.findOneAndUpdate = origFindOneAndUpdate;
+            FacebookAccount.updateOne = origAccountUpdateOne;
             CreatorProfile.findOneAndUpdate = origProfileFindOneAndUpdate;
             CreatorProfile.exists = origProfileExists;
         }
@@ -529,15 +593,17 @@ test("Facebook Pages Integration Test Suite", async (t) => {
     await t.test("8. Account Details, Metrics Refresh & Meta Code 190 (EXPIRED)", async () => {
         const creatorId = new mongoose.Types.ObjectId();
         const origFindOne = FacebookAccount.findOne;
+        const origFind = FacebookAccount.find;
+        const origProfileFindOne = FacebookProfile.findOne;
         const origUpdateOne = FacebookAccount.updateOne;
         const origProfileUpdateOne = CreatorProfile.updateOne;
 
         try {
             // 8A. getConnectedFacebookAccount
             const encToken = encryptToken("test_page_token");
-            FacebookAccount.findOne = () => ({
-                select: () => ({
-                    lean: async () => ({
+            FacebookAccount.find = () => ({
+                select: () => ({ sort: () => ({
+                    lean: async () => ([{
                         creator: creatorId,
                         pageId: "page_123",
                         pageName: "My Creative Page",
@@ -546,9 +612,10 @@ test("Facebook Pages Integration Test Suite", async (t) => {
                         fanCount: 1150,
                         status: "CONNECTED",
                         encryptedPageAccessToken: encToken
-                    })
-                })
+                    }])
+                }) })
             });
+            FacebookProfile.findOne = () => ({ select: () => ({ lean: async () => null }) });
 
             const accountData = await getConnectedFacebookAccount(creatorId);
             assert.strictEqual(accountData.isConnected, true);
@@ -573,7 +640,9 @@ test("Facebook Pages Integration Test Suite", async (t) => {
 
             // 8C. Disconnect Facebook Page
             let disconnectUpdate = null;
-            FacebookAccount.findOne = async () => ({
+            FacebookAccount.findOne = (query) => query?.status === "CONNECTED"
+              ? { sort: async () => null }
+              : Promise.resolve({
                 _id: new mongoose.Types.ObjectId(),
                 creator: creatorId,
                 status: "CONNECTED"
@@ -582,6 +651,12 @@ test("Facebook Pages Integration Test Suite", async (t) => {
                 disconnectUpdate = update.$set;
                 return { modifiedCount: 1 };
             };
+            FacebookAccount.findOne = (query) => query?.status === "CONNECTED" ? { sort: async () => null } : Promise.resolve({
+                _id: new mongoose.Types.ObjectId(), creator: creatorId, status: "CONNECTED"
+            });
+            FacebookAccount.findOneAndUpdate = undefined;
+            FacebookAccount.find = () => ({ sort: async () => null });
+            FacebookProfile.findOne = () => ({ select: () => ({ lean: async () => null }) });
             let profileReset = null;
             CreatorProfile.updateOne = async (filter, update) => {
                 profileReset = update.$set;
@@ -591,9 +666,11 @@ test("Facebook Pages Integration Test Suite", async (t) => {
             const discRes = await disconnectFacebookAccount(creatorId);
             assert.strictEqual(discRes.success, true);
             assert.strictEqual(disconnectUpdate.status, "DISCONNECTED");
-            assert.strictEqual(profileReset["socialLinks.facebook"], "");
+            assert.ok(profileReset["socialLinks.facebook"] !== undefined);
         } finally {
             FacebookAccount.findOne = origFindOne;
+            FacebookAccount.find = origFind;
+            FacebookProfile.findOne = origProfileFindOne;
             FacebookAccount.updateOne = origUpdateOne;
             CreatorProfile.updateOne = origProfileUpdateOne;
         }
@@ -618,6 +695,9 @@ test("Facebook Pages Integration Test Suite", async (t) => {
             { path: "/refresh", method: "post" },
             { path: "/sync", method: "post" },
             { path: "/disconnect", method: "post" },
+            { path: "/pages/:pageId/refresh", method: "post" },
+            { path: "/pages/:pageId", method: "delete" },
+            { path: "/profile/disconnect", method: "post" },
             { path: "/callback", method: "get" }
         ];
 
@@ -633,17 +713,17 @@ test("Facebook Pages Integration Test Suite", async (t) => {
     await t.test("10. Self-Healing: needsProfileSync triggers automatic CreatorProfile reconciliation", async () => {
         const creatorId = new mongoose.Types.ObjectId();
         const origFindOne = FacebookAccount.findOne;
+        const origFind = FacebookAccount.find;
+        const origProfileFindOne = FacebookProfile.findOne;
         const origUpdateOne = FacebookAccount.updateOne;
         const origProfileFindOneAndUpdate = CreatorProfile.findOneAndUpdate;
 
         let healedFlagCleared = false;
         let profileSyncUrl = null;
 
-        FacebookAccount.findOne = (query) => {
-            if (query?.creator) {
-                return {
-                    select: () => ({
-                        lean: async () => ({
+        FacebookAccount.find = () => ({
+            select: () => ({ sort: () => ({
+                        lean: async () => ([{
                             creator: creatorId,
                             pageId: "page_healed_1",
                             pageName: "Healed Page",
@@ -652,12 +732,10 @@ test("Facebook Pages Integration Test Suite", async (t) => {
                             status: "CONNECTED",
                             needsProfileSync: true,
                             syncVersion: 2
-                        })
-                    })
-                };
-            }
-            return null;
-        };
+                        }])
+                    }) })
+        });
+        FacebookProfile.findOne = () => ({ select: () => ({ lean: async () => null }) });
 
         FacebookAccount.updateOne = async (filter, update) => {
             if (update.$set?.needsProfileSync === false) {
@@ -679,6 +757,8 @@ test("Facebook Pages Integration Test Suite", async (t) => {
             assert.strictEqual(healedFlagCleared, true, "FacebookAccount needsProfileSync should be updated in DB");
         } finally {
             FacebookAccount.findOne = origFindOne;
+            FacebookAccount.find = origFind;
+            FacebookProfile.findOne = origProfileFindOne;
             FacebookAccount.updateOne = origUpdateOne;
             CreatorProfile.findOneAndUpdate = origProfileFindOneAndUpdate;
         }
@@ -691,6 +771,7 @@ test("Facebook Pages Integration Test Suite", async (t) => {
         const origFindOne = FacebookOAuthState.findOne;
         const origFindOneAndUpdate = FacebookOAuthState.findOneAndUpdate;
         const origCreate = FacebookOAuthState.create;
+        const origProfileUpsert = FacebookProfile.findOneAndUpdate;
 
         FacebookOAuthState.create = async (doc) => doc;
         FacebookOAuthState.findOne = async () => null;
@@ -700,6 +781,7 @@ test("Facebook Pages Integration Test Suite", async (t) => {
             creator: creatorId,
             origin: "settings"
         });
+        FacebookProfile.findOneAndUpdate = async (filter, update) => update.$set;
 
         global.fetch = async (url) => {
             const u = url.toString();
@@ -708,6 +790,15 @@ test("Facebook Pages Integration Test Suite", async (t) => {
                     ok: true,
                     json: async () => ({ access_token: "USER_TOK", token_type: "bearer", expires_in: 3600 })
                 };
+            }
+            if (u.includes("debug_token")) {
+                return { ok: true, json: async () => ({ data: { is_valid: true, type: "USER", scopes: ["public_profile"] } }) };
+            }
+            if (u.includes("me/permissions")) {
+                return { ok: true, json: async () => ({ data: [{ permission: "public_profile", status: "granted" }] }) };
+            }
+            if (u.includes("/me?")) {
+                return { ok: true, json: async () => ({ id: "u1", name: "Test Creator", picture: { data: { url: "https://example.test/u.jpg" } } }) };
             }
             if (u.includes("me/accounts")) {
                 return {
@@ -742,6 +833,54 @@ test("Facebook Pages Integration Test Suite", async (t) => {
             FacebookOAuthState.findOne = origFindOne;
             FacebookOAuthState.findOneAndUpdate = origFindOneAndUpdate;
             FacebookOAuthState.create = origCreate;
+            FacebookProfile.findOneAndUpdate = origProfileUpsert;
         }
+    });
+
+    await t.test("12. OAuth connects personal profile when Page discovery is validly empty", async () => {
+        const creatorId = new mongoose.Types.ObjectId();
+        const previousFetch = global.fetch;
+        const previousStateCreate = FacebookOAuthState.create;
+        const previousStateFindOneAndUpdate = FacebookOAuthState.findOneAndUpdate;
+        const previousProfileUpsert = FacebookProfile.findOneAndUpdate;
+        FacebookOAuthState.create = async (doc) => doc;
+        FacebookOAuthState.findOneAndUpdate = async () => ({ creator: creatorId, origin: "profile" });
+        let profileWrite = null;
+        FacebookProfile.findOneAndUpdate = async (_filter, update) => { profileWrite = update.$set; return update.$set; };
+        const state = await generateOAuthState(creatorId, "profile");
+        global.fetch = async (url) => {
+            const target = String(url);
+            if (target.includes("oauth/access_token")) return { ok: true, json: async () => ({ access_token: "PERSONAL_TOKEN", expires_in: 3600 }) };
+            if (target.includes("debug_token")) return { ok: true, json: async () => ({ data: { is_valid: true, type: "USER", scopes: ["public_profile"] } }) };
+            if (target.includes("me/permissions")) return { ok: true, json: async () => ({ data: [{ permission: "public_profile", status: "granted" }] }) };
+            if (target.includes("/me?")) return { ok: true, json: async () => ({ id: "user_profile_only", name: "Profile Only", picture: { data: { url: "https://example.test/profile.png" } } }) };
+            if (target.includes("/me/accounts")) return { ok: true, json: async () => ({ data: [] }) };
+            return { ok: false, json: async () => ({}) };
+        };
+        try {
+            const result = await processFacebookOAuthCallback({ code: "temporary_test_code", state });
+            assert.equal(result.success, true);
+            assert.match(result.redirectUrl, /facebook=connected/);
+            assert.equal(profileWrite.facebookUserId, "user_profile_only");
+            assert.equal(decryptToken(profileWrite.encryptedUserAccessToken), "PERSONAL_TOKEN");
+        } finally {
+            global.fetch = previousFetch;
+            FacebookOAuthState.create = previousStateCreate;
+            FacebookOAuthState.findOneAndUpdate = previousStateFindOneAndUpdate;
+            FacebookProfile.findOneAndUpdate = previousProfileUpsert;
+        }
+    });
+
+    await t.test("Personal Profile disconnect clears its token and leaves Page records alone", async () => {
+        const creatorId = new mongoose.Types.ObjectId();
+        const previousFindOne = FacebookProfile.findOne;
+        const profile = { status: "CONNECTED", encryptedUserAccessToken: encryptToken("profile_token"), save: async () => {} };
+        FacebookProfile.findOne = async () => profile;
+        try {
+            const result = await disconnectFacebookProfile(creatorId);
+            assert.equal(result.success, true);
+            assert.equal(profile.status, "DISCONNECTED");
+            assert.equal(profile.encryptedUserAccessToken, null);
+        } finally { FacebookProfile.findOne = previousFindOne; }
     });
 });

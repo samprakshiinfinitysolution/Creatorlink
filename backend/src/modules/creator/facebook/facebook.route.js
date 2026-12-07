@@ -8,7 +8,8 @@ import {
     refreshFacebookAccount,
     disconnectFacebookAccountHandler,
     selectFacebookAccount,
-    getPendingFacebookAccounts
+    getPendingFacebookAccounts,
+    disconnectFacebookProfileHandler
 } from "./facebook.controller.js";
 
 const router = express.Router();
@@ -76,6 +77,11 @@ router.post(
     authorizeRoles("creator"),
     refreshFacebookAccount
 );
+
+router.post("/pages/:pageId/refresh", authenticateUser, authorizeRoles("creator"), refreshFacebookAccount);
+router.delete("/pages/:pageId", authenticateUser, authorizeRoles("creator"), disconnectFacebookAccountHandler);
+router.post("/pages/:pageId/disconnect", authenticateUser, authorizeRoles("creator"), disconnectFacebookAccountHandler);
+router.post("/profile/disconnect", authenticateUser, authorizeRoles("creator"), disconnectFacebookProfileHandler);
 
 // Disconnects connected Facebook Page.
 router.post(

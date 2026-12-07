@@ -476,7 +476,7 @@ const fetchManagedFacebookPages = async (accessToken, context = {}) => {
         for (const targetPageId of fallbackPageIds) {
             try {
                 const directUrl = new URL(`https://graph.facebook.com/v27.0/${encodeURIComponent(targetPageId)}`);
-                directUrl.searchParams.set("fields", "id,name,category,link,tasks,access_token,followers_count,fan_count,picture");
+                directUrl.searchParams.set("fields", "id,name,category,link,access_token,followers_count,fan_count,picture");
                 const directRes = await fetch(directUrl.toString(), {
                     method: "GET",
                     headers: {

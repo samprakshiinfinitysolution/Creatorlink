@@ -265,7 +265,20 @@ function FacebookIcon({ className = "w-4 h-4" }) {
   );
 }
 
-function SocialPlatformAvatar({ url, alt, fallbackIcon }) {
+function YouTubeIcon({ className = "w-4 h-4" }) {
+  return (
+    <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+    </svg>
+  );
+}
+
+function SocialPlatformAvatar({
+  url,
+  alt,
+  fallbackIcon,
+  className = "w-10 h-10 rounded-xl object-cover border border-border-theme shrink-0 bg-surface-muted",
+}) {
   const [failedUrl, setFailedUrl] = useState(null);
   const cleanUrl = typeof url === "string" ? url.trim() : "";
 
@@ -278,8 +291,9 @@ function SocialPlatformAvatar({ url, alt, fallbackIcon }) {
     <img
       src={cleanUrl}
       alt={alt}
+      referrerPolicy="no-referrer"
       onError={() => setFailedUrl(cleanUrl)}
-      className="w-10 h-10 rounded-xl object-cover border border-border-theme shrink-0 bg-surface-muted"
+      className={className}
     />
   );
 }
@@ -513,6 +527,20 @@ export default function BrandCreatorDetailModal({
     creator?.socialPresence?.facebook && creator.socialPresence.facebook.status !== "DISCONNECTED"
       ? creator.socialPresence.facebook
       : null;
+  const fbPages = Array.isArray(creator?.socialPresence?.facebookPages)
+    ? creator.socialPresence.facebookPages.filter((p) => p && p.status !== "DISCONNECTED")
+    : fbPresence
+    ? [fbPresence]
+    : [];
+  const ytPresence =
+    creator?.socialPresence?.youtube && typeof creator.socialPresence.youtube === "object"
+      ? creator.socialPresence.youtube
+      : null;
+  const ytChannels = Array.isArray(creator?.socialPresence?.youtubeChannels)
+    ? creator.socialPresence.youtubeChannels.filter((c) => c && c.status === "CONNECTED" && c.channelId)
+    : ytPresence && ytPresence.status === "CONNECTED" && ytPresence.channelId
+    ? [ytPresence]
+    : [];
 
   // Extract additional non-duplicated social links
   const socialLinksObj = creator?.socialLinks && typeof creator.socialLinks === "object" ? creator.socialLinks : {};
@@ -521,7 +549,8 @@ export default function BrandCreatorDetailModal({
       if (typeof value !== "string" || value.trim().length === 0) return false;
       const plat = platform.toLowerCase();
       if (plat === "instagram" && igPresence) return false;
-      if (plat === "facebook" && fbPresence) return false;
+      if (plat === "facebook" && (fbPresence || fbPages.length > 0)) return false;
+      if (plat === "youtube" && ytChannels.length > 0) return false;
       return true;
     })
     .map(([platform, value]) => ({
@@ -815,22 +844,22 @@ export default function BrandCreatorDetailModal({
                           Social Presence
                         </h3>
                         <p className="text-[11px] text-text-secondary mt-0.5">
-                          Connected Instagram and Facebook Page insights (kept separate by platform).
+                          Connected Instagram, Facebook Page, and YouTube channel insights (kept separate by platform).
                         </p>
                       </div>
                     </div>
 
-                    {!igPresence && !fbPresence ? (
+                    {!igPresence && fbPages.length === 0 && ytChannels.length === 0 ? (
                       <div className="p-4 rounded-xl bg-surface border border-dashed border-border-theme text-center">
                         <p className="text-xs font-semibold text-foreground">
                           No Connected Social Accounts
                         </p>
                         <p className="text-[11px] text-text-secondary mt-1">
-                          This creator has not connected an Instagram Professional account or Facebook Page yet.
+                          This creator has not connected an Instagram Professional account, Facebook Page, or YouTube channel yet.
                         </p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-4">
                         {/* Instagram Card */}
                         <div className="bg-surface border border-border-theme rounded-2xl p-4 flex flex-col justify-between gap-4">
                           <div className="space-y-3.5">
@@ -852,15 +881,18 @@ export default function BrandCreatorDetailModal({
                                   </div>
                                 )}
                                 <div className="min-w-0">
-                                  <p className="text-sm font-bold text-foreground">Instagram</p>
+                                  <div className="flex items-center gap-1.5">
+                                    <InstagramIcon className="w-4 h-4 text-[#ff2d6c] shrink-0" />
+                                    <p className="text-sm font-bold text-foreground">Instagram</p>
+                                  </div>
                                   {igPresence?.username ? (
                                     <a
                                       href={`https://instagram.com/${igPresence.username}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 text-xs font-medium text-text-secondary hover:text-[#ff2d6c] truncate max-w-full"
+                                      className="inline-flex items-center gap-1 text-xs font-medium text-text-secondary hover:text-[#ff2d6c] break-all max-w-full"
                                     >
-                                      <span className="truncate">@{igPresence.username}</span>
+                                      <span>@{igPresence.username}</span>
                                       <ExternalLinkIcon className="w-3 h-3 shrink-0" />
                                     </a>
                                   ) : (
@@ -896,7 +928,7 @@ export default function BrandCreatorDetailModal({
                                   </div>
                                 )}
 
-                                <div className="grid grid-cols-2 gap-2.5">
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                                   <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
                                     <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
                                       Followers
@@ -931,7 +963,7 @@ export default function BrandCreatorDetailModal({
                                       {formatSocialMetric(igPresence.averageLikes)}
                                     </span>
                                   </div>
-                                  <div className="col-span-2 p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme flex items-center justify-between gap-2">
+                                  <div className="col-span-2 sm:col-span-2 p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme flex items-center justify-between gap-2">
                                     <span className="text-[10px] text-text-secondary font-medium uppercase tracking-wider">
                                       Avg. Comments
                                     </span>
@@ -959,130 +991,303 @@ export default function BrandCreatorDetailModal({
                           </div>
                         </div>
 
-                        {/* Facebook Card */}
-                        <div className="bg-surface border border-border-theme rounded-2xl p-4 flex flex-col justify-between gap-4">
-                          <div className="space-y-3.5">
-                            <div className="flex items-start justify-between gap-2.5">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                {fbPresence ? (
-                                  <SocialPlatformAvatar
-                                    url={fbPresence.profilePictureUrl}
-                                    alt={fbPresence.pageName || "Facebook Page"}
-                                    fallbackIcon={
-                                      <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
-                                        <FacebookIcon className="w-5 h-5" />
-                                      </div>
-                                    }
-                                  />
-                                ) : (
-                                  <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
-                                    <FacebookIcon className="w-5 h-5" />
-                                  </div>
-                                )}
-                                <div className="min-w-0">
-                                  <p className="text-sm font-bold text-foreground">Facebook Page</p>
-                                  {fbPresence ? (
-                                    isValidUrl(fbPresence.pageUrl) ? (
-                                      <a
-                                        href={fbPresence.pageUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-xs font-medium text-text-secondary hover:text-[#1877F2] truncate max-w-full"
-                                      >
-                                        <span className="truncate">{fbPresence.pageName || "Facebook Page"}</span>
-                                        <ExternalLinkIcon className="w-3 h-3 shrink-0" />
-                                      </a>
-                                    ) : (
-                                      <p className="text-xs font-medium text-text-secondary truncate">
-                                        {fbPresence.pageName || "Facebook Page"}
-                                      </p>
-                                    )
-                                  ) : (
-                                    <p className="text-[11px] text-text-secondary">
-                                      Managed Creator Page
-                                    </p>
-                                  )}
-                                </div>
+                        {/* Facebook Pages Section */}
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
+                                <FacebookIcon className="w-4 h-4" />
                               </div>
-
-                              {fbPresence ? (
-                                fbPresence.status === "EXPIRED" ? (
-                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 shrink-0">
-                                    Expired
-                                  </span>
-                                ) : (
-                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
-                                    Connected
-                                  </span>
-                                )
-                              ) : (
-                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface-muted text-text-secondary border border-border-theme shrink-0">
-                                  Not Connected
-                                </span>
-                              )}
+                              <div>
+                                <p className="text-xs font-bold text-foreground">
+                                  {fbPages.length > 1 ? `Facebook Pages (${fbPages.length})` : "Facebook Page"}
+                                </p>
+                              </div>
                             </div>
-
-                            {fbPresence ? (
-                              <>
-                                {fbPresence.status === "EXPIRED" && (
-                                  <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-700 dark:text-amber-300">
-                                    Token expired — displaying last synced metrics.
-                                  </div>
-                                )}
-
-                                <div className="grid grid-cols-2 gap-2.5">
-                                  <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
-                                    <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
-                                      Followers
-                                    </span>
-                                    <span className="text-sm font-bold text-foreground mt-0.5 block">
-                                      {formatFollowers(fbPresence.followersCount)}
-                                    </span>
-                                  </div>
-                                  <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
-                                    <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
-                                      Page Likes
-                                    </span>
-                                    <span className="text-sm font-bold text-foreground mt-0.5 block">
-                                      {formatSocialMetric(fbPresence.fanCount)}
-                                    </span>
-                                  </div>
-                                  <div className="col-span-2 p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme flex items-center justify-between gap-2">
-                                    <span className="text-[10px] text-text-secondary font-medium uppercase tracking-wider">
-                                      Page Category
-                                    </span>
-                                    <span className="text-xs font-bold text-foreground truncate">
-                                      {fbPresence.category || "N/A"}
-                                    </span>
-                                  </div>
-                                </div>
-                              </>
+                            {fbPages.length > 0 ? (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-[#1877F2] border border-blue-500/20 shrink-0">
+                                {fbPages.filter((p) => p.status !== "EXPIRED").length}{" "}
+                                {fbPages.filter((p) => p.status !== "EXPIRED").length === 1 ? "Page" : "Pages"} Connected
+                              </span>
                             ) : (
-                              <div className="p-3.5 rounded-xl bg-surface-muted/30 border border-dashed border-border-theme text-xs text-text-secondary">
-                                No Facebook Page connected.
-                              </div>
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface-muted text-text-secondary border border-border-theme shrink-0">
+                                Not Connected
+                              </span>
                             )}
                           </div>
 
-                          <div className="pt-2.5 border-t border-border-theme flex items-center gap-1.5 text-[11px] text-text-secondary">
-                            <ClockIcon className="w-3.5 h-3.5 shrink-0" />
-                            <span>
-                              Last synced:{" "}
-                              {fbPresence
-                                ? formatSyncDateWithTime(fbPresence.lastSyncedAt)
-                                : "Not synced yet"}
-                            </span>
-                          </div>
+                          {fbPages.length > 0 ? (
+                            <div className={`grid gap-4 ${fbPages.length > 1 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"}`}>
+                              {fbPages.map((page, idx) => (
+                                <div
+                                  key={page.pageId || `${page.pageName || "fb"}-${idx}`}
+                                  className="bg-surface border border-border-theme rounded-2xl p-4 flex flex-col justify-between gap-4"
+                                >
+                                  <div className="space-y-3.5">
+                                    <div className="flex items-start justify-between gap-2.5">
+                                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                        <SocialPlatformAvatar
+                                          url={page.profilePictureUrl}
+                                          alt={page.pageName || "Facebook Page"}
+                                          fallbackIcon={
+                                            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#1877F2] border border-blue-200/70 dark:border-blue-800/40 flex items-center justify-center shrink-0">
+                                              <FacebookIcon className="w-5 h-5" />
+                                            </div>
+                                          }
+                                        />
+                                        <div className="min-w-0 flex-1 space-y-0.5">
+                                          <div className="flex items-center gap-1.5">
+                                            <FacebookIcon className="w-3.5 h-3.5 text-[#1877F2] shrink-0" />
+                                            <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
+                                              Facebook Page
+                                            </span>
+                                          </div>
+                                          {isValidUrl(page.pageUrl) ? (
+                                            <a
+                                              href={page.pageUrl}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-start gap-1 text-sm font-bold text-foreground hover:text-[#1877F2] break-words max-w-full"
+                                            >
+                                              <span className="break-words">{page.pageName || "Facebook Page"}</span>
+                                              <ExternalLinkIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                            </a>
+                                          ) : (
+                                            <p className="text-sm font-bold text-foreground break-words">
+                                              {page.pageName || "Facebook Page"}
+                                            </p>
+                                          )}
+                                          {page.pageId && (
+                                            <p className="text-[11px] text-text-secondary break-all">
+                                              Page ID: {page.pageId}
+                                            </p>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      {page.status === "EXPIRED" ? (
+                                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 shrink-0">
+                                          Expired
+                                        </span>
+                                      ) : (
+                                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
+                                          Connected
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {page.status === "EXPIRED" && (
+                                      <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-700 dark:text-amber-300">
+                                        Token expired — displaying last synced metrics.
+                                      </div>
+                                    )}
+
+                                    <div className="grid grid-cols-2 gap-2.5">
+                                      <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                        <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                          Followers
+                                        </span>
+                                        <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                          {formatFollowers(page.followersCount)}
+                                        </span>
+                                      </div>
+                                      <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                        <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                          Page Likes
+                                        </span>
+                                        <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                          {formatSocialMetric(page.fanCount)}
+                                        </span>
+                                      </div>
+                                      <div className="col-span-2 p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme flex items-center justify-between gap-2">
+                                        <span className="text-[10px] text-text-secondary font-medium uppercase tracking-wider shrink-0">
+                                          Page Category
+                                        </span>
+                                        <span className="text-xs font-bold text-foreground text-right break-words">
+                                          {page.category || "N/A"}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="pt-2.5 border-t border-border-theme flex items-center gap-1.5 text-[11px] text-text-secondary">
+                                    <ClockIcon className="w-3.5 h-3.5 shrink-0" />
+                                    <span>
+                                      Last synced: {formatSyncDateWithTime(page.lastSyncedAt)}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="p-3.5 rounded-xl bg-surface border border-dashed border-border-theme text-xs text-text-secondary">
+                              No Facebook Page connected.
+                            </div>
+                          )}
                         </div>
+
+                        {/* YouTube Channels */}
+                        {ytChannels.length > 0 && (
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-red-50 text-red-600 border border-red-200">
+                                  <YouTubeIcon className="w-3.5 h-3.5" />
+                                </span>
+                                <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+                                  {ytChannels.length > 1 ? `YouTube Channels (${ytChannels.length})` : "YouTube Channel"}
+                                </span>
+                              </div>
+                              <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                {ytChannels.length} connected
+                              </span>
+                            </div>
+
+                            <div className={`grid gap-3.5 ${ytChannels.length > 1 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"}`}>
+                              {ytChannels.map((ch) => (
+                                <div
+                                  key={ch.channelId}
+                                  className="rounded-2xl bg-surface border border-border-theme p-4 space-y-3.5"
+                                >
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="flex items-start gap-3 min-w-0">
+                                      <SocialPlatformAvatar
+                                        url={ch.profilePictureUrl}
+                                        alt={ch.channelTitle || "YouTube Channel"}
+                                        fallbackIcon={
+                                          <div className="w-11 h-11 rounded-full bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                                            <YouTubeIcon className="w-5 h-5 text-red-600" />
+                                          </div>
+                                        }
+                                      />
+                                      <div className="min-w-0 space-y-0.5">
+                                        <h4 className="text-sm font-bold text-foreground break-words">
+                                          {ch.channelTitle || "YouTube Channel"}
+                                        </h4>
+                                        {ch.customUrl && (
+                                          <p className="text-xs text-text-secondary break-words">
+                                            {ch.customUrl}
+                                          </p>
+                                        )}
+                                        <p className="text-[11px] text-text-secondary break-all">
+                                          ID: {ch.channelId}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
+                                      Connected
+                                    </span>
+                                  </div>
+
+                                  <div className="grid grid-cols-3 gap-2">
+                                    <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                      <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                        Subscribers
+                                      </span>
+                                      <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                        {typeof ch.subscriberCount === "number" ? formatFollowers(ch.subscriberCount) : "—"}
+                                      </span>
+                                    </div>
+                                    <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                      <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                        Videos
+                                      </span>
+                                      <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                        {typeof ch.videoCount === "number" ? formatFollowers(ch.videoCount) : "—"}
+                                      </span>
+                                    </div>
+                                    <div className="p-2.5 rounded-xl bg-surface-muted/50 border border-border-theme">
+                                      <span className="block text-[10px] text-text-secondary font-medium uppercase tracking-wider">
+                                        Total Views
+                                      </span>
+                                      <span className="text-sm font-bold text-foreground mt-0.5 block">
+                                        {typeof ch.viewCount === "number" ? formatFollowers(ch.viewCount) : "—"}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {Array.isArray(ch.recentVideos) && ch.recentVideos.length > 0 && (
+                                    <div className="space-y-2 pt-1">
+                                      <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
+                                        Recent Videos ({ch.recentVideos.length})
+                                      </p>
+                                      <div className="space-y-2">
+                                        {ch.recentVideos.map((vid) => (
+                                          <div
+                                            key={vid.videoId}
+                                            className="flex items-start gap-2.5 rounded-xl border border-border-theme bg-surface-muted/30 p-2"
+                                          >
+                                            <div className="w-20 h-12 rounded overflow-hidden shrink-0">
+                                              <SocialPlatformAvatar
+                                                url={vid.thumbnailUrl}
+                                                alt={vid.title || "Video thumbnail"}
+                                                className="w-20 h-12 rounded object-cover border border-border-theme shrink-0 bg-surface-muted"
+                                                fallbackIcon={
+                                                  <div className="w-20 h-12 rounded bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                                                    <YouTubeIcon className="w-5 h-5 text-red-600" />
+                                                  </div>
+                                                }
+                                              />
+                                            </div>
+                                            <div className="min-w-0 flex-1 space-y-1">
+                                              {vid.videoId ? (
+                                                <a
+                                                  href={`https://www.youtube.com/watch?v=${encodeURIComponent(vid.videoId)}`}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className="text-xs font-semibold text-foreground hover:text-red-600 break-words block"
+                                                >
+                                                  {vid.title || "Untitled Video"}
+                                                </a>
+                                              ) : (
+                                                <p className="text-xs font-semibold text-foreground break-words">
+                                                  {vid.title || "Untitled Video"}
+                                                </p>
+                                              )}
+                                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-text-secondary">
+                                                {typeof vid.viewCount === "number" && (
+                                                  <span>{formatFollowers(vid.viewCount)} views</span>
+                                                )}
+                                                {typeof vid.likeCount === "number" && (
+                                                  <span>{formatFollowers(vid.likeCount)} likes</span>
+                                                )}
+                                                {typeof vid.commentCount === "number" && (
+                                                  <span>{formatFollowers(vid.commentCount)} comments</span>
+                                                )}
+                                                {(() => {
+                                                  const pubDate = vid.publishedAt ? new Date(vid.publishedAt) : null;
+                                                  return pubDate && !Number.isNaN(pubDate.getTime()) ? (
+                                                    <span>{pubDate.toLocaleDateString()}</span>
+                                                  ) : null;
+                                                })()}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {ch.lastSyncedAt && (
+                                    <div className="pt-2.5 border-t border-border-theme flex items-center gap-1.5 text-[11px] text-text-secondary">
+                                      <ClockIcon className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Last synced: {formatSyncDateWithTime(ch.lastSyncedAt)}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
 
                   {/* Additional Social Links (non-duplicated channels) */}
-                  {(activeSocialLinks.length > 0 || (!igPresence && !fbPresence)) && (
+                  {(activeSocialLinks.length > 0 || (!igPresence && !fbPresence && ytChannels.length === 0)) && (
                     <div className="bg-surface-muted/30 border border-border-theme rounded-2xl p-5 space-y-3">
                       <h3 className="text-xs font-bold text-text-secondary uppercase tracking-wider">
-                        {igPresence || fbPresence ? "Other Channels & Links" : "Connected Channels & Socials"}
+                        {igPresence || fbPresence || ytChannels.length > 0 ? "Other Channels & Links" : "Connected Channels & Socials"}
                       </h3>
                       {activeSocialLinks.length > 0 ? (
                         <div className="flex items-center gap-2.5 flex-wrap">

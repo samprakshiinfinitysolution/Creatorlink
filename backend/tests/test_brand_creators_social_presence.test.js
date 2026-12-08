@@ -164,7 +164,13 @@ test("Brand Side Social Presence & Saved Creators Verification Suite", async (t)
             activeInstagram: null,
             activeFacebook: null
         }));
-        assert.deepStrictEqual(noSocial.socialPresence, { instagram: null, facebook: null });
+        assert.deepStrictEqual(noSocial.socialPresence, {
+            instagram: null,
+            facebook: null,
+            facebookPages: [],
+            youtube: null,
+            youtubeChannels: []
+        });
         assert.strictEqual(noSocial.followerCount, null);
 
         const igUnavailable = formatBrandCreatorRecord(baseCreator({
@@ -256,14 +262,15 @@ test("Brand Side Social Presence & Saved Creators Verification Suite", async (t)
 
         assert.ok(igLookup);
         assert.ok(fbLookup);
-        // Active selected Facebook Page: excludes DISCONNECTED, newest updatedAt first, limit 1, safe projection
+        // Active Facebook Pages: excludes DISCONNECTED, returns all connected pages (no $limit: 1), safe projection
         const fbProject = fbLookup.$lookup.pipeline.find((p) => p.$project).$project;
         assert.strictEqual(fbProject.encryptedPageAccessToken, undefined);
         assert.strictEqual(fbProject.encryptedUserAccessToken, undefined);
         assert.strictEqual(fbProject.disconnectionReason, undefined);
         assert.strictEqual(fbProject.followersCount, 1);
         assert.strictEqual(fbProject.fanCount, 1);
-        assert.ok(fbLookup.$lookup.pipeline.some((p) => p.$limit === 1));
+        assert.strictEqual(fbProject.pageId, 1);
+        assert.strictEqual(fbLookup.$lookup.pipeline.some((p) => p.$limit === 1), false);
     });
 
     await t.test("11 & 12. Saved Creators fixes $$creatorAuthId lookup variables, enforces isPublic, and matches Detail output", async () => {
@@ -461,5 +468,156 @@ test("Brand Side Social Presence & Saved Creators Verification Suite", async (t)
         assert.strictEqual(savedRes.creators[0].minPrice, 8500);
         assert.strictEqual(savedRes.creators[0].rating, 4.8);
         assert.strictEqual(savedRes.creators[0].reviewCount, 7);
+    });
+
+    await t.test("8. Multiple connected Facebook Pages are all returned in socialPresence.facebookPages without $limit: 1", async () => {
+        const stages = buildCreatorEnrichmentStages();
+        const fbLookup = stages.find((s) => s.$lookup?.as === "facebookAccounts");
+        assert.ok(fbLookup);
+        assert.strictEqual(
+            fbLookup.$lookup.pipeline.some((stage) => "$limit" in stage),
+            false,
+            "facebookAccounts lookup must not limit to 1 Page"
+        );
+
+        const rawDoc = baseCreator({
+            facebookAccounts: [
+                {
+                    pageId: "535958702941804",
+                    pageName: "Infinity Solution",
+                    category: "Social media agency",
+                    pageUrl: "https://www.facebook.com/535958702941804",
+                    profilePictureUrl: "https://cdn.example.com/inf.jpg",
+                    followersCount: 1200,
+                    fanCount: 950,
+                    status: "CONNECTED",
+                    lastSyncedAt: new Date("2026-12-07T08:00:00Z")
+                },
+                {
+                    pageId: "593170931110540",
+                    pageName: "रघुवीर पटेल मित्र मंडल",
+                    category: "Community",
+                    pageUrl: "https://www.facebook.com/593170931110540",
+                    profilePictureUrl: "https://cdn.example.com/raghuveer.jpg",
+                    followersCount: 5400,
+                    fanCount: 5100,
+                    status: "CONNECTED",
+                    lastSyncedAt: new Date("2026-12-07T08:05:00Z")
+                }
+            ]
+        });
+
+        CreatorProfile.aggregate = async () => [rawDoc];
+        const creator = await getDiscoverCreatorByIdService(rawDoc._id.toString());
+
+        assert.strictEqual(creator.socialPresence.facebookPages.length, 2);
+        assert.strictEqual(creator.socialPresence.facebookPages[0].pageId, "535958702941804");
+        assert.strictEqual(creator.socialPresence.facebookPages[0].pageName, "Infinity Solution");
+        assert.strictEqual(creator.socialPresence.facebookPages[1].pageId, "593170931110540");
+        assert.strictEqual(creator.socialPresence.facebookPages[1].pageName, "रघुवीर पटेल मित्र मंडल");
+        assert.strictEqual(creator.socialPresence.facebook.pageId, "535958702941804");
+        assert.strictEqual(creator.facebookAccounts, undefined);
+    });
+
+    await t.test("15. YouTube Social Presence returns connected channels, sanitizes recentVideos, and strips sensitive fields", async () => {
+        const rawDoc = baseCreator({
+            youtubeAccounts: [
+                {
+                    _id: new mongoose.Types.ObjectId(),
+                    connection: new mongoose.Types.ObjectId(),
+                    channelId: "UC_PRIMARY",
+                    channelTitle: "Primary Tech",
+                    customUrl: "@primarytech",
+                    profilePictureUrl: "https://yt.example.com/p1.jpg",
+                    subscriberCount: 50000,
+                    videoCount: 120,
+                    viewCount: 1500000,
+                    status: "CONNECTED",
+                    encryptedAccessToken: { iv: "1", content: "2", tag: "3" },
+                    encryptedRefreshToken: { iv: "4", content: "5", tag: "6" },
+                    accessToken: "raw-access",
+                    refreshToken: "raw-refresh",
+                    disconnectionReason: "none",
+                    syncVersion: 3,
+                    needsProfileSync: false,
+                    lastSyncError: "err",
+                    recentVideos: [
+                        {
+                            _id: new mongoose.Types.ObjectId(),
+                            videoId: "vid1",
+                            title: "Review 1",
+                            thumbnailUrl: "https://yt.example.com/v1.jpg",
+                            publishedAt: new Date("2026-12-01T00:00:00Z"),
+                            viewCount: 12000,
+                            likeCount: 800,
+                            commentCount: 45,
+                            internalNote: "secret"
+                        }
+                    ],
+                    lastSyncedAt: new Date("2026-12-08T00:00:00Z"),
+                    updatedAt: new Date("2026-12-08T00:00:00Z")
+                },
+                {
+                    channelId: "UC_SECOND",
+                    channelTitle: "Second Vlog",
+                    status: "CONNECTED",
+                    subscriberCount: 10000,
+                    videoCount: 20,
+                    viewCount: 100000,
+                    recentVideos: []
+                },
+                {
+                    channelId: "UC_DISC",
+                    channelTitle: "Disconnected Channel",
+                    status: "DISCONNECTED"
+                },
+                {
+                    channelId: "",
+                    channelTitle: "Invalid Channel",
+                    status: "CONNECTED"
+                }
+            ]
+        });
+
+        const formatted = formatBrandCreatorRecord(rawDoc);
+        assert.strictEqual(formatted.youtubeAccounts, undefined);
+        assert.strictEqual(formatted.socialPresence.youtubeChannels.length, 2);
+        assert.strictEqual(formatted.socialPresence.youtube.channelId, "UC_PRIMARY");
+        assert.strictEqual(formatted.socialPresence.youtubeChannels[1].channelId, "UC_SECOND");
+
+        const primary = formatted.socialPresence.youtube;
+        assert.strictEqual(primary._id, undefined);
+        assert.strictEqual(primary.connection, undefined);
+        assert.strictEqual(primary.encryptedAccessToken, undefined);
+        assert.strictEqual(primary.encryptedRefreshToken, undefined);
+        assert.strictEqual(primary.accessToken, undefined);
+        assert.strictEqual(primary.refreshToken, undefined);
+        assert.strictEqual(primary.disconnectionReason, undefined);
+        assert.strictEqual(primary.syncVersion, undefined);
+        assert.strictEqual(primary.needsProfileSync, undefined);
+        assert.strictEqual(primary.lastSyncError, undefined);
+
+        assert.strictEqual(primary.recentVideos.length, 1);
+        assert.strictEqual(primary.recentVideos[0].videoId, "vid1");
+        assert.strictEqual(primary.recentVideos[0].internalNote, undefined);
+        assert.strictEqual(primary.recentVideos[0]._id, undefined);
+    });
+
+    await t.test("16. buildCreatorEnrichmentStages YouTube lookup filters by creator + CONNECTED and projects public fields only", () => {
+        const stages = buildCreatorEnrichmentStages();
+        const ytLookup = stages.find((s) => s.$lookup?.as === "youtubeAccounts");
+        assert.ok(ytLookup);
+
+        const matchExpr = ytLookup.$lookup.pipeline.find((p) => p.$match)?.$match?.$expr?.$and;
+        assert.ok(Array.isArray(matchExpr));
+        assert.ok(matchExpr.some((c) => JSON.stringify(c) === JSON.stringify({ $eq: ["$status", "CONNECTED"] })));
+
+        const ytProject = ytLookup.$lookup.pipeline.find((p) => p.$project)?.$project;
+        assert.strictEqual(ytProject._id, 0);
+        assert.strictEqual(ytProject.channelId, 1);
+        assert.strictEqual(ytProject.encryptedAccessToken, undefined);
+        assert.strictEqual(ytProject.encryptedRefreshToken, undefined);
+        assert.strictEqual(ytProject.connection, undefined);
+        assert.strictEqual(ytProject.disconnectionReason, undefined);
     });
 });

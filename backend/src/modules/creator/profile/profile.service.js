@@ -2,6 +2,8 @@ import CreatorProfile from "./profile.model.js";
 import Auth from "../../auth/auth.model.js";
 import InstagramAccount from "../instagram/instagram.model.js";
 import FacebookAccount from "../facebook/facebook.model.js";
+import YouTubeConnection from "../youtube/youtubeConnection.model.js";
+import YouTubeAccount from "../youtube/youtube.model.js";
 import FacebookProfile from "../facebook/facebookProfile.model.js";
 import createApiError from "../../../utils/ApiError.js";
 import Portfolio from "../portfolio/portfolio.model.js";
@@ -790,6 +792,47 @@ const completeOnboardingService = async (userId, data = {}) => {
             linkedFacebook?.status === "EXPIRED"
                 ? "Your Facebook connection has expired. Please reconnect your Facebook account before completing onboarding."
                 : "An active connected Facebook account is required before completing onboarding."
+        );
+    }
+
+    const ytConnection = await YouTubeConnection.findOne({
+        creator: userId,
+        status: { $ne: "DISCONNECTED" }
+    }).select("_id status").lean();
+
+    const ytAccount = ytConnection && ytConnection.status === "CONNECTED"
+        ? await YouTubeAccount.findOne({
+              creator: userId,
+              connection: ytConnection._id,
+              status: "CONNECTED",
+              channelId: { $type: "string", $ne: "" }
+          }).select("channelId status connection").lean()
+        : null;
+
+    const hasValidYouTubeConnection = Boolean(
+        ytConnection &&
+        ytConnection.status === "CONNECTED" &&
+        ytAccount &&
+        ytAccount.status === "CONNECTED" &&
+        String(ytAccount.connection) === String(ytConnection._id) &&
+        typeof ytAccount.channelId === "string" &&
+        ytAccount.channelId.trim().length > 0
+    );
+
+    if (!hasValidYouTubeConnection) {
+        const hasExpiredChannel = ytConnection?.status === "CONNECTED"
+            ? Boolean(await YouTubeAccount.exists({
+                  creator: userId,
+                  connection: ytConnection._id,
+                  status: "EXPIRED"
+              }))
+            : false;
+        const isYouTubeExpired = ytConnection?.status === "EXPIRED" || hasExpiredChannel;
+        throw createApiError(
+            400,
+            isYouTubeExpired
+                ? "Your YouTube connection has expired. Please reconnect your YouTube channel before completing onboarding."
+                : "An active connected YouTube channel is required before completing onboarding."
         );
     }
 

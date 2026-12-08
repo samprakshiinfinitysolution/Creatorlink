@@ -126,8 +126,8 @@ function FilterDropdown({
           role="listbox"
           className="
             absolute left-0 top-[calc(100%+8px)] z-50 w-full min-w-full sm:min-w-[210px]
-            rounded-[18px] sm:rounded-[20px] border border-border-theme bg-surface p-1.5
-            shadow-[0_18px_45px_rgba(0,0,0,0.12)] backdrop-blur-xl
+            rounded-[18px] sm:rounded-[20px] border border-border-theme bg-white p-1.5
+            shadow-[0_18px_45px_rgba(0,0,0,0.12)]
             dark:bg-[#1c1c1c] dark:shadow-[0_18px_45px_rgba(0,0,0,0.6)]
             animate-in fade-in zoom-in-95 duration-150
           "
@@ -282,6 +282,7 @@ export default function CreatorDiscovery() {
           delay={100}
           className="
             grid grid-cols-1 gap-2.5
+            relative z-30
             sm:grid-cols-2 sm:gap-3
             lg:grid-cols-[1fr_1fr_1fr_1fr_auto]
             lg:items-stretch lg:gap-3

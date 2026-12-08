@@ -7,6 +7,7 @@ import Portfolio from "../../creator/portfolio/portfolio.model.js";
 import Review from "../../reviews/reviews.model.js";
 import InstagramAccount from "../../creator/instagram/instagram.model.js";
 import FacebookAccount from "../../creator/facebook/facebook.model.js";
+import YouTubeAccount from "../../creator/youtube/youtube.model.js";
 import createApiError from "../../../utils/ApiError.js";
 import {
     getPagination,
@@ -66,6 +67,7 @@ const sanitizeFacebookSocialPresence = (fbAccount) => {
     const rawFanCount = toNonNegativeMetric(fbAccount.fanCount);
 
     return {
+        pageId: typeof fbAccount.pageId === "string" ? fbAccount.pageId.trim() : "",
         pageName: typeof fbAccount.pageName === "string" ? fbAccount.pageName.trim() : "",
         username: typeof fbAccount.username === "string" ? fbAccount.username.trim() : "",
         profilePictureUrl: typeof fbAccount.profilePictureUrl === "string" ? fbAccount.profilePictureUrl.trim() : "",
@@ -78,6 +80,43 @@ const sanitizeFacebookSocialPresence = (fbAccount) => {
     };
 };
 
+const sanitizeYouTubeRecentVideo = (vid) => {
+    if (!vid || typeof vid !== "object" || !vid.videoId) return null;
+    return {
+        videoId: vid.videoId,
+        title: typeof vid.title === "string" ? vid.title : "",
+        thumbnailUrl: typeof vid.thumbnailUrl === "string" ? vid.thumbnailUrl : "",
+        publishedAt: vid.publishedAt || null,
+        viewCount: toNonNegativeMetric(vid.viewCount),
+        likeCount: toNonNegativeMetric(vid.likeCount),
+        commentCount: toNonNegativeMetric(vid.commentCount)
+    };
+};
+
+const sanitizeYouTubeSocialPresence = (yt) => {
+    if (!yt || typeof yt !== "object" || yt.status !== "CONNECTED" || !yt.channelId) {
+        return null;
+    }
+
+    const recentVideos = Array.isArray(yt.recentVideos)
+        ? yt.recentVideos.slice(0, 10).map(sanitizeYouTubeRecentVideo).filter(Boolean)
+        : [];
+
+    return {
+        channelId: yt.channelId,
+        channelTitle: typeof yt.channelTitle === "string" ? yt.channelTitle : "",
+        customUrl: typeof yt.customUrl === "string" ? yt.customUrl : "",
+        profilePictureUrl: typeof yt.profilePictureUrl === "string" ? yt.profilePictureUrl : "",
+        subscriberCount: toNonNegativeMetric(yt.subscriberCount),
+        videoCount: toNonNegativeMetric(yt.videoCount),
+        viewCount: toNonNegativeMetric(yt.viewCount),
+        recentVideos,
+        status: yt.status,
+        lastSyncedAt: yt.lastSyncedAt || null,
+        updatedAt: yt.updatedAt || null
+    };
+};
+
 const formatBrandCreatorRecord = (creator) => {
     if (!creator || typeof creator !== "object") {
         return creator;
@@ -86,13 +125,25 @@ const formatBrandCreatorRecord = (creator) => {
     const {
         activeInstagram,
         activeFacebook,
+        facebookAccounts,
+        youtubeAccounts,
         instagramSyncVersion,
         facebookSyncVersion: _fbSyncVer,
         ...publicFields
     } = creator;
 
     const instagram = sanitizeInstagramSocialPresence(activeInstagram);
-    const facebook = sanitizeFacebookSocialPresence(activeFacebook);
+    const rawFacebookPages = Array.isArray(facebookAccounts) && facebookAccounts.length > 0
+        ? facebookAccounts
+        : activeFacebook
+        ? [activeFacebook]
+        : [];
+    const facebookPages = rawFacebookPages.map(sanitizeFacebookSocialPresence).filter(Boolean);
+    const facebook = facebookPages[0] || sanitizeFacebookSocialPresence(activeFacebook);
+    const youtubeChannels = (Array.isArray(youtubeAccounts) ? youtubeAccounts : [])
+        .map(sanitizeYouTubeSocialPresence)
+        .filter(Boolean);
+    const youtube = youtubeChannels[0] || null;
 
     let resolvedFollowerCount = toNonNegativeMetric(publicFields.followerCount);
     let resolvedEngagementRate = toNonNegativeMetric(publicFields.engagementRate);
@@ -116,7 +167,10 @@ const formatBrandCreatorRecord = (creator) => {
         engagementRate: resolvedEngagementRate,
         socialPresence: {
             instagram,
-            facebook
+            facebook,
+            facebookPages,
+            youtube,
+            youtubeChannels
         }
     };
 };
@@ -239,6 +293,42 @@ const buildCreatorEnrichmentStages = () => [
     },
     {
         $lookup: {
+            from: YouTubeAccount.collection.name,
+            let: { creatorAuthId: "$user._id" },
+            pipeline: [
+                {
+                    $match: {
+                        $expr: {
+                            $and: [
+                                { $eq: ["$creator", "$$creatorAuthId"] },
+                                { $eq: ["$status", "CONNECTED"] }
+                            ]
+                        }
+                    }
+                },
+                { $sort: { createdAt: 1 } },
+                {
+                    $project: {
+                        _id: 0,
+                        channelId: 1,
+                        channelTitle: 1,
+                        customUrl: 1,
+                        profilePictureUrl: 1,
+                        subscriberCount: 1,
+                        videoCount: 1,
+                        viewCount: 1,
+                        recentVideos: 1,
+                        status: 1,
+                        lastSyncedAt: 1,
+                        updatedAt: 1
+                    }
+                }
+            ],
+            as: "youtubeAccounts"
+        }
+    },
+    {
+        $lookup: {
             from: FacebookAccount.collection.name,
             let: { creatorAuthId: "$user._id" },
             pipeline: [
@@ -252,11 +342,11 @@ const buildCreatorEnrichmentStages = () => [
                         }
                     }
                 },
-                { $sort: { updatedAt: -1 } },
-                { $limit: 1 },
+                { $sort: { status: 1, createdAt: 1 } },
                 {
                     $project: {
                         _id: 0,
+                        pageId: 1,
                         pageName: 1,
                         username: 1,
                         category: 1,
@@ -336,7 +426,9 @@ const PUBLIC_CREATOR_PROJECT_STAGE = {
         reviewCount: 1,
         minPrice: 1,
         activeInstagram: 1,
-        activeFacebook: 1
+        activeFacebook: 1,
+        facebookAccounts: 1,
+        youtubeAccounts: 1
     }
 };
 
@@ -441,6 +533,8 @@ const getDiscoverCreatorsService = async (query = {}) => {
             platformOrConditions.push({ activeInstagram: { $ne: null } });
         } else if (plat === "facebook") {
             platformOrConditions.push({ activeFacebook: { $ne: null } });
+        } else if (plat === "youtube") {
+            platformOrConditions.push({ "youtubeAccounts.0": { $exists: true } });
         }
 
         // Only query socialLinks if the platform key exists in CreatorProfile schema

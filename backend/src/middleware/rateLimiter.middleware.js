@@ -119,4 +119,47 @@ export const resendOtpLimiter = rateLimit({
     }
 });
 
+// Rate limiter for authenticated social OAuth initiation & protected social operations: 30 requests per 15 minutes per user
+export const socialOAuthLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    limit: 30,                 // Maximum 30 requests per window
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+        // Authenticated user ID is populated by upstream authenticateUser middleware
+        return req.user?.userId ? String(req.user.userId) : "unauthenticated";
+    },
+    handler: (req, res, next, options) => {
+        return res.status(options.statusCode).json({
+            success: false,
+            statusCode: 429,
+            message: "Too many social account requests. Please try again after 15 minutes.",
+            data: null
+        });
+    },
+    validate: {
+        keyGeneratorIpFallback: false,
+        xForwardedForHeader: false
+    }
+});
+
+// Rate limiter for public social OAuth callback endpoints: 60 requests per 15 minutes per IP
+export const socialCallbackLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    limit: 60,                 // Maximum 60 requests per window
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (req, res, next, options) => {
+        return res.status(options.statusCode).json({
+            success: false,
+            statusCode: 429,
+            message: "Too many OAuth callback requests. Please try again after 15 minutes.",
+            data: null
+        });
+    },
+    validate: {
+        xForwardedForHeader: false
+    }
+});
+
 export default changePasswordLimiter;

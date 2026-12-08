@@ -17,6 +17,7 @@ import { uploadSingleImageApi } from "@/lib/upload";
 import axiosInstance from "@/lib/axios";
 import ProfileVerificationStatusCard from "@/components/common/ProfileVerificationStatusCard";
 import FacebookPageSelectionModal from "@/components/creator/profile/FacebookPageSelectionModal";
+import YouTubeChannelSelectionModal from "@/components/creator/profile/YouTubeChannelSelectionModal";
 
 // =========================================================
 // HELPER FOR INITIALS & DATE
@@ -600,9 +601,10 @@ function CreatorProfileSearchParamsBridge({ onOAuthQuery }) {
 
     const instagramStatus = searchParams.get("instagram");
     const facebookStatus = searchParams.get("facebook");
+    const youtubeStatus = searchParams.get("youtube");
     const requestedTab = searchParams.get("tab");
 
-    if (!instagramStatus && !facebookStatus && requestedTab !== "social") {
+    if (!instagramStatus && !facebookStatus && !youtubeStatus && requestedTab !== "social") {
       return;
     }
 
@@ -613,8 +615,10 @@ function CreatorProfileSearchParamsBridge({ onOAuthQuery }) {
     onOAuthQuery({
       instagramStatus,
       facebookStatus,
+      youtubeStatus,
       requestedTab,
       username: searchParams.get("username"),
+      channelTitle: searchParams.get("channelTitle"),
       message: searchParams.get("message"),
       ticket: searchParams.get("ticket"),
       connected: searchParams.get("connected"),
@@ -624,6 +628,8 @@ function CreatorProfileSearchParamsBridge({ onOAuthQuery }) {
     const params = new URLSearchParams(searchParams.toString());
     params.delete("instagram");
     params.delete("facebook");
+    params.delete("youtube");
+    params.delete("channelTitle");
     params.delete("username");
     params.delete("connected");
     params.delete("failed");
@@ -938,6 +944,19 @@ export default function CreatorProfile() {
   const [isSelectingFbPage, setIsSelectingFbPage] = useState(false);
   const [fbSelectionError, setFbSelectionError] = useState(null);
 
+  // YouTube connection & channels state
+  const [youtubeConnection, setYoutubeConnection] = useState(null);
+  const [youtubeChannels, setYoutubeChannels] = useState([]);
+  const [isLoadingYouTube, setIsLoadingYouTube] = useState(true);
+  const [isConnectingYouTube, setIsConnectingYouTube] = useState(false);
+  const [isRefreshingYouTube, setIsRefreshingYouTube] = useState(false);
+  const [refreshingYtChannelId, setRefreshingYtChannelId] = useState(null);
+  const [disconnectingYtChannelId, setDisconnectingYtChannelId] = useState(null);
+  const [isDisconnectingYtConnection, setIsDisconnectingYtConnection] = useState(false);
+  const [youtubeFeedback, setYoutubeFeedback] = useState(null);
+  const [youtubeFetchError, setYoutubeFetchError] = useState(null);
+  const [isYouTubeSelectionModalOpen, setIsYouTubeSelectionModalOpen] = useState(false);
+
   const fileInputRef = useRef(null);
 
   const dispatch = useDispatch();
@@ -1007,14 +1026,39 @@ export default function CreatorProfile() {
       });
   }, []);
 
+  const fetchConnectedYouTubeAccount = useCallback(() => {
+    setIsLoadingYouTube(true);
+    setYoutubeFetchError(null);
+    return axiosInstance
+      .get("/creator/youtube/account")
+      .then((res) => {
+        const data = res.data?.data || {};
+        const conn = data.connection || null;
+        const channels = Array.isArray(data.channels) ? data.channels : [];
+        setYoutubeConnection(conn);
+        setYoutubeChannels(channels);
+        return { connection: conn, channels };
+      })
+      .catch((err) => {
+        setYoutubeFetchError(
+          err?.response?.data?.message || "Unable to load YouTube account status. Please try again."
+        );
+        return null;
+      })
+      .finally(() => {
+        setIsLoadingYouTube(false);
+      });
+  }, []);
+
   useEffect(() => {
     fetchConnectedInstagramAccount();
     fetchConnectedFacebookAccount();
-  }, [fetchConnectedInstagramAccount, fetchConnectedFacebookAccount]);
+    fetchConnectedYouTubeAccount();
+  }, [fetchConnectedInstagramAccount, fetchConnectedFacebookAccount, fetchConnectedYouTubeAccount]);
 
   // Handle OAuth callback query parameters returning to Profile -> Social Presence
   const handleOAuthQuery = useCallback(
-    ({ instagramStatus, facebookStatus, requestedTab, username, message, ticket, connected, failed }) => {
+    ({ instagramStatus, facebookStatus, youtubeStatus, requestedTab, username, channelTitle, message, ticket, connected, failed }) => {
       setIsEditing(false);
       setActiveTab("social");
 
@@ -1176,12 +1220,149 @@ export default function CreatorProfile() {
         }
       }
 
+      if (youtubeStatus) {
+        if (youtubeStatus === "connected") {
+          fetchConnectedYouTubeAccount();
+          dispatch(getCreatorProfile());
+          setYoutubeFeedback({
+            type: "success",
+            message: channelTitle?.trim()
+              ? `YouTube channel "${channelTitle.trim()}" connected successfully!`
+              : "YouTube channel connected successfully!",
+          });
+        } else if (youtubeStatus === "multiple_channels") {
+          setIsYouTubeSelectionModalOpen(true);
+        } else if (youtubeStatus === "cancelled") {
+          setYoutubeFeedback({
+            type: "warning",
+            message: "YouTube authorization was cancelled.",
+          });
+        } else if (youtubeStatus === "error") {
+          setYoutubeFeedback({
+            type: "error",
+            message: message?.trim() || "YouTube authorization failed. Please try again.",
+          });
+        }
+      }
+
       if (requestedTab === "social") {
         setActiveTab("social");
       }
     },
-    [dispatch, fetchConnectedInstagramAccount, fetchConnectedFacebookAccount]
+    [dispatch, fetchConnectedInstagramAccount, fetchConnectedFacebookAccount, fetchConnectedYouTubeAccount]
   );
+
+  // YouTube OAuth, sync & disconnect handlers
+  const handleConnectYouTube = async () => {
+    setIsConnectingYouTube(true);
+    setYoutubeFeedback(null);
+    try {
+      const res = await axiosInstance.get("/creator/youtube/connect?origin=profile");
+      const authUrl = res.data?.data?.authUrl;
+      if (!authUrl || typeof authUrl !== "string") {
+        throw new Error("Authorization URL was not returned by server.");
+      }
+      window.location.href = authUrl;
+    } catch (err) {
+      setYoutubeFeedback({
+        type: "error",
+        message: err?.response?.data?.message || err?.message || "Failed to initiate YouTube connection.",
+      });
+      setIsConnectingYouTube(false);
+    }
+  };
+
+  const handleRefreshYouTubeAll = async () => {
+    setIsRefreshingYouTube(true);
+    setYoutubeFeedback(null);
+    try {
+      await axiosInstance.post("/creator/youtube/refresh");
+      await fetchConnectedYouTubeAccount();
+      setYoutubeFeedback({
+        type: "success",
+        message: "YouTube channel metrics refreshed successfully.",
+      });
+    } catch (err) {
+      setYoutubeFeedback({
+        type: "error",
+        message: err?.response?.data?.message || "Failed to refresh YouTube metrics.",
+      });
+    } finally {
+      setIsRefreshingYouTube(false);
+    }
+  };
+
+  const handleRefreshYouTubeChannel = async (channelId) => {
+    setRefreshingYtChannelId(channelId);
+    setYoutubeFeedback(null);
+    try {
+      await axiosInstance.post(`/creator/youtube/channels/${encodeURIComponent(channelId)}/refresh`);
+      await fetchConnectedYouTubeAccount();
+      setYoutubeFeedback({
+        type: "success",
+        message: "YouTube channel refreshed successfully.",
+      });
+    } catch (err) {
+      setYoutubeFeedback({
+        type: "error",
+        message: err?.response?.data?.message || "Failed to refresh YouTube channel.",
+      });
+    } finally {
+      setRefreshingYtChannelId(null);
+    }
+  };
+
+  const handleDisconnectYouTubeChannel = async (channelId, title) => {
+    if (!window.confirm(`Disconnect YouTube channel "${title || channelId}" from CreatorLink?`)) {
+      return;
+    }
+    setDisconnectingYtChannelId(channelId);
+    setYoutubeFeedback(null);
+    try {
+      await axiosInstance.delete(`/creator/youtube/channels/${encodeURIComponent(channelId)}`);
+      await fetchConnectedYouTubeAccount();
+      dispatch(getCreatorProfile());
+      setYoutubeFeedback({
+        type: "info",
+        message: `Disconnected YouTube channel "${title || channelId}".`,
+      });
+    } catch (err) {
+      setYoutubeFeedback({
+        type: "error",
+        message: err?.response?.data?.message || "Failed to disconnect YouTube channel.",
+      });
+    } finally {
+      setDisconnectingYtChannelId(null);
+    }
+  };
+
+  const handleDisconnectYouTubeConnection = async () => {
+    if (
+      !window.confirm(
+        "Disconnect your Google/YouTube connection? This will disconnect all linked YouTube channels and revoke access."
+      )
+    ) {
+      return;
+    }
+    setIsDisconnectingYtConnection(true);
+    setYoutubeFeedback(null);
+    try {
+      await axiosInstance.delete("/creator/youtube/connection");
+      await fetchConnectedYouTubeAccount();
+      dispatch(getCreatorProfile());
+      setYoutubeFeedback({
+        type: "info",
+        message: "Google/YouTube connection disconnected.",
+      });
+    } catch (err) {
+      setYoutubeFeedback({
+        type: "error",
+        message: err?.response?.data?.message || "Failed to disconnect Google/YouTube connection.",
+      });
+    } finally {
+      setIsDisconnectingYtConnection(false);
+    }
+  };
 
   // Instagram OAuth, sync, disconnect & selection handlers
   const handleConnectInstagram = async () => {
@@ -3691,6 +3872,308 @@ export default function CreatorProfile() {
                 </section>
               )}
 
+              {/* YouTube Integration Card */}
+              {!isEditing && (
+                <section className="rounded-2xl border border-border-theme bg-surface p-5 sm:p-6 shadow-xs space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                        </svg>
+                      </div>
+                      <div>
+                        <h3 className="text-base font-semibold text-foreground">YouTube</h3>
+                        <p className="text-xs text-muted">
+                          Connect your YouTube channels to showcase subscribers, views, and recent videos
+                        </p>
+                      </div>
+                    </div>
+
+                    {isLoadingYouTube ? (
+                      <span className="h-6 w-24 rounded-full bg-surface-muted animate-pulse" />
+                    ) : youtubeFetchError ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
+                        Error
+                      </span>
+                    ) : (() => {
+                      const hasConnectedYt = youtubeChannels.some((c) => c.status === "CONNECTED");
+                      const hasExpiredYt =
+                        youtubeChannels.some((c) => c.status === "EXPIRED") ||
+                        (!hasConnectedYt && youtubeConnection?.status === "EXPIRED");
+
+                      if (hasConnectedYt && hasExpiredYt) {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            Partially Connected
+                          </span>
+                        );
+                      }
+                      if (hasConnectedYt) {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Connected
+                          </span>
+                        );
+                      }
+                      if (hasExpiredYt) {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            Expired
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-surface-muted text-muted border border-border-theme">
+                          Not Connected
+                        </span>
+                      );
+                    })()}
+                  </div>
+
+                  {youtubeFeedback && (
+                    <div
+                      className={`text-xs p-3 rounded-xl flex items-center justify-between gap-2 border ${
+                        youtubeFeedback.type === "success"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : youtubeFeedback.type === "warning"
+                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                          : youtubeFeedback.type === "info"
+                          ? "bg-blue-50 text-blue-700 border-blue-200"
+                          : "bg-red-50 text-red-700 border-red-200"
+                      }`}
+                    >
+                      <span>{youtubeFeedback.message}</span>
+                      <button
+                        type="button"
+                        onClick={() => setYoutubeFeedback(null)}
+                        className="text-xs opacity-60 hover:opacity-100 cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+
+                  {isLoadingYouTube ? (
+                    <div className="h-24 rounded-xl bg-surface-muted animate-pulse" />
+                  ) : youtubeFetchError ? (
+                    <div className="rounded-xl border border-red-200 bg-red-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-xs text-red-700">
+                        <AlertCircleIcon className="w-4 h-4 shrink-0" />
+                        <span>{youtubeFetchError}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={fetchConnectedYouTubeAccount}
+                        className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : youtubeChannels.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border-theme p-5 text-center space-y-3">
+                      <p className="text-sm text-muted">
+                        No YouTube channel is currently connected.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleConnectYouTube}
+                        disabled={isConnectingYouTube}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {isConnectingYouTube ? "Redirecting..." : "Connect YouTube"}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {youtubeChannels.map((ch) => {
+                        const isExpired = ch.status === "EXPIRED";
+                        const isRefreshingThis = refreshingYtChannelId === ch.channelId;
+                        const isDisconnectingThis = disconnectingYtChannelId === ch.channelId;
+
+                        return (
+                          <div
+                            key={ch.channelId}
+                            className="rounded-xl border border-border-theme bg-surface-muted/30 p-4 space-y-4"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="flex items-start gap-3 min-w-0">
+                                <SocialAvatar
+                                  url={ch.profilePictureUrl}
+                                  alt={ch.channelTitle}
+                                  className="w-11 h-11 rounded-full object-cover border border-border-theme shrink-0"
+                                  fallbackIcon={
+                                    <div className="w-11 h-11 rounded-full bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                                      <svg className="w-5 h-5 text-red-600" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                                      </svg>
+                                    </div>
+                                  }
+                                />
+                                <div className="min-w-0 space-y-0.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <h4 className="text-sm font-semibold text-foreground break-words">
+                                      {ch.channelTitle}
+                                    </h4>
+                                    {ch.customUrl && (
+                                      <span className="text-xs text-muted">{ch.customUrl}</span>
+                                    )}
+                                    <span
+                                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                        isExpired
+                                          ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                          : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                      }`}
+                                    >
+                                      {isExpired ? "Expired" : "Active"}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-muted break-all">
+                                    Channel ID: {ch.channelId}
+                                  </p>
+                                  {(ch.lastSyncedAt || ch.updatedAt) && (
+                                    <p className="text-[11px] text-muted flex items-center gap-1">
+                                      <ClockIcon className="w-3 h-3" />
+                                      <span>Last synced: {formatSyncDateWithTime(ch.lastSyncedAt || ch.updatedAt)}</span>
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {!isExpired && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRefreshYouTubeChannel(ch.channelId)}
+                                    disabled={isRefreshingThis || isRefreshingYouTube || isDisconnectingThis}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-theme bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground cursor-pointer disabled:opacity-50"
+                                  >
+                                    <SyncArrowsIcon className={`w-3.5 h-3.5 ${isRefreshingThis ? "animate-spin" : ""}`} />
+                                    <span>{isRefreshingThis ? "Refreshing..." : "Refresh"}</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDisconnectYouTubeChannel(ch.channelId, ch.channelTitle)}
+                                  disabled={isDisconnectingThis || isDisconnectingYtConnection}
+                                  className="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-700 cursor-pointer disabled:opacity-50"
+                                >
+                                  {isDisconnectingThis ? "Disconnecting..." : "Disconnect"}
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Channel Metrics */}
+                            <div className="grid grid-cols-3 gap-2.5">
+                              <div className="rounded-lg bg-surface p-2.5 border border-border-theme">
+                                <p className="text-[11px] text-muted">Subscribers</p>
+                                <p className="text-sm font-bold text-foreground">
+                                  {formatSocialMetricCount(ch.subscriberCount)}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-surface p-2.5 border border-border-theme">
+                                <p className="text-[11px] text-muted">Videos</p>
+                                <p className="text-sm font-bold text-foreground">
+                                  {formatSocialMetricCount(ch.videoCount)}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-surface p-2.5 border border-border-theme">
+                                <p className="text-[11px] text-muted">Total Views</p>
+                                <p className="text-sm font-bold text-foreground">
+                                  {formatSocialMetricCount(ch.viewCount)}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Recent Videos */}
+                            {Array.isArray(ch.recentVideos) && ch.recentVideos.length > 0 && (
+                              <div className="space-y-2">
+                                <p className="text-xs font-semibold text-foreground">
+                                  Recent Videos ({ch.recentVideos.length})
+                                </p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                  {ch.recentVideos.map((vid) => (
+                                    <div
+                                      key={vid.videoId}
+                                      className="flex items-start gap-2.5 rounded-lg border border-border-theme bg-surface p-2"
+                                    >
+                                      <SocialAvatar
+                                        url={vid.thumbnailUrl}
+                                        alt={vid.title || "Video thumbnail"}
+                                        className="w-20 h-12 rounded object-cover shrink-0 border border-border-theme"
+                                        fallbackIcon={
+                                          <div className="w-20 h-12 rounded bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                                            <svg className="w-5 h-5 text-red-600" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                                            </svg>
+                                          </div>
+                                        }
+                                      />
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-xs font-medium text-foreground break-words">
+                                          {vid.title || "Untitled Video"}
+                                        </p>
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-muted">
+                                          {typeof vid.viewCount === "number" && (
+                                            <span>{formatSocialMetricCount(vid.viewCount)} views</span>
+                                          )}
+                                          {vid.publishedAt && (
+                                            <span>{new Date(vid.publishedAt).toLocaleDateString()}</span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {/* Footer Actions */}
+                      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-border-theme">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleConnectYouTube}
+                            disabled={isConnectingYouTube}
+                            className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                          >
+                            {isConnectingYouTube
+                              ? "Redirecting..."
+                              : youtubeConnection?.status === "EXPIRED"
+                              ? "Reconnect YouTube"
+                              : "+ Add YouTube Channel"}
+                          </button>
+                          {youtubeChannels.some((c) => c.status === "CONNECTED") &&
+                            youtubeConnection?.status !== "EXPIRED" && (
+                              <button
+                                type="button"
+                                onClick={handleRefreshYouTubeAll}
+                                disabled={isRefreshingYouTube || isConnectingYouTube}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-theme bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground cursor-pointer disabled:opacity-50"
+                              >
+                                <SyncArrowsIcon className={`w-3.5 h-3.5 ${isRefreshingYouTube ? "animate-spin" : ""}`} />
+                                <span>{isRefreshingYouTube ? "Syncing..." : "Sync All"}</span>
+                              </button>
+                            )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleDisconnectYouTubeConnection}
+                          disabled={isDisconnectingYtConnection}
+                          className="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {isDisconnectingYtConnection ? "Disconnecting..." : "Disconnect Google Account"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+
             </div>
           )}
 
@@ -4697,6 +5180,28 @@ export default function CreatorProfile() {
         isLoading={isLoadingFbPages}
         isSubmitting={isSelectingFbPage}
         error={fbSelectionError}
+      />
+
+      {/* YouTube Multiple-Channel Selection Modal */}
+      <YouTubeChannelSelectionModal
+        isOpen={isYouTubeSelectionModalOpen}
+        onClose={() => {
+          setIsYouTubeSelectionModalOpen(false);
+          setYoutubeFeedback({
+            type: "warning",
+            message: "YouTube channel selection was cancelled. Click 'Connect YouTube' to retry.",
+          });
+        }}
+        onSuccess={(data) => {
+          setIsYouTubeSelectionModalOpen(false);
+          fetchConnectedYouTubeAccount();
+          dispatch(getCreatorProfile());
+          const count = Array.isArray(data?.channels) ? data.channels.length : 1;
+          setYoutubeFeedback({
+            type: "success",
+            message: `${count} YouTube channel${count > 1 ? "s" : ""} connected successfully!`,
+          });
+        }}
       />
 
       {/* Instagram Multiple-Account Selection Modal (if Meta OAuth returns >1 IG account) */}

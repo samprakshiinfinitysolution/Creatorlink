@@ -243,29 +243,12 @@ export default function Hero() {
           will-change: transform;
         }
 
-        /* Responsive Breakpoints - Smooth scaled elevation */
+        /* Responsive Breakpoints - Flatten 3D tilt on tablet/mobile for clean stacked layout */
         @media (max-width: 1023px) {
-          @keyframes autoFloatBrandTablet {
-            0%, 100% {
-              transform: perspective(1000px) rotateX(8deg) rotateY(16deg) rotateZ(-2deg) translateY(0px);
-            }
-            50% {
-              transform: perspective(1000px) rotateX(8deg) rotateY(16deg) rotateZ(-2deg) translateY(-8px);
-            }
-          }
-          @keyframes autoFloatCreatorTablet {
-            0%, 100% {
-              transform: perspective(1000px) rotateX(8deg) rotateY(-16deg) rotateZ(2deg) translateY(0px);
-            }
-            50% {
-              transform: perspective(1000px) rotateX(8deg) rotateY(-16deg) rotateZ(2deg) translateY(-8px);
-            }
-          }
-          .hero-elevated-card-left {
-            animation: autoFloatBrandTablet 5s ease-in-out infinite;
-          }
+          .hero-elevated-card-left,
           .hero-elevated-card-right {
-            animation: autoFloatCreatorTablet 5s ease-in-out infinite 0.75s;
+            transform: none !important;
+            animation: none !important;
           }
         }
 
@@ -362,14 +345,14 @@ export default function Hero() {
         </div>
 
         {/* 3D LIVE COLLABORATION STAGE - Centered, Symmetrical, Reduced Gap & Larger Cards */}
-        <div className="w-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center gap-3 sm:gap-4 lg:gap-3 xl:gap-5 min-h-[440px] hero-perspective-stage">
+        <div className="w-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center gap-6 sm:gap-8 lg:gap-3 xl:gap-5 lg:min-h-[440px] px-1 sm:px-0 hero-perspective-stage">
 
           {/* ============================================================= */}
           {/* LEFT 3D ELEVATED CARD: BRAND (boAt Lifestyle)                 */}
           {/* ============================================================= */}
           <div className="flex-1 max-w-[440px] xl:max-w-[465px] w-full flex justify-center lg:justify-end hero-perspective-stage">
             <div
-              className={`w-full hero-elevated-card-left glass-card-brand rounded-3xl p-6 sm:p-7 border border-white/95 dark:border-white/10 relative text-left transition-shadow duration-300 ${pulseLeft ? "ring-2 ring-blue-500/50" : ""
+              className={`w-full hero-elevated-card-left glass-card-brand rounded-3xl p-4 sm:p-6 lg:p-7 border border-white/95 dark:border-white/10 relative text-left transition-shadow duration-300 ${pulseLeft ? "ring-2 ring-blue-500/50" : ""
                 }`}
             >
               {/* Floating Status Badge */}
@@ -606,7 +589,7 @@ export default function Hero() {
           {/* ============================================================= */}
           <div className="flex-1 max-w-[440px] xl:max-w-[465px] w-full flex justify-center lg:justify-start hero-perspective-stage">
             <div
-              className={`w-full hero-elevated-card-right glass-card-creator rounded-3xl p-6 sm:p-7 text-white border border-white/20 relative text-left transition-shadow duration-300 ${pulseRight ? "ring-2 ring-emerald-500/50" : ""
+              className={`w-full hero-elevated-card-right glass-card-creator rounded-3xl p-4 sm:p-6 lg:p-7 text-white border border-white/20 relative text-left transition-shadow duration-300 ${pulseRight ? "ring-2 ring-emerald-500/50" : ""
                 }`}
             >
               {/* Floating Status Badge */}

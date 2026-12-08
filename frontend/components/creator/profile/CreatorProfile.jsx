@@ -1625,6 +1625,20 @@ export default function CreatorProfile() {
     facebookPages.some((p) => p && p.status === "CONNECTED") ||
     (facebookAccount && facebookAccount.status === "CONNECTED")
   );
+  const primaryYouTubeChannel =
+    youtubeChannels.find((c) => c && c.status === "CONNECTED") ||
+    youtubeChannels.find((c) => c && c.status !== "DISCONNECTED") ||
+    null;
+  const isYouTubeLinked = Boolean(primaryYouTubeChannel);
+  const isYouTubeExpired = Boolean(
+    !youtubeChannels.some((c) => c && c.status === "CONNECTED") &&
+    (youtubeConnection?.status === "EXPIRED" || youtubeChannels.some((c) => c && c.status === "EXPIRED"))
+  );
+  const verifiedYouTubeUrl = primaryYouTubeChannel?.channelId
+    ? primaryYouTubeChannel.customUrl
+      ? `https://youtube.com/${primaryYouTubeChannel.customUrl.replace(/^\/+/, "")}`
+      : `https://youtube.com/channel/${primaryYouTubeChannel.channelId}`
+    : "";
   const isFacebookExpired = Boolean(
     !isFacebookConnected &&
     (facebookPages.some((p) => p && p.status === "EXPIRED") ||
@@ -1789,6 +1803,7 @@ export default function CreatorProfile() {
   const handleSocialChange = (e) => {
     const { name, value } = e.target;
     if (name === "instagram" && isInstagramLinked) return;
+    if (name === "youtube" && isYouTubeLinked) return;
     if (name === "facebook" && isFacebookLinked) return;
     setFormData((prev) => ({
       ...prev,
@@ -2029,7 +2044,9 @@ export default function CreatorProfile() {
           facebook: formData.socialLinks?.facebook ? formData.socialLinks.facebook.trim() : "",
         }),
         twitter: formData.socialLinks?.twitter ? formData.socialLinks.twitter.trim() : "",
-        youtube: formData.socialLinks?.youtube ? formData.socialLinks.youtube.trim() : "",
+        ...(!isYouTubeLinked && {
+          youtube: formData.socialLinks?.youtube ? formData.socialLinks.youtube.trim() : "",
+        }),
         tiktok: formData.socialLinks?.tiktok ? formData.socialLinks.tiktok.trim() : "",
         website: formData.socialLinks?.website ? formData.socialLinks.website.trim() : "",
       },
@@ -3097,7 +3114,7 @@ export default function CreatorProfile() {
                         <span className="text-[11px] uppercase tracking-wider font-semibold text-text-secondary block">
                           Connected Channels
                         </span>
-                        {(websiteUrl || instagramUrl || twitterUrl || youtubeUrl || tiktokUrl || facebookUrl) ? (
+                        {(websiteUrl || instagramUrl || twitterUrl || (isYouTubeLinked ? verifiedYouTubeUrl : youtubeUrl) || tiktokUrl || facebookUrl) ? (
                           <div className="flex flex-wrap gap-2">
                             {websiteUrl && (
                               <a
@@ -3135,15 +3152,15 @@ export default function CreatorProfile() {
                                 <ExternalLinkIcon className="w-3 h-3 opacity-60" />
                               </a>
                             )}
-                            {youtubeUrl && (
+                            {(isYouTubeLinked ? verifiedYouTubeUrl : youtubeUrl) && (
                               <a
-                                href={youtubeUrl.startsWith("http") ? youtubeUrl : `https://youtube.com/@${youtubeUrl.replace(/^@/, "")}`}
+                                href={(isYouTubeLinked ? verifiedYouTubeUrl : youtubeUrl).startsWith("http") ? (isYouTubeLinked ? verifiedYouTubeUrl : youtubeUrl) : `https://youtube.com/@${(isYouTubeLinked ? verifiedYouTubeUrl : youtubeUrl).replace(/^@/, "")}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-muted hover:bg-secondary/10 text-text-secondary hover:text-secondary border border-border-theme hover:border-secondary/30 transition-all text-xs"
                               >
                                 <YoutubeIcon className="w-3.5 h-3.5" />
-                                <span>YouTube</span>
+                                <span>{primaryYouTubeChannel?.channelTitle || "YouTube"}</span>
                                 <ExternalLinkIcon className="w-3 h-3 opacity-60" />
                               </a>
                             )}
@@ -3206,12 +3223,12 @@ export default function CreatorProfile() {
                     {/* ========================================== */}
                     {/* INSTAGRAM CARD */}
                     {/* ========================================== */}
-                    <div className="bg-background/40 dark:bg-[#131318] border border-border-theme rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-2xs">
+                    <div className="bg-white dark:bg-[#131318] border border-border-theme rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-sm">
                       <div className="space-y-5">
                         {/* Card Header */}
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-11 h-11 rounded-xl bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] border border-[#ff2d6c]/20 flex items-center justify-center shrink-0">
+                            <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white flex items-center justify-center shrink-0 shadow-2xs">
                               <InstagramIcon className="w-5 h-5" />
                             </div>
                             <div className="min-w-0">
@@ -3354,31 +3371,52 @@ export default function CreatorProfile() {
                             </div>
 
                             {/* 3-Column Metrics Row */}
-                            <div className="grid grid-cols-3 divide-x divide-border-theme py-1 text-center">
-                              <div className="px-2">
-                                <div className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
-                                  {formatSocialMetricCount(instagramAccount.followersCount)}
+                            <div className="grid grid-cols-3 divide-x divide-gray-200 dark:divide-border-theme py-1">
+                              <div className="flex items-center gap-2.5 pr-2">
+                                <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
+                                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                                  </svg>
                                 </div>
-                                <div className="text-[11px] text-text-secondary font-medium mt-0.5">
-                                  Followers
+                                <div className="min-w-0">
+                                  <div className="text-base sm:text-lg font-bold text-foreground tracking-tight">
+                                    {formatSocialMetricCount(instagramAccount.followersCount)}
+                                  </div>
+                                  <div className="text-[11px] text-text-secondary font-medium">
+                                    Followers
+                                  </div>
                                 </div>
                               </div>
-                              <div className="px-2">
-                                <div className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
-                                  {formatSocialMetricCount(instagramAccount.mediaCount)}
+                              <div className="flex items-center gap-2.5 px-3">
+                                <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
+                                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                  </svg>
                                 </div>
-                                <div className="text-[11px] text-text-secondary font-medium mt-0.5">
-                                  Posts
+                                <div className="min-w-0">
+                                  <div className="text-base sm:text-lg font-bold text-foreground tracking-tight">
+                                    {formatSocialMetricCount(instagramAccount.mediaCount)}
+                                  </div>
+                                  <div className="text-[11px] text-text-secondary font-medium">
+                                    Posts
+                                  </div>
                                 </div>
                               </div>
-                              <div className="px-2">
-                                <div className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
-                                  {typeof instagramAccount.engagementRate === "number"
-                                    ? `${instagramAccount.engagementRate}%`
-                                    : "N/A"}
+                              <div className="flex items-center gap-2.5 pl-3">
+                                <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
+                                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                                  </svg>
                                 </div>
-                                <div className="text-[11px] text-text-secondary font-medium mt-0.5">
-                                  Engagement Rate
+                                <div className="min-w-0">
+                                  <div className="text-base sm:text-lg font-bold text-foreground tracking-tight">
+                                    {typeof instagramAccount.engagementRate === "number"
+                                      ? `${instagramAccount.engagementRate}%`
+                                      : "N/A"}
+                                  </div>
+                                  <div className="text-[11px] text-text-secondary font-medium">
+                                    Engagement Rate
+                                  </div>
                                 </div>
                               </div>
                             </div>
@@ -3388,13 +3426,16 @@ export default function CreatorProfile() {
                               typeof instagramAccount.averageComments === "number") && (
                               <div className="flex flex-wrap items-center gap-2">
                                 {typeof instagramAccount.averageLikes === "number" && (
-                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-surface border border-border-theme text-foreground">
-                                    <HeartIcon className="w-3.5 h-3.5 text-[#ff2d6c]" />
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-surface border border-gray-200 dark:border-border-theme text-gray-900 dark:text-foreground">
+                                    <HeartIcon className="w-3.5 h-3.5 text-gray-900 dark:text-foreground" />
                                     <span>{instagramAccount.averageLikes.toLocaleString()} Avg Likes</span>
                                   </span>
                                 )}
                                 {typeof instagramAccount.averageComments === "number" && (
-                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-surface border border-border-theme text-foreground">
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-surface border border-gray-200 dark:border-border-theme text-gray-900 dark:text-foreground">
+                                    <svg className="w-3.5 h-3.5 text-gray-900 dark:text-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                                    </svg>
                                     <span>{instagramAccount.averageComments.toLocaleString()} Avg Comments</span>
                                   </span>
                                 )}
@@ -3463,7 +3504,7 @@ export default function CreatorProfile() {
                             type="button"
                             onClick={handleConnectInstagram}
                             disabled={isConnectingInstagram || isRefreshingInstagram || isDisconnectingInstagram}
-                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#ff2d6c] hover:bg-[#e0144c] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gray-950 hover:bg-gray-800 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {isConnectingInstagram ? (
                               <>
@@ -3868,309 +3909,342 @@ export default function CreatorProfile() {
                         )}
                       </div>
                     </div>
-                  </div>
-                </section>
-              )}
 
-              {/* YouTube Integration Card */}
-              {!isEditing && (
-                <section className="rounded-2xl border border-border-theme bg-surface p-5 sm:p-6 shadow-xs space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h3 className="text-base font-semibold text-foreground">YouTube</h3>
-                        <p className="text-xs text-muted">
-                          Connect your YouTube channels to showcase subscribers, views, and recent videos
-                        </p>
-                      </div>
-                    </div>
+                    {/* ========================================== */}
+                    {/* YOUTUBE CARD */}
+                    {/* ========================================== */}
+                    <div className="bg-white dark:bg-[#131318] border border-border-theme rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-sm">
+                      <div className="space-y-5">
+                        {/* Card Header */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-11 h-11 rounded-xl bg-red-50 dark:bg-red-950/30 text-[#FF0000] border border-red-100 dark:border-red-900/40 flex items-center justify-center shrink-0">
+                              <YoutubeIcon className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="text-base font-bold text-foreground tracking-tight">
+                                YouTube
+                              </h3>
+                              <p className="text-xs text-text-secondary">
+                                Professional Account
+                              </p>
+                            </div>
+                          </div>
 
-                    {isLoadingYouTube ? (
-                      <span className="h-6 w-24 rounded-full bg-surface-muted animate-pulse" />
-                    ) : youtubeFetchError ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
-                        Error
-                      </span>
-                    ) : (() => {
-                      const hasConnectedYt = youtubeChannels.some((c) => c.status === "CONNECTED");
-                      const hasExpiredYt =
-                        youtubeChannels.some((c) => c.status === "EXPIRED") ||
-                        (!hasConnectedYt && youtubeConnection?.status === "EXPIRED");
+                          {isLoadingYouTube ? (
+                            <span className="h-6 w-24 rounded-full bg-surface-muted animate-pulse shrink-0" />
+                          ) : youtubeFetchError ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200 shrink-0">
+                              Error
+                            </span>
+                          ) : (() => {
+                            const hasConnectedYt = youtubeChannels.some((c) => c.status === "CONNECTED");
+                            const hasExpiredYt =
+                              youtubeChannels.some((c) => c.status === "EXPIRED") ||
+                              (!hasConnectedYt && youtubeConnection?.status === "EXPIRED");
 
-                      if (hasConnectedYt && hasExpiredYt) {
-                        return (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                            Partially Connected
-                          </span>
-                        );
-                      }
-                      if (hasConnectedYt) {
-                        return (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Connected
-                          </span>
-                        );
-                      }
-                      if (hasExpiredYt) {
-                        return (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                            Expired
-                          </span>
-                        );
-                      }
-                      return (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-surface-muted text-muted border border-border-theme">
-                          Not Connected
-                        </span>
-                      );
-                    })()}
-                  </div>
+                            if (hasConnectedYt && hasExpiredYt) {
+                              return (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                                  Partially Connected
+                                </span>
+                              );
+                            }
+                            if (hasConnectedYt) {
+                              return (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                  Connected
+                                </span>
+                              );
+                            }
+                            if (hasExpiredYt) {
+                              return (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                                  Expired
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-surface-muted text-text-secondary border border-border-theme shrink-0">
+                                Not Connected
+                              </span>
+                            );
+                          })()}
+                        </div>
 
-                  {youtubeFeedback && (
-                    <div
-                      className={`text-xs p-3 rounded-xl flex items-center justify-between gap-2 border ${
-                        youtubeFeedback.type === "success"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : youtubeFeedback.type === "warning"
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : youtubeFeedback.type === "info"
-                          ? "bg-blue-50 text-blue-700 border-blue-200"
-                          : "bg-red-50 text-red-700 border-red-200"
-                      }`}
-                    >
-                      <span>{youtubeFeedback.message}</span>
-                      <button
-                        type="button"
-                        onClick={() => setYoutubeFeedback(null)}
-                        className="text-xs opacity-60 hover:opacity-100 cursor-pointer"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
-
-                  {isLoadingYouTube ? (
-                    <div className="h-24 rounded-xl bg-surface-muted animate-pulse" />
-                  ) : youtubeFetchError ? (
-                    <div className="rounded-xl border border-red-200 bg-red-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-xs text-red-700">
-                        <AlertCircleIcon className="w-4 h-4 shrink-0" />
-                        <span>{youtubeFetchError}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={fetchConnectedYouTubeAccount}
-                        className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  ) : youtubeChannels.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-border-theme p-5 text-center space-y-3">
-                      <p className="text-sm text-muted">
-                        No YouTube channel is currently connected.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleConnectYouTube}
-                        disabled={isConnectingYouTube}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        {isConnectingYouTube ? "Redirecting..." : "Connect YouTube"}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {youtubeChannels.map((ch) => {
-                        const isExpired = ch.status === "EXPIRED";
-                        const isRefreshingThis = refreshingYtChannelId === ch.channelId;
-                        const isDisconnectingThis = disconnectingYtChannelId === ch.channelId;
-
-                        return (
+                        {youtubeFeedback && (
                           <div
-                            key={ch.channelId}
-                            className="rounded-xl border border-border-theme bg-surface-muted/30 p-4 space-y-4"
+                            className={`text-xs p-3 rounded-xl flex items-center justify-between gap-2 border ${
+                              youtubeFeedback.type === "success"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : youtubeFeedback.type === "warning"
+                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                : youtubeFeedback.type === "info"
+                                ? "bg-blue-50 text-blue-700 border-blue-200"
+                                : "bg-red-50 text-red-700 border-red-200"
+                            }`}
                           >
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div className="flex items-start gap-3 min-w-0">
-                                <SocialAvatar
-                                  url={ch.profilePictureUrl}
-                                  alt={ch.channelTitle}
-                                  className="w-11 h-11 rounded-full object-cover border border-border-theme shrink-0"
-                                  fallbackIcon={
-                                    <div className="w-11 h-11 rounded-full bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
-                                      <svg className="w-5 h-5 text-red-600" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-                                      </svg>
-                                    </div>
-                                  }
-                                />
-                                <div className="min-w-0 space-y-0.5">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <h4 className="text-sm font-semibold text-foreground break-words">
-                                      {ch.channelTitle}
-                                    </h4>
-                                    {ch.customUrl && (
-                                      <span className="text-xs text-muted">{ch.customUrl}</span>
-                                    )}
-                                    <span
-                                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                                        isExpired
-                                          ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                          : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                      }`}
-                                    >
-                                      {isExpired ? "Expired" : "Active"}
-                                    </span>
-                                  </div>
-                                  <p className="text-xs text-muted break-all">
-                                    Channel ID: {ch.channelId}
-                                  </p>
-                                  {(ch.lastSyncedAt || ch.updatedAt) && (
-                                    <p className="text-[11px] text-muted flex items-center gap-1">
-                                      <ClockIcon className="w-3 h-3" />
-                                      <span>Last synced: {formatSyncDateWithTime(ch.lastSyncedAt || ch.updatedAt)}</span>
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
+                            <span>{youtubeFeedback.message}</span>
+                            <button
+                              type="button"
+                              onClick={() => setYoutubeFeedback(null)}
+                              className="text-xs opacity-60 hover:opacity-100 cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        )}
 
-                              <div className="flex flex-wrap items-center gap-2">
-                                {!isExpired && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRefreshYouTubeChannel(ch.channelId)}
-                                    disabled={isRefreshingThis || isRefreshingYouTube || isDisconnectingThis}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-theme bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground cursor-pointer disabled:opacity-50"
-                                  >
-                                    <SyncArrowsIcon className={`w-3.5 h-3.5 ${isRefreshingThis ? "animate-spin" : ""}`} />
-                                    <span>{isRefreshingThis ? "Refreshing..." : "Refresh"}</span>
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => handleDisconnectYouTubeChannel(ch.channelId, ch.channelTitle)}
-                                  disabled={isDisconnectingThis || isDisconnectingYtConnection}
-                                  className="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-700 cursor-pointer disabled:opacity-50"
+                        {isLoadingYouTube ? (
+                          <div className="h-24 rounded-xl bg-surface-muted animate-pulse" />
+                        ) : youtubeFetchError ? (
+                          <div className="rounded-xl border border-red-200 bg-red-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 text-xs text-red-700">
+                              <AlertCircleIcon className="w-4 h-4 shrink-0" />
+                              <span>{youtubeFetchError}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={fetchConnectedYouTubeAccount}
+                              className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+                            >
+                              Retry
+                            </button>
+                          </div>
+                        ) : youtubeChannels.length === 0 ? (
+                          <div className="rounded-xl border border-dashed border-border-theme p-5 text-center space-y-3">
+                            <p className="text-sm text-text-secondary">
+                              No YouTube channel is currently connected.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={handleConnectYouTube}
+                              disabled={isConnectingYouTube}
+                              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                            >
+                              {isConnectingYouTube ? "Redirecting..." : "Connect YouTube"}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {youtubeChannels.map((ch) => {
+                              const isExpired = ch.status === "EXPIRED";
+                              const isRefreshingThis = refreshingYtChannelId === ch.channelId;
+                              const isDisconnectingThis = disconnectingYtChannelId === ch.channelId;
+
+                              return (
+                                <div
+                                  key={ch.channelId}
+                                  className="rounded-xl border border-border-theme bg-surface-muted/30 p-3.5 space-y-3"
                                 >
-                                  {isDisconnectingThis ? "Disconnecting..." : "Disconnect"}
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Channel Metrics */}
-                            <div className="grid grid-cols-3 gap-2.5">
-                              <div className="rounded-lg bg-surface p-2.5 border border-border-theme">
-                                <p className="text-[11px] text-muted">Subscribers</p>
-                                <p className="text-sm font-bold text-foreground">
-                                  {formatSocialMetricCount(ch.subscriberCount)}
-                                </p>
-                              </div>
-                              <div className="rounded-lg bg-surface p-2.5 border border-border-theme">
-                                <p className="text-[11px] text-muted">Videos</p>
-                                <p className="text-sm font-bold text-foreground">
-                                  {formatSocialMetricCount(ch.videoCount)}
-                                </p>
-                              </div>
-                              <div className="rounded-lg bg-surface p-2.5 border border-border-theme">
-                                <p className="text-[11px] text-muted">Total Views</p>
-                                <p className="text-sm font-bold text-foreground">
-                                  {formatSocialMetricCount(ch.viewCount)}
-                                </p>
-                              </div>
-                            </div>
-
-                            {/* Recent Videos */}
-                            {Array.isArray(ch.recentVideos) && ch.recentVideos.length > 0 && (
-                              <div className="space-y-2">
-                                <p className="text-xs font-semibold text-foreground">
-                                  Recent Videos ({ch.recentVideos.length})
-                                </p>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                  {ch.recentVideos.map((vid) => (
-                                    <div
-                                      key={vid.videoId}
-                                      className="flex items-start gap-2.5 rounded-lg border border-border-theme bg-surface p-2"
-                                    >
+                                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                    <div className="flex items-start gap-3 flex-1 min-w-0">
                                       <SocialAvatar
-                                        url={vid.thumbnailUrl}
-                                        alt={vid.title || "Video thumbnail"}
-                                        className="w-20 h-12 rounded object-cover shrink-0 border border-border-theme"
+                                        url={ch.profilePictureUrl}
+                                        alt={ch.channelTitle}
+                                        className="w-11 h-11 rounded-full object-cover border border-border-theme shrink-0"
                                         fallbackIcon={
-                                          <div className="w-20 h-12 rounded bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
-                                            <svg className="w-5 h-5 text-red-600" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-                                            </svg>
+                                          <div className="w-11 h-11 rounded-full bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                                            <YoutubeIcon className="w-5 h-5 text-red-600" />
                                           </div>
                                         }
                                       />
-                                      <div className="min-w-0 flex-1">
-                                        <p className="text-xs font-medium text-foreground break-words">
-                                          {vid.title || "Untitled Video"}
-                                        </p>
-                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-muted">
-                                          {typeof vid.viewCount === "number" && (
-                                            <span>{formatSocialMetricCount(vid.viewCount)} views</span>
+                                      <div className="min-w-0 space-y-0.5">
+                                        <div className="flex items-center gap-2 shrink-0">
+                                          <h4 className="text-sm font-semibold text-foreground break-words">
+                                            {ch.channelTitle}
+                                          </h4>
+                                          {ch.customUrl && (
+                                            <span className="text-xs text-text-secondary break-words">{ch.customUrl}</span>
                                           )}
-                                          {vid.publishedAt && (
-                                            <span>{new Date(vid.publishedAt).toLocaleDateString()}</span>
-                                          )}
+                                          <span
+                                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                                              isExpired
+                                                ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                                : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                            }`}
+                                          >
+                                            {isExpired ? "Expired" : "Active"}
+                                          </span>
                                         </div>
+                                        <p className="text-xs text-text-secondary break-all">
+                                          Channel ID: {ch.channelId}
+                                        </p>
+                                        {(ch.lastSyncedAt || ch.updatedAt) && (
+                                          <p className="text-[11px] text-text-secondary flex items-center gap-1">
+                                            <ClockIcon className="w-3 h-3 shrink-0" />
+                                            <span>{formatSyncDateWithTime(ch.lastSyncedAt || ch.updatedAt)}</span>
+                                          </p>
+                                        )}
                                       </div>
                                     </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
 
-                      {/* Footer Actions */}
-                      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-border-theme">
-                        <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      {!isExpired && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRefreshYouTubeChannel(ch.channelId)}
+                                          disabled={isRefreshingThis || isRefreshingYouTube || isDisconnectingThis}
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-900 shadow-2xs cursor-pointer disabled:opacity-50"
+                                        >
+                                          <SyncArrowsIcon className={`w-3.5 h-3.5 text-gray-900 ${isRefreshingThis ? "animate-spin" : ""}`} />
+                                          <span>{isRefreshingThis ? "Refreshing..." : "Refresh"}</span>
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDisconnectYouTubeChannel(ch.channelId, ch.channelTitle)}
+                                        disabled={isDisconnectingThis || isDisconnectingYtConnection}
+                                        className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white shadow-2xs cursor-pointer disabled:opacity-50"
+                                      >
+                                        {isDisconnectingThis ? "Disconnecting..." : "Disconnect"}
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Channel Metrics */}
+                                  <div className="grid grid-cols-3 divide-x divide-gray-200 dark:divide-border-theme py-1">
+                                    <div className="flex items-center gap-2.5 pr-2">
+                                      <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
+                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                          <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        </svg>
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="text-sm font-bold text-foreground">
+                                          {formatSocialMetricCount(ch.subscriberCount)}
+                                        </p>
+                                        <p className="text-[11px] text-text-secondary">Subscribers</p>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2.5 px-3">
+                                      <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
+                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                          <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                                          <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="text-sm font-bold text-foreground">
+                                          {formatSocialMetricCount(ch.videoCount)}
+                                        </p>
+                                        <p className="text-[11px] text-text-secondary">Videos</p>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2.5 pl-3">
+                                      <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
+                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                                        </svg>
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="text-sm font-bold text-foreground">
+                                          {formatSocialMetricCount(ch.viewCount)}
+                                        </p>
+                                        <p className="text-[11px] text-text-secondary">Total Views</p>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Recent Videos */}
+                                  {Array.isArray(ch.recentVideos) && ch.recentVideos.length > 0 && (
+                                    <details className="space-y-2 pt-0.5">
+                                      <summary className="text-xs font-semibold text-foreground cursor-pointer select-none">
+                                        Recent Videos ({ch.recentVideos.length})
+                                      </summary>
+                                      <div className="grid grid-cols-1 gap-2 pt-1">
+                                        {ch.recentVideos.map((vid) => (
+                                          <div
+                                            key={vid.videoId}
+                                            className="flex items-start gap-2.5 rounded-lg border border-border-theme bg-surface p-2"
+                                          >
+                                            <div className="w-20 h-12 rounded overflow-hidden shrink-0">
+                                              <SocialAvatar
+                                                url={vid.thumbnailUrl}
+                                                alt={vid.title || "Video thumbnail"}
+                                                className="w-20 h-12 rounded object-cover shrink-0 border border-border-theme"
+                                                fallbackIcon={
+                                                  <div className="w-20 h-12 rounded bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                                                    <YoutubeIcon className="w-5 h-5 text-red-600" />
+                                                  </div>
+                                                }
+                                              />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                              <p className="text-xs font-medium text-foreground break-words">
+                                                {vid.title || "Untitled Video"}
+                                              </p>
+                                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-text-secondary">
+                                                {typeof vid.viewCount === "number" && (
+                                                  <span>{formatSocialMetricCount(vid.viewCount)} views</span>
+                                                )}
+                                                {vid.publishedAt && (
+                                                  <span>{new Date(vid.publishedAt).toLocaleDateString()}</span>
+                                                )}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </details>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {!isLoadingYouTube && !youtubeFetchError && youtubeChannels.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-border-theme">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleConnectYouTube}
+                              disabled={isConnectingYouTube}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-950 hover:bg-gray-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                            >
+                              <span>+</span>
+                              <span>
+                                {isConnectingYouTube
+                                  ? "Redirecting..."
+                                  : youtubeConnection?.status === "EXPIRED"
+                                  ? "Reconnect YouTube"
+                                  : "Add YouTube Channel"}
+                              </span>
+                            </button>
+                            {youtubeChannels.some((c) => c.status === "CONNECTED") &&
+                              youtubeConnection?.status !== "EXPIRED" && (
+                                <button
+                                  type="button"
+                                  onClick={handleRefreshYouTubeAll}
+                                  disabled={isRefreshingYouTube || isConnectingYouTube}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-900 shadow-2xs cursor-pointer disabled:opacity-50"
+                                >
+                                  <SyncArrowsIcon className={`w-3.5 h-3.5 text-gray-900 ${isRefreshingYouTube ? "animate-spin" : ""}`} />
+                                  <span>{isRefreshingYouTube ? "Syncing..." : "Sync All"}</span>
+                                </button>
+                              )}
+                          </div>
+
                           <button
                             type="button"
-                            onClick={handleConnectYouTube}
-                            disabled={isConnectingYouTube}
-                            className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                            onClick={handleDisconnectYouTubeConnection}
+                            disabled={isDisconnectingYtConnection}
+                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold cursor-pointer disabled:opacity-50"
                           >
-                            {isConnectingYouTube
-                              ? "Redirecting..."
-                              : youtubeConnection?.status === "EXPIRED"
-                              ? "Reconnect YouTube"
-                              : "+ Add YouTube Channel"}
+                            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                              <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.585-5.17 3.585-8.97z" />
+                              <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96h-3.98v3.14C3.515 21.3 7.565 24 12.255 24z" />
+                              <path fill="#FBBC05" d="M5.535 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62h-3.98a11.74 11.74 0 000 10.76l3.98-3.14z" />
+                              <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0 7.565 0 3.515 2.7 1.555 6.62l3.98 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
+                            </svg>
+                            <span>{isDisconnectingYtConnection ? "Disconnecting..." : "Disconnect Google Account"}</span>
                           </button>
-                          {youtubeChannels.some((c) => c.status === "CONNECTED") &&
-                            youtubeConnection?.status !== "EXPIRED" && (
-                              <button
-                                type="button"
-                                onClick={handleRefreshYouTubeAll}
-                                disabled={isRefreshingYouTube || isConnectingYouTube}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-theme bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground cursor-pointer disabled:opacity-50"
-                              >
-                                <SyncArrowsIcon className={`w-3.5 h-3.5 ${isRefreshingYouTube ? "animate-spin" : ""}`} />
-                                <span>{isRefreshingYouTube ? "Syncing..." : "Sync All"}</span>
-                              </button>
-                            )}
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={handleDisconnectYouTubeConnection}
-                          disabled={isDisconnectingYtConnection}
-                          className="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                        >
-                          {isDisconnectingYtConnection ? "Disconnecting..." : "Disconnect Google Account"}
-                        </button>
-                      </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </section>
               )}
 
@@ -4896,9 +4970,22 @@ export default function CreatorProfile() {
                   <div className="space-y-4">
                     {/* YouTube */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-foreground uppercase tracking-wider">
-                        YouTube
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-semibold text-foreground uppercase tracking-wider">
+                          YouTube
+                        </label>
+                        {isYouTubeLinked && (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
+                              isYouTubeExpired
+                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                            }`}
+                          >
+                            {isYouTubeExpired ? "Expired (Read-only)" : "Connected (Read-only)"}
+                          </span>
+                        )}
+                      </div>
                       <div className="relative flex items-center">
                         <span className="absolute left-3.5 text-black dark:text-white pointer-events-none">
                           <YoutubeIcon className="w-4 h-4" />
@@ -4906,12 +4993,23 @@ export default function CreatorProfile() {
                         <input
                           type="text"
                           name="youtube"
-                          value={formData.socialLinks.youtube}
+                          value={isYouTubeLinked ? verifiedYouTubeUrl : formData.socialLinks.youtube}
                           onChange={handleSocialChange}
+                          readOnly={isYouTubeLinked}
+                          disabled={isYouTubeLinked}
                           placeholder="https://youtube.com/@yourchannel"
-                          className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-surface border border-slate-300 dark:border-border-theme text-foreground text-xs sm:text-sm rounded-xl focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-colors"
+                          className={`w-full pl-10 pr-4 py-2.5 border text-xs sm:text-sm rounded-xl transition-colors ${
+                            isYouTubeLinked
+                              ? "bg-surface-muted/60 border-border-theme text-text-secondary cursor-not-allowed"
+                              : "bg-white dark:bg-surface border-slate-300 dark:border-border-theme text-foreground focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40"
+                          }`}
                         />
                       </div>
+                      {isYouTubeLinked && (
+                        <p className="text-[11px] text-text-secondary">
+                          Synced automatically from your connected YouTube channel. Manage it in the Social tab.
+                        </p>
+                      )}
                     </div>
 
                     {/* Facebook */}

@@ -116,6 +116,35 @@ const instagramAccountSchema = new mongoose.Schema(
             default: null
         },
 
+        // Sanitized recent media items (IMAGE, VIDEO, CAROUSEL_ALBUM, REELS) capped at 12.
+        recentMedia: {
+            type: [
+                new mongoose.Schema(
+                    {
+                        mediaId: { type: String, required: true, trim: true },
+                        mediaType: { type: String, trim: true, default: "" },
+                        mediaProductType: { type: String, trim: true, default: "" },
+                        isReel: { type: Boolean, default: false },
+                        caption: { type: String, trim: true, default: "" },
+                        mediaUrl: { type: String, trim: true, default: "" },
+                        thumbnailUrl: { type: String, trim: true, default: "" },
+                        permalink: { type: String, trim: true, default: "" },
+                        timestamp: { type: Date, default: null },
+                        likeCount: { type: Number, min: 0, default: 0 },
+                        commentsCount: { type: Number, min: 0, default: 0 }
+                    },
+                    { _id: false }
+                )
+            ],
+            default: []
+        },
+
+        // Timestamp when recentMedia was last synced from Meta Graph API.
+        lastMediaSyncAt: {
+            type: Date,
+            default: null
+        },
+
         // Flag indicating whether CreatorProfile metrics need reconciliation
         // (set to true if CreatorProfile update fails during standalone non-transaction connect/sync).
         needsProfileSync: {

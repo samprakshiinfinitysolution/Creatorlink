@@ -13,7 +13,10 @@ import {
     extendTrialAdmin,
     suspendSubscriptionAdmin,
     reinstateSubscriptionAdmin,
-    cancelSubscriptionAdmin
+    cancelSubscriptionAdmin,
+    adjustCreatorCreditsAdmin,
+    getCreatorTrialConfigAdmin,
+    updateCreatorTrialConfigAdmin
 } from "./adminSubscription.controller.js";
 
 const router = express.Router();
@@ -43,6 +46,9 @@ router.post("/actions/extend-trial", extendTrialAdmin);
 router.post("/actions/suspend", suspendSubscriptionAdmin);
 router.post("/actions/reinstate", reinstateSubscriptionAdmin);
 router.post("/actions/cancel", cancelSubscriptionAdmin);
+router.post("/actions/adjust-credits", adjustCreatorCreditsAdmin);
+router.get("/creator-trial-config", getCreatorTrialConfigAdmin);
+router.patch("/creator-trial-config", updateCreatorTrialConfigAdmin);
 
 export default router;
 

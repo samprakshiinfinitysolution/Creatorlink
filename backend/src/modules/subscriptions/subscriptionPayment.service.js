@@ -7,7 +7,7 @@ import SubscriptionPayment from "./subscriptionPayment.model.js";
 import Auth from "../auth/auth.model.js";
 import { createBrandTrialSubscriptionService } from "./trial.service.js";
 import { createNotificationService } from "../notifications/notification.service.js";
-import { grantCreatorSubscriptionCreditsService } from "./creatorCredit.service.js";
+import { calculateMonthlyAnniversaryDate, grantCreatorSubscriptionCreditsService } from "./creatorCredit.service.js";
 import createApiError from "../../utils/ApiError.js";
 
 /**
@@ -28,6 +28,50 @@ const getRazorpayInstance = () => {
         key_id,
         key_secret
     });
+};
+
+const verifyGatewayPaymentAgainstOrder = async ({ payment, razorpayPaymentId }) => {
+    const razorpay = getRazorpayInstance();
+    let gatewayPayment;
+    let gatewayOrder;
+    try {
+        [gatewayPayment, gatewayOrder] = await Promise.all([
+            razorpay.payments.fetch(razorpayPaymentId),
+            razorpay.orders.fetch(payment.razorpayOrderId)
+        ]);
+    } catch (error) {
+        console.error("Razorpay payment reconciliation failed:", error);
+        throw createApiError(502, "Unable to verify payment details with Razorpay. Please retry shortly.");
+    }
+
+    const expectedAmount = Math.round(Number(payment.amount) * 100);
+    const expectedCurrency = String(payment.currency || "INR").toUpperCase();
+    const expectedSubscriber = (payment.subscriber || payment.brand)?.toString();
+    const expectedPlanId = payment.plan?._id?.toString?.() || payment.plan?.toString?.();
+    const notes = gatewayOrder?.notes || {};
+
+    if (
+        gatewayPayment?.id !== razorpayPaymentId ||
+        gatewayPayment?.order_id !== payment.razorpayOrderId ||
+        gatewayPayment?.status !== "captured" ||
+        gatewayPayment?.captured !== true ||
+        Number(gatewayPayment?.amount) !== expectedAmount ||
+        String(gatewayPayment?.currency || "").toUpperCase() !== expectedCurrency ||
+        gatewayOrder?.id !== payment.razorpayOrderId ||
+        gatewayOrder?.status !== "paid" ||
+        Number(gatewayOrder?.amount) !== expectedAmount ||
+        String(gatewayOrder?.currency || "").toUpperCase() !== expectedCurrency ||
+        notes.subscriberId !== expectedSubscriber ||
+        (payment.subscriberRole === "creator" && notes.creatorId !== expectedSubscriber) ||
+        (payment.subscriberRole === "brand" && notes.brandId !== expectedSubscriber) ||
+        notes.subscriberRole !== payment.subscriberRole ||
+        notes.planId !== expectedPlanId ||
+        notes.billingCycle !== payment.billingCycle
+    ) {
+        throw createApiError(409, "Razorpay payment details do not match the subscription order.");
+    }
+
+    return gatewayPayment;
 };
 
 /**
@@ -200,7 +244,13 @@ export const createSubscriptionOrderService = async ({
     }
 
     const amount = billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
+    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+        throw createApiError(400, "Zero-price plans cannot be purchased through payment checkout; a free-plan activation path is not configured.");
+    }
     const amountInPaise = Math.round(amount * 100);
+    if (!Number.isSafeInteger(amountInPaise) || amountInPaise <= 0) {
+        throw createApiError(400, "Plan price must convert to a valid positive Razorpay amount.");
+    }
 
     const razorpay = getRazorpayInstance();
     const shortReceipt = `sub_${Date.now().toString().slice(-8)}_${subscriberId.toString().slice(-4)}`;
@@ -374,11 +424,12 @@ export const executeSubscriptionActivation = async ({
             subscriberId = currentPayment.subscriber;
 
             // Validate Creator plan credits before status mutation
-            creditsToGrant = Number(plan.monthlyApplicationCredits);
-            if (!Number.isInteger(creditsToGrant) || creditsToGrant <= 0) {
+            const monthlyCredits = Number(plan.monthlyApplicationCredits);
+            creditsToGrant = currentPayment.billingCycle === "yearly" ? monthlyCredits * 12 : monthlyCredits;
+            if (!Number.isInteger(monthlyCredits) || monthlyCredits <= 0 || !Number.isSafeInteger(creditsToGrant)) {
                 throw createApiError(
                     400,
-                    `Cannot activate Creator subscription: Plan '${plan.name}' has invalid monthlyApplicationCredits (${plan.monthlyApplicationCredits}). Positive integer required.`
+                    `Cannot activate Creator subscription: Plan '${plan.name}' has invalid monthlyApplicationCredits (${plan.monthlyApplicationCredits}). A positive integer and safe yearly total are required.`
                 );
             }
         } else {
@@ -425,7 +476,6 @@ export const executeSubscriptionActivation = async ({
 
         const now = new Date();
         const isYearly = currentPayment.billingCycle === "yearly";
-        const durationDays = isYearly ? 365 : 30;
 
         // 1. Update payment status to "captured"
         currentPayment.status = "captured";
@@ -437,6 +487,15 @@ export const executeSubscriptionActivation = async ({
         const subscription = await Subscription.findById(currentPayment.subscription).session(activeSession);
         if (!subscription) {
             throw createApiError(404, "Subscription record to activate not found");
+        }
+        const linkedSubscriber = isCreator ? subscription.subscriber : (subscription.brand || subscription.subscriber);
+        if (
+            subscription.subscriberRole !== normalizedPaymentRole ||
+            !linkedSubscriber ||
+            linkedSubscriber.toString() !== subscriberId.toString() ||
+            (isBrand && subscription.brand && subscription.brand.toString() !== subscriberId.toString())
+        ) {
+            throw createApiError(409, "Subscription payment is not linked to the expected subscriber.");
         }
 
         // Safe period extension: if subscription is currently active, extend from existing currentPeriodEnd
@@ -452,7 +511,9 @@ export const executeSubscriptionActivation = async ({
             ? new Date(subscription.currentPeriodEnd)
             : now;
 
-        const currentPeriodEnd = new Date(periodBaseDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+        const currentPeriodEnd = isCreator
+            ? calculateMonthlyAnniversaryDate(periodBaseDate, isYearly ? 13 : 2)
+            : new Date(periodBaseDate.getTime() + (isYearly ? 365 : 30) * 24 * 60 * 60 * 1000);
 
         const calendarMonthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 
@@ -510,13 +571,16 @@ export const executeSubscriptionActivation = async ({
 
         await subscription.save({ session: activeSession });
 
-        // 3. For Creator subscriptions: Grant monthly application credits idempotently
+        // 3. Grant the complete purchased Creator plan allocation idempotently.
+        // Yearly purchases grant twelve monthly allowances immediately.
         if (isCreator) {
             await grantCreatorSubscriptionCreditsService({
                 creatorId: subscriberId,
                 subscriptionId: subscription._id,
                 paymentId: currentPayment._id,
                 credits: creditsToGrant,
+                expiresAt: currentPeriodEnd,
+                allocationType: isCurrentlyActive ? "renewal" : "initial_purchase",
                 reason: `Subscription activation: ${plan.name} (${currentPayment.billingCycle})`,
                 session: activeSession
             });
@@ -570,8 +634,11 @@ export const executeSubscriptionActivation = async ({
     if (result && !result.alreadyVerified && result.subscriberId) {
         try {
             const isCreatorSub = result.isCreator;
+            const notificationCredits = isCreatorSub
+                ? Number(result.plan.monthlyApplicationCredits || 0) * (result.payment.billingCycle === "yearly" ? 12 : 1)
+                : 0;
             const notifMsg = isCreatorSub
-                ? `Your ${result.plan.name} (${result.payment.billingCycle}) subscription is now active! You have ${result.plan.monthlyApplicationCredits || 0} application credits available.`
+                ? `Your ${result.plan.name} (${result.payment.billingCycle}) subscription is now active! You have ${notificationCredits} application credits available.`
                 : `Your ${result.plan.name} (${result.payment.billingCycle}) subscription is now active! You have ${result.plan.monthlyContactQuota || 0} creator contact unlocks available for this monthly cycle.`;
 
             await createNotificationService({
@@ -730,6 +797,8 @@ export const verifySubscriptionPaymentService = async ({
         };
     }
 
+    await verifyGatewayPaymentAgainstOrder({ payment, razorpayPaymentId: razorpay_payment_id });
+
     // 3. Delegate to shared activation engine
     return await executeSubscriptionActivation({
         payment,
@@ -805,8 +874,7 @@ export const handleSubscriptionWebhookService = async (rawBody, signature) => {
     // 3. Process supported payment events
     if (eventType === "payment.captured" || eventType === "order.paid") {
         const candidateFromPayload = (typeof paymentEntity?.id === "string" && paymentEntity.id.trim()) ? paymentEntity.id.trim() : null;
-        const candidateFromPayment = (typeof payment.razorpayPaymentId === "string" && payment.razorpayPaymentId.trim()) ? payment.razorpayPaymentId.trim() : null;
-        const genuinePaymentId = candidateFromPayload || candidateFromPayment;
+        const genuinePaymentId = candidateFromPayload;
 
         // If payment is already captured, verify payment ID consistency
         if (payment.status === "captured") {
@@ -863,6 +931,8 @@ export const handleSubscriptionWebhookService = async (rawBody, signature) => {
                 orderId: razorpayOrderId
             };
         }
+
+        await verifyGatewayPaymentAgainstOrder({ payment, razorpayPaymentId: genuinePaymentId });
 
         // Directly invoke shared activation engine with genuine payment ID
         await executeSubscriptionActivation({

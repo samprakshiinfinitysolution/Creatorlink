@@ -13,7 +13,11 @@ import {
     unlockCreatorContact,
     getBrandUnlockedCreators,
     getCreatorAvailablePlans,
-    getCreatorCurrentSubscription
+    getCreatorCurrentSubscription,
+    activateCreatorTrial,
+    getCreatorTrialConfig,
+    getCreatorSubscriptionPayments,
+    getCreatorCreditTransactions
 } from "./subscription.controller.js";
 
 import {
@@ -30,6 +34,10 @@ router.get("/plans", getAvailablePlans);
 // Creator-protected subscription endpoints
 router.get("/creator/plans", authenticateUser, authorizeRoles("creator"), getCreatorAvailablePlans);
 router.get("/creator/current", authenticateUser, authorizeRoles("creator"), getCreatorCurrentSubscription);
+router.get("/creator/trial-config", authenticateUser, authorizeRoles("creator"), getCreatorTrialConfig);
+router.get("/creator/payments", authenticateUser, authorizeRoles("creator"), getCreatorSubscriptionPayments);
+router.get("/creator/credits/transactions", authenticateUser, authorizeRoles("creator"), getCreatorCreditTransactions);
+router.post("/creator/trial", authenticateUser, authorizeRoles("creator"), activateCreatorTrial);
 
 // Brand-protected subscription endpoints
 router.get("/current", authenticateUser, authorizeRoles("brand"), getCurrentSubscription);

@@ -361,6 +361,21 @@ export const evaluateCreatorEntitlement = async (creatorId, session = null) => {
     } else if (subscription.status === "expired") {
         hasEntitlement = false;
         reason = "Creator subscription has expired. Please renew your plan to apply for campaigns.";
+    } else if (subscription.status === "trialing") {
+        const rawTrialEnd = subscription.trialEndDate || subscription.currentPeriodEnd;
+        const trialEnd = rawTrialEnd ? new Date(rawTrialEnd) : null;
+        if (!trialEnd || Number.isNaN(trialEnd.getTime())) {
+            hasEntitlement = false;
+            reason = "Creator free trial end date is missing or invalid.";
+        } else if (now < trialEnd) {
+            hasEntitlement = true;
+            isExpired = false;
+            reason = "Active Creator free trial entitlement.";
+        } else {
+            hasEntitlement = false;
+            isExpired = true;
+            reason = "Creator free trial has expired. Please upgrade to a plan to apply for campaigns.";
+        }
     } else if (subscription.status === "active") {
         if (!isExpired) {
             hasEntitlement = true;

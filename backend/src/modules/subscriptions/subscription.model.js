@@ -53,7 +53,27 @@ const planSnapshotSchema = new mongoose.Schema(
                 type: String,
                 trim: true
             }
-        ]
+        ],
+        description: {
+            type: String,
+            trim: true
+        },
+        durationDays: {
+            type: Number,
+            min: 1
+        },
+        feature1: {
+            type: String,
+            trim: true
+        },
+        feature2: {
+            type: String,
+            trim: true
+        },
+        feature3: {
+            type: String,
+            trim: true
+        }
     },
     { _id: false }
 );

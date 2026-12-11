@@ -5,8 +5,13 @@ import Subscription from "./subscription.model.js";
 import SubscriptionPlan from "./plan.model.js";
 import SubscriptionPayment from "./subscriptionPayment.model.js";
 import CreatorCreditBalance from "./creatorCreditBalance.model.js";
+import CreditTransaction from "./creditTransaction.model.js";
 import Auth from "../auth/auth.model.js";
-import { createBrandTrialSubscriptionService } from "./trial.service.js";
+import {
+    createBrandTrialSubscriptionService,
+    createCreatorTrialSubscriptionService
+} from "./trial.service.js";
+import { getOrCreateCreatorTrialConfig } from "./creatorTrialConfig.model.js";
 import { evaluateBrandEntitlement } from "./entitlement.service.js";
 import { syncBrandSubscriptionExpiry, syncCreatorSubscriptionExpiry } from "./expiry.service.js";
 import {
@@ -153,12 +158,14 @@ export const getCreatorCurrentSubscription = asyncHandler(async (req, res) => {
         ? {
             currentBalance: creditBalance.currentBalance ?? 0,
             lifetimeIssued: creditBalance.lifetimeIssued ?? 0,
-            lifetimeConsumed: creditBalance.lifetimeConsumed ?? 0
+            lifetimeConsumed: creditBalance.lifetimeConsumed ?? 0,
+            buckets: creditBalance.buckets || []
         }
         : {
             currentBalance: 0,
             lifetimeIssued: 0,
-            lifetimeConsumed: 0
+            lifetimeConsumed: 0,
+            buckets: []
         };
 
     return sendResponse(
@@ -347,6 +354,90 @@ export const getBrandUnlockedCreators = asyncHandler(async (req, res) => {
     );
 });
 
+export const getCreatorTrialConfig = asyncHandler(async (req, res) => {
+    const creatorId = req.user?.userId || req.user?._id;
+    const [config, authUser] = await Promise.all([
+        getOrCreateCreatorTrialConfig(),
+        creatorId ? Auth.findById(creatorId).select("hasUsedCreatorTrial").lean() : null
+    ]);
+    return sendResponse(res, 200, "Creator trial configuration retrieved successfully", {
+        isEnabled: config.isEnabled,
+        durationDays: config.durationDays,
+        credits: config.credits,
+        title: config.title,
+        description: config.description,
+        feature1: config.feature1,
+        feature2: config.feature2,
+        feature3: config.feature3,
+        hasUsedCreatorTrial: Boolean(authUser?.hasUsedCreatorTrial)
+    });
+});
+
+export const getCreatorSubscriptionPayments = asyncHandler(async (req, res) => {
+    const creatorId = req.user.userId || req.user._id;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const skip = (page - 1) * limit;
+
+    const filter = { subscriber: creatorId, subscriberRole: "creator" };
+    const [payments, total] = await Promise.all([
+        SubscriptionPayment.find(filter)
+            .populate("plan", "name slug targetRole")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean(),
+        SubscriptionPayment.countDocuments(filter)
+    ]);
+
+    return sendResponse(res, 200, "Creator payment history retrieved successfully", {
+        payments,
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.max(1, Math.ceil(total / limit))
+        }
+    });
+});
+
+export const getCreatorCreditTransactions = asyncHandler(async (req, res) => {
+    const creatorId = req.user.userId || req.user._id;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const skip = (page - 1) * limit;
+
+    const filter = { creator: creatorId };
+    const [transactions, total] = await Promise.all([
+        CreditTransaction.find(filter)
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean(),
+        CreditTransaction.countDocuments(filter)
+    ]);
+
+    return sendResponse(res, 200, "Creator credit ledger retrieved successfully", {
+        transactions,
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.max(1, Math.ceil(total / limit))
+        }
+    });
+});
+
+export const activateCreatorTrial = asyncHandler(async (req, res) => {
+    const creatorId = req.user.userId || req.user._id;
+    const { subscription, creditBalance } = await createCreatorTrialSubscriptionService(creatorId);
+
+    return sendResponse(res, 201, "Creator free trial activated successfully", {
+        subscription,
+        creditBalance
+    });
+});
+
 export default {
     getCurrentSubscription,
     getSubscriptionStatus,
@@ -359,5 +450,9 @@ export default {
     unlockCreatorContact,
     getBrandUnlockedCreators,
     getCreatorAvailablePlans,
-    getCreatorCurrentSubscription
+    getCreatorCurrentSubscription,
+    getCreatorTrialConfig,
+    getCreatorSubscriptionPayments,
+    getCreatorCreditTransactions,
+    activateCreatorTrial
 };

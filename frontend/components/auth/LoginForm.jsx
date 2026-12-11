@@ -9,6 +9,7 @@ import { getCreatorProfile } from "@/redux/creator/profile/profile_slice";
 import { getBrandProfile } from "@/redux/brand/profile/profile_slice";
 import { getGoogleClientId } from "@/redux/auth/auth_api";
 import { requestGoogleAuthCode } from "@/lib/googleAuth";
+import axiosInstance from "@/lib/axios";
 
 // =========================================================
 // SVG ICONS
@@ -125,7 +126,21 @@ export default function LoginForm() {
             if (getCreatorProfile.fulfilled.match(profileAction)) {
               const profile = profileAction.payload?.data;
               if (profile?.isOnboarded) {
-                router.push("/creator/dashboard");
+                try {
+                  const subRes = await axiosInstance.get("/subscriptions/creator/current");
+                  if (subRes?.data?.success !== true) {
+                    setErrorMsg("Unable to verify your membership status. Please try again.");
+                    return;
+                  }
+                  if (subRes.data.data === null) {
+                    router.push("/creator/subscription/plans?onboarding=true");
+                  } else {
+                    router.push("/creator/dashboard");
+                  }
+                } catch {
+                  setErrorMsg("Unable to verify your membership status. Please try again.");
+                  return;
+                }
               } else {
                 router.push("/creator/onboarding");
               }
@@ -206,7 +221,21 @@ export default function LoginForm() {
             if (getCreatorProfile.fulfilled.match(profileAction)) {
               const profile = profileAction.payload?.data;
               if (profile?.isOnboarded) {
-                router.push("/creator/dashboard");
+                try {
+                  const subRes = await axiosInstance.get("/subscriptions/creator/current");
+                  if (subRes?.data?.success !== true) {
+                    setErrorMsg("Unable to verify your membership status. Please try again.");
+                    return;
+                  }
+                  if (subRes.data.data === null) {
+                    router.push("/creator/subscription/plans?onboarding=true");
+                  } else {
+                    router.push("/creator/dashboard");
+                  }
+                } catch {
+                  setErrorMsg("Unable to verify your membership status. Please try again.");
+                  return;
+                }
               } else {
                 router.push("/creator/onboarding");
               }

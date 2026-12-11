@@ -66,9 +66,20 @@ export default function CreatorSubscriptionDashboard() {
   const [isGraceEnded, setIsGraceEnded] = useState(false);
   const [error, setError] = useState(null);
   const [reloadTrigger, setReloadTrigger] = useState(0);
+  const [payments, setPayments] = useState([]);
+  const [paymentsLoading, setPaymentsLoading] = useState(true);
+  const [paymentsError, setPaymentsError] = useState(null);
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const [paymentsPagination, setPaymentsPagination] = useState({ page: 1, limit: 5, total: 0, totalPages: 1 });
+  const [transactions, setTransactions] = useState([]);
+  const [txLoading, setTxLoading] = useState(true);
+  const [txError, setTxError] = useState(null);
+  const [txPage, setTxPage] = useState(1);
+  const [txPagination, setTxPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
 
   useEffect(() => {
     let isMounted = true;
+    let trialExpiryTimer = null;
 
     const loadSubscriptionData = async () => {
       try {
@@ -79,10 +90,22 @@ export default function CreatorSubscriptionDashboard() {
           setSubscription(subData);
 
           const nowMs = Date.now();
-          if (subData?.currentPeriodEnd) {
-            const diffMs = new Date(subData.currentPeriodEnd).getTime() - nowMs;
+          const effectiveEnd =
+            subData?.status === "trialing"
+              ? subData?.trialEndDate || subData?.currentPeriodEnd
+              : subData?.currentPeriodEnd;
+          if (effectiveEnd) {
+            const diffMs = new Date(effectiveEnd).getTime() - nowMs;
             setDaysLeft(Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24))));
             setIsPeriodEnded(diffMs <= 0);
+            if (subData?.status === "trialing" && diffMs > 0) {
+              trialExpiryTimer = setTimeout(() => {
+                if (isMounted) {
+                  setDaysLeft(0);
+                  setIsPeriodEnded(true);
+                }
+              }, diffMs);
+            }
           } else {
             setDaysLeft(0);
             setIsPeriodEnded(true);
@@ -110,8 +133,61 @@ export default function CreatorSubscriptionDashboard() {
 
     return () => {
       isMounted = false;
+      if (trialExpiryTimer) clearTimeout(trialExpiryTimer);
     };
   }, [reloadTrigger]);
+
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchPayments = async () => {
+      setPaymentsLoading(true);
+      setPaymentsError(null);
+      try {
+        const res = await axiosInstance.get(`/subscriptions/creator/payments?page=${paymentsPage}&limit=5`);
+        if (!isMounted) return;
+        if (res.data?.success) {
+          setPayments(res.data.data?.payments || []);
+          setPaymentsPagination(res.data.data?.pagination || { page: paymentsPage, limit: 5, total: 0, totalPages: 1 });
+        } else {
+          setPaymentsError(res.data?.message || "Failed to load payment history.");
+        }
+      } catch (err) {
+        if (!isMounted) return;
+        setPaymentsError(err.response?.data?.message || "Failed to load payment history.");
+      } finally {
+        if (isMounted) setPaymentsLoading(false);
+      }
+    };
+    fetchPayments();
+    return () => { isMounted = false; };
+  }, [paymentsPage, reloadTrigger]);
+
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchTransactions = async () => {
+      setTxLoading(true);
+      setTxError(null);
+      try {
+        const res = await axiosInstance.get(`/subscriptions/creator/credits/transactions?page=${txPage}&limit=10`);
+        if (!isMounted) return;
+        if (res.data?.success) {
+          setTransactions(res.data.data?.transactions || []);
+          setTxPagination(res.data.data?.pagination || { page: txPage, limit: 10, total: 0, totalPages: 1 });
+        } else {
+          setTxError(res.data?.message || "Failed to load credit ledger.");
+        }
+      } catch (err) {
+        if (!isMounted) return;
+        setTxError(err.response?.data?.message || "Failed to load credit ledger.");
+      } finally {
+        if (isMounted) setTxLoading(false);
+      }
+    };
+    fetchTransactions();
+    return () => { isMounted = false; };
+  }, [txPage, reloadTrigger]);
 
   const handleRetry = () => {
     setLoading(true);
@@ -132,10 +208,14 @@ export default function CreatorSubscriptionDashboard() {
 
   // Derive Subscription State & Entitlement (Server-aligned with evaluateCreatorEntitlement)
   const isSuspended = subscription?.status === "suspended";
-  const isExpired = subscription?.status === "expired" || Boolean(subscription?.status === "active" && isPeriodEnded);
+  const trialEndDate = subscription?.trialEndDate || subscription?.currentPeriodEnd;
+  const trialEndTime = trialEndDate ? new Date(trialEndDate).getTime() : Number.NaN;
+  const isTrialExpired = subscription?.status === "trialing" && (!Number.isFinite(trialEndTime) || isPeriodEnded);
+  const isExpired = subscription?.status === "expired" || isTrialExpired || Boolean(subscription?.status === "active" && isPeriodEnded);
   const inGracePeriod = Boolean(subscription?.status === "past_due" && !isGraceEnded);
   const isCanceledActive = Boolean(subscription?.status === "canceled" && !isPeriodEnded);
   const isActive = Boolean(subscription?.status === "active" && !isExpired);
+  const isTrialing = Boolean(subscription?.status === "trialing" && !isExpired);
   const isPastDue = Boolean(subscription?.status === "past_due");
   const isCanceled = Boolean(subscription?.status === "canceled");
 
@@ -148,7 +228,7 @@ export default function CreatorSubscriptionDashboard() {
     subscription &&
     !isSuspended &&
     !isExpired &&
-    (isActive || isCanceledActive || inGracePeriod)
+    (isActive || isTrialing || isCanceledActive || inGracePeriod)
   );
 
   // Plan Details
@@ -161,20 +241,26 @@ export default function CreatorSubscriptionDashboard() {
     ? subscription.billingCycle.charAt(0).toUpperCase() + subscription.billingCycle.slice(1)
     : "None";
 
+  const isTrialCycle = subscription?.billingCycle === "trial" || subscription?.status === "trialing";
+  const trialBucket = Array.isArray(subscription?.creditBalance?.buckets)
+    ? subscription.creditBalance.buckets.find((b) => b.allocationType === "trial")
+    : null;
+
   // Credit Allowances & Usage from Backend Models
-  const monthlyCreditLimit =
-    subscription?.planSnapshot?.monthlyApplicationCredits ||
-    subscription?.quotaState?.monthlyCreditsAllocated ||
-    subscription?.plan?.monthlyApplicationCredits ||
-    0;
+  const monthlyCreditLimit = isTrialCycle
+    ? (trialBucket?.grantedCredits ??
+      subscription?.quotaState?.monthlyCreditsAllocated ??
+      0)
+    : (subscription?.planSnapshot?.monthlyApplicationCredits ||
+      subscription?.quotaState?.monthlyCreditsAllocated ||
+      subscription?.plan?.monthlyApplicationCredits ||
+      0);
 
-  const creditsUsed = subscription?.quotaState?.creditsUsed || 0;
-
-  // Authoritative Remaining Credits: uses creditBalance if returned, or fallback
-  const remainingCredits =
-    subscription?.creditBalance?.currentBalance !== undefined
-      ? subscription.creditBalance.currentBalance
-      : Math.max(0, monthlyCreditLimit - creditsUsed);
+  // The backend's bucket-aware aggregate is authoritative. A missing balance must
+  // not be reconstructed from this month's allowance because credits can span buckets.
+  const remainingCredits = Number.isFinite(Number(subscription?.creditBalance?.currentBalance))
+    ? Number(subscription.creditBalance.currentBalance)
+    : 0;
 
   // Status Badge Rendering
   const renderStatusBadge = () => {
@@ -182,6 +268,13 @@ export default function CreatorSubscriptionDashboard() {
       return (
         <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF1F2] dark:bg-[#2A1215] text-[#E11D48] dark:text-[#FB7185] border border-[#FECDD3] dark:border-[#4A1D24]">
           Suspended
+        </span>
+      );
+    }
+    if (isTrialing) {
+      return (
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#ECFDF5] dark:bg-[#064E3B]/30 text-[#059669] dark:text-[#34D399] border border-[#A7F3D0] dark:border-[#065F46]">
+          Free Trial
         </span>
       );
     }
@@ -435,7 +528,7 @@ export default function CreatorSubscriptionDashboard() {
                   <div className="pt-4 border-t border-[#E5E7EB] dark:border-[#2A2A2A] flex items-center justify-between mt-5 text-xs">
                     <span className="text-[#6B7280] dark:text-[#9CA3AF]">Monthly Allowance</span>
                     <span className="font-bold text-[#111111] dark:text-white">
-                      {hasSubscription ? monthlyCreditLimit : 0} Credits / Month
+                      {hasSubscription ? monthlyCreditLimit : 0} {subscription?.billingCycle === "yearly" ? "Total Yearly Credits" : "Credits / Month"}
                     </span>
                   </div>
                 </div>
@@ -467,7 +560,7 @@ export default function CreatorSubscriptionDashboard() {
                       {isSuspended
                         ? "Contact support to resolve account suspension."
                         : hasSubscription
-                        ? `Valid until ${formatDate(subscription?.currentPeriodEnd)}`
+                        ? `Valid until ${formatDate(isTrialCycle ? (subscription?.trialEndDate || subscription?.currentPeriodEnd) : subscription?.currentPeriodEnd)}`
                         : "Subscribe to unlock monthly application credits."}
                     </p>
                   </div>
@@ -590,7 +683,7 @@ export default function CreatorSubscriptionDashboard() {
                           <CheckIcon className="w-4 h-4" />
                         </div>
                         <span className="text-sm font-medium text-[#111111] dark:text-[#E4E4E7]">
-                          Valid through {formatDate(subscription?.currentPeriodEnd)}
+                          Valid through {formatDate(isTrialCycle ? (subscription?.trialEndDate || subscription?.currentPeriodEnd) : subscription?.currentPeriodEnd)}
                         </span>
                       </div>
                     </div>
@@ -599,6 +692,116 @@ export default function CreatorSubscriptionDashboard() {
               )}
             </>
           )}
+
+          {/* PAYMENT HISTORY */}
+          <div className="p-6 sm:p-8 rounded-2xl bg-surface border border-border-theme shadow-xs space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif font-semibold text-xl text-foreground">Payment History</h2>
+                <p className="text-xs text-text-secondary mt-0.5">Your Creator subscription invoices and Razorpay transactions.</p>
+              </div>
+            </div>
+            {paymentsLoading ? (
+              <p className="text-xs text-text-secondary py-6 text-center">Loading payment history...</p>
+            ) : paymentsError ? (
+              <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+                <span>{paymentsError}</span>
+                <button type="button" onClick={() => setReloadTrigger((p) => p + 1)} className="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer">Retry</button>
+              </div>
+            ) : payments.length === 0 ? (
+              <p className="text-xs text-text-secondary py-6 text-center">No subscription payments recorded yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border-theme text-text-secondary">
+                      <th className="py-2.5 pr-4 font-semibold">Plan</th>
+                      <th className="py-2.5 pr-4 font-semibold">Amount</th>
+                      <th className="py-2.5 pr-4 font-semibold">Cycle</th>
+                      <th className="py-2.5 pr-4 font-semibold">Status</th>
+                      <th className="py-2.5 pr-4 font-semibold">Payment ID</th>
+                      <th className="py-2.5 font-semibold">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-theme/60">
+                    {payments.map((pay) => (
+                      <tr key={pay._id}>
+                        <td className="py-3 pr-4 font-semibold text-foreground">{pay.plan?.name || "Creator Plan"}</td>
+                        <td className="py-3 pr-4 font-semibold text-foreground">{pay.currency || "INR"} {Number(pay.amount || 0).toLocaleString()}</td>
+                        <td className="py-3 pr-4 capitalize text-text-secondary">{pay.billingCycle || "—"}</td>
+                        <td className="py-3 pr-4">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize bg-surface-muted text-foreground">{pay.status}</span>
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-[11px] text-text-secondary">{pay.razorpayPaymentId || "—"}</td>
+                        <td className="py-3 text-text-secondary">{formatDate(pay.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {paymentsPagination.totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-4 border-t border-border-theme text-xs">
+                    <span className="text-text-secondary">Page {paymentsPagination.page} of {paymentsPagination.totalPages}</span>
+                    <div className="flex items-center gap-2">
+                      <button type="button" disabled={paymentsPage <= 1} onClick={() => setPaymentsPage((p) => Math.max(1, p - 1))} className="px-3 py-1 rounded-lg border border-border-theme disabled:opacity-40 cursor-pointer">Previous</button>
+                      <button type="button" disabled={paymentsPage >= paymentsPagination.totalPages} onClick={() => setPaymentsPage((p) => p + 1)} className="px-3 py-1 rounded-lg border border-border-theme disabled:opacity-40 cursor-pointer">Next</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* APPLICATION CREDIT LEDGER */}
+          <div className="p-6 sm:p-8 rounded-2xl bg-surface border border-border-theme shadow-xs space-y-5">
+            <div>
+              <h2 className="font-serif font-semibold text-xl text-foreground">Application Credit Ledger</h2>
+              <p className="text-xs text-text-secondary mt-0.5">Complete history of credit grants, campaign applications, adjustments, and expiries.</p>
+            </div>
+            {txLoading ? (
+              <p className="text-xs text-text-secondary py-6 text-center">Loading credit ledger...</p>
+            ) : txError ? (
+              <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+                <span>{txError}</span>
+                <button type="button" onClick={() => setReloadTrigger((p) => p + 1)} className="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer">Retry</button>
+              </div>
+            ) : transactions.length === 0 ? (
+              <p className="text-xs text-text-secondary py-6 text-center">No credit transactions recorded yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border-theme text-text-secondary">
+                      <th className="py-2.5 pr-4 font-semibold">Type</th>
+                      <th className="py-2.5 pr-4 font-semibold">Credits</th>
+                      <th className="py-2.5 pr-4 font-semibold">Balance After</th>
+                      <th className="py-2.5 pr-4 font-semibold">Reason</th>
+                      <th className="py-2.5 font-semibold">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-theme/60">
+                    {transactions.map((tx) => (
+                      <tr key={tx._id}>
+                        <td className="py-3 pr-4 font-semibold capitalize text-foreground">{String(tx.type || "").replace(/_/g, " ")}</td>
+                        <td className={`py-3 pr-4 font-bold ${tx.amount > 0 ? "text-emerald-600" : "text-rose-600"}`}>{tx.amount > 0 ? `+${tx.amount}` : tx.amount}</td>
+                        <td className="py-3 pr-4 font-semibold text-foreground">{tx.balanceAfter ?? "—"}</td>
+                        <td className="py-3 pr-4 text-text-secondary">{tx.reason || "—"}</td>
+                        <td className="py-3 text-text-secondary">{formatDate(tx.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {txPagination.totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-4 border-t border-border-theme text-xs">
+                    <span className="text-text-secondary">Page {txPagination.page} of {txPagination.totalPages}</span>
+                    <div className="flex items-center gap-2">
+                      <button type="button" disabled={txPage <= 1} onClick={() => setTxPage((p) => Math.max(1, p - 1))} className="px-3 py-1 rounded-lg border border-border-theme disabled:opacity-40 cursor-pointer">Previous</button>
+                      <button type="button" disabled={txPage >= txPagination.totalPages} onClick={() => setTxPage((p) => p + 1)} className="px-3 py-1 rounded-lg border border-border-theme disabled:opacity-40 cursor-pointer">Next</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </main>
       </div>
     </div>

@@ -611,6 +611,8 @@ export default function CreatorOnboarding() {
   const [youtubeConnection, setYoutubeConnection] = useState(null);
   const [isLoadingYouTube, setIsLoadingYouTube] = useState(true);
   const [isConnectingYouTube, setIsConnectingYouTube] = useState(false);
+  const [isRefreshingYouTube, setIsRefreshingYouTube] = useState(false);
+  const [isDisconnectingYouTube, setIsDisconnectingYouTube] = useState(false);
   const [youtubeFeedback, setYoutubeFeedback] = useState(null);
   const [isYouTubeSelectionModalOpen, setIsYouTubeSelectionModalOpen] = useState(false);
 
@@ -1138,6 +1140,59 @@ export default function CreatorOnboarding() {
         message: errorMsg
       });
       setIsConnectingYouTube(false);
+    }
+  };
+
+  const handleRefreshYouTube = async () => {
+    setIsRefreshingYouTube(true);
+    setYoutubeFeedback(null);
+    try {
+      await axiosInstance.post("/creator/youtube/refresh");
+      await fetchConnectedYouTubeAccount();
+      setYoutubeFeedback({
+        type: "success",
+        message: "YouTube channel metrics refreshed."
+      });
+    } catch (err) {
+      setYoutubeFeedback({
+        type: "error",
+        message: err?.response?.data?.message || "Failed to refresh YouTube metrics."
+      });
+    } finally {
+      setIsRefreshingYouTube(false);
+    }
+  };
+
+  const handleDisconnectYouTube = async (channelId = null) => {
+    setIsDisconnectingYouTube(true);
+    setYoutubeFeedback(null);
+    try {
+      if (channelId && connectedYouTubeChannels.length > 1) {
+        await axiosInstance.delete(`/creator/youtube/channels/${channelId}`);
+      } else {
+        await axiosInstance.delete("/creator/youtube/connection");
+      }
+      await fetchConnectedYouTubeAccount();
+      setFormData((prev) => ({
+        ...prev,
+        socialLinks: {
+          ...prev.socialLinks,
+          youtube: "",
+        },
+      }));
+      setYoutubeFeedback({
+        type: "success",
+        message: channelId && connectedYouTubeChannels.length > 1
+          ? "YouTube channel disconnected."
+          : "YouTube account disconnected.",
+      });
+    } catch (err) {
+      setYoutubeFeedback({
+        type: "error",
+        message: err?.response?.data?.message || "Failed to disconnect YouTube."
+      });
+    } finally {
+      setIsDisconnectingYouTube(false);
     }
   };
 
@@ -1927,7 +1982,7 @@ export default function CreatorOnboarding() {
         if (formData.name?.trim()) {
           dispatch(updateAuthUserName(formData.name.trim()));
         }
-        router.replace("/creator/dashboard");
+        router.replace("/creator/subscription/plans?onboarding=true");
       } catch (err) {
         triggerValidationError(
           formatErrorMessage(err, "Failed to complete onboarding. Please try again.")
@@ -2745,84 +2800,94 @@ export default function CreatorOnboarding() {
                               </div>
                             )}
                           </div>
-                          {/* YouTube */}
-                          <div className="space-y-2">
+                          {/* YouTube Channel Connection */}
+                          <div className="col-span-1 sm:col-span-2 space-y-2">
                             {isLoadingYouTube ? (
-                              <div className="flex items-center gap-2.5 p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50">
-                                <svg className="animate-spin w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24">
+                              <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-neutral-200/80 dark:border-neutral-800 flex items-center gap-3">
+                                <svg className="animate-spin w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24">
                                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                                 </svg>
-                                <span className="text-xs text-neutral-500">Checking YouTube connection...</span>
+                                <span className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">
+                                  Checking YouTube connection status...
+                                </span>
                               </div>
                             ) : isYouTubeConnected || isYouTubeExpired ? (
-                              <div className="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 space-y-2.5">
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2">
-                                    <YoutubeIcon className="w-4 h-4 text-red-500" />
-                                    <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-                                      YouTube {connectedYouTubeChannels.length > 1 ? `(${connectedYouTubeChannels.length} channels)` : ""}
-                                    </span>
-                                  </div>
-                                  <span
-                                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                                      isYouTubeConnected
-                                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                              <div className="space-y-2.5">
+                                {connectedYouTubeChannels.map((ch) => (
+                                  <div
+                                    key={ch.channelId}
+                                    className={`p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border transition-all ${
+                                      isYouTubeExpired
+                                        ? "border-amber-300/90 dark:border-amber-800/80"
+                                        : "border-emerald-200/80 dark:border-emerald-800/80"
                                     }`}
                                   >
-                                    {isYouTubeConnected ? "Connected" : "Expired"}
-                                  </span>
-                                </div>
-
-                                {connectedYouTubeChannels.map((ch) => (
-                                  <div key={ch.channelId} className="flex items-center justify-between gap-2.5 text-xs">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      {ch.profilePictureUrl ? (
-                                        <img
-                                          src={ch.profilePictureUrl}
-                                          alt={ch.channelTitle}
-                                          referrerPolicy="no-referrer"
-                                          className="w-7 h-7 rounded-full object-cover shrink-0 border border-neutral-200"
-                                        />
-                                      ) : (
-                                        <div className="w-7 h-7 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-[10px] font-bold shrink-0">
-                                          YT
+                                    <div className="flex items-center justify-between gap-3">
+                                      <div className="flex items-center gap-3 min-w-0">
+                                        {ch.profilePictureUrl ? (
+                                          <img
+                                            src={ch.profilePictureUrl}
+                                            alt={ch.channelTitle || "YouTube Channel"}
+                                            referrerPolicy="no-referrer"
+                                            className="w-10 h-10 rounded-full object-cover border border-neutral-200 dark:border-neutral-700 shrink-0"
+                                          />
+                                        ) : (
+                                          <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-600 shrink-0">
+                                            <YoutubeIcon className="w-5 h-5" />
+                                          </div>
+                                        )}
+                                        <div className="min-w-0">
+                                          <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 block">
+                                            YouTube Channel
+                                          </span>
+                                          <span className="text-sm font-bold text-neutral-900 dark:text-neutral-100 block mt-0.5 truncate">
+                                            {ch.channelTitle || "YouTube Channel"}
+                                          </span>
+                                          {ch.customUrl && (
+                                            <span className="text-xs text-neutral-500 dark:text-neutral-400 block truncate">
+                                              {ch.customUrl}
+                                            </span>
+                                          )}
                                         </div>
-                                      )}
-                                      <div className="min-w-0">
-                                        <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">
-                                          {ch.channelTitle}
-                                        </p>
-                                        <p className="text-[10px] text-neutral-500">
-                                          {Number(ch.subscriberCount || 0).toLocaleString()} subscribers
-                                        </p>
                                       </div>
+
+                                      <span
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${
+                                          isYouTubeExpired
+                                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                                            : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+                                        }`}
+                                      >
+                                        {isYouTubeConnected ? "✓ Connected" : "Expired"}
+                                      </span>
                                     </div>
+
+                                    {isYouTubeExpired && (
+                                      <button
+                                        type="button"
+                                        onClick={handleConnectYouTube}
+                                        disabled={isConnectingYouTube}
+                                        className="mt-3 w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                                      >
+                                        {isConnectingYouTube ? "Redirecting..." : "Re-authorize YouTube"}
+                                      </button>
+                                    )}
                                   </div>
                                 ))}
-
-                                {isYouTubeExpired && (
-                                  <button
-                                    type="button"
-                                    onClick={handleConnectYouTube}
-                                    disabled={isConnectingYouTube}
-                                    className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
-                                  >
-                                    {isConnectingYouTube ? "Redirecting..." : "Re-authorize YouTube"}
-                                  </button>
-                                )}
                               </div>
                             ) : (
-                              <div className="p-3 rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 bg-neutral-50/50 dark:bg-neutral-900/30 flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <YoutubeIcon className="w-4 h-4 text-red-500 shrink-0" />
+                              <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-neutral-900/40 border border-neutral-200/80 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-600 shrink-0">
+                                    <YoutubeIcon className="w-5 h-5" />
+                                  </div>
                                   <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                                    <p className="text-sm font-bold text-neutral-900 dark:text-neutral-100">
                                       Connect YouTube <span className="text-red-500">*</span>
                                     </p>
-                                    <p className="text-[11px] text-neutral-500 truncate">
-                                      Required to verify your YouTube channel
+                                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                                      Verify your YouTube channel and sync subscriber metrics
                                     </p>
                                   </div>
                                 </div>
@@ -2830,7 +2895,7 @@ export default function CreatorOnboarding() {
                                   type="button"
                                   onClick={handleConnectYouTube}
                                   disabled={isConnectingYouTube}
-                                  className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors shrink-0 cursor-pointer disabled:opacity-60"
+                                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors shrink-0 cursor-pointer disabled:opacity-60"
                                 >
                                   {isConnectingYouTube ? "Connecting..." : "Connect YouTube"}
                                 </button>
@@ -2841,10 +2906,10 @@ export default function CreatorOnboarding() {
                               <div
                                 className={`text-[11px] p-2.5 rounded-xl flex items-center justify-between gap-2 ${
                                   youtubeFeedback.type === "success"
-                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900"
                                     : youtubeFeedback.type === "warning"
-                                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                    : "bg-red-50 text-red-700 border border-red-200"
+                                    ? "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 border border-amber-200 dark:border-amber-900"
+                                    : "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border border-red-200 dark:border-red-900"
                                 }`}
                               >
                                 <span>{youtubeFeedback.message}</span>
@@ -2857,18 +2922,6 @@ export default function CreatorOnboarding() {
                                 </button>
                               </div>
                             )}
-                          </div>
-                          {/* YouTube Manual URL (fallback/display) */}
-                          <div className="relative flex items-center">
-                            <YoutubeIcon className="w-4 h-4 text-red-500 absolute left-3" />
-                            <input
-                              type="text"
-                              name="youtube"
-                              value={formData.socialLinks.youtube}
-                              onChange={handleSocialChange}
-                              placeholder="YouTube Channel URL"
-                              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:border-pink-500 transition-all"
-                            />
                           </div>
                           {/* TikTok */}
                           <div className="relative flex items-center">

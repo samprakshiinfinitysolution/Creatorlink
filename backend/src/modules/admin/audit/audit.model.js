@@ -47,6 +47,13 @@ const auditLogSchema = new mongoose.Schema(
 
 auditLogSchema.index({ targetType: 1, targetId: 1, createdAt: -1 });
 auditLogSchema.index({ admin: 1, createdAt: -1 });
+auditLogSchema.index(
+    { "metadata.idempotencyKey": 1 },
+    {
+        unique: true,
+        partialFilterExpression: { "metadata.idempotencyKey": { $type: "string", $gt: "" } }
+    }
+);
 
 const AuditLog = mongoose.model("AuditLog", auditLogSchema);
 

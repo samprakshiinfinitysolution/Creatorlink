@@ -12,7 +12,10 @@ import {
     extendTrialAdminService,
     suspendSubscriptionAdminService,
     reinstateSubscriptionAdminService,
-    cancelSubscriptionAdminService
+    cancelSubscriptionAdminService,
+    adjustCreatorCreditsAdminService,
+    getCreatorTrialConfigAdminService,
+    updateCreatorTrialConfigAdminService
 } from "./adminSubscription.service.js";
 
 export const getAdminSubscriptionAnalytics = asyncHandler(async (req, res) => {
@@ -43,7 +46,7 @@ export const togglePlanStatusAdmin = asyncHandler(async (req, res) => {
 });
 
 export const getAllPlansAdmin = asyncHandler(async (req, res) => {
-    const plans = await getAllPlansAdminService();
+    const plans = await getAllPlansAdminService(req.query.targetRole || null);
     return sendResponse(res, 200, "All subscription plans fetched successfully", plans);
 });
 
@@ -88,6 +91,21 @@ export const cancelSubscriptionAdmin = asyncHandler(async (req, res) => {
     return sendResponse(res, 200, "Subscription canceled successfully", sub);
 });
 
+export const adjustCreatorCreditsAdmin = asyncHandler(async (req, res) => {
+    const result = await adjustCreatorCreditsAdminService(req.user.userId || req.user._id, req.body);
+    return sendResponse(res, 200, "Creator credits adjusted successfully", result);
+});
+
+export const getCreatorTrialConfigAdmin = asyncHandler(async (req, res) => {
+    const config = await getCreatorTrialConfigAdminService();
+    return sendResponse(res, 200, "Creator trial configuration retrieved successfully", config);
+});
+
+export const updateCreatorTrialConfigAdmin = asyncHandler(async (req, res) => {
+    const config = await updateCreatorTrialConfigAdminService(req.user.userId || req.user._id, req.body);
+    return sendResponse(res, 200, "Creator trial configuration updated successfully", config);
+});
+
 export default {
     getAdminSubscriptionAnalytics,
     createSubscriptionPlanAdmin,
@@ -100,6 +118,7 @@ export default {
     extendTrialAdmin,
     suspendSubscriptionAdmin,
     reinstateSubscriptionAdmin,
-    cancelSubscriptionAdmin
+    cancelSubscriptionAdmin,
+    adjustCreatorCreditsAdmin
 };
 

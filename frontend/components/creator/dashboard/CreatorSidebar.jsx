@@ -154,23 +154,22 @@ const navItems = [
 
 function SidebarContent({
   pathname,
+  router,
   setMobileOpen,
   handleLogout,
   collapsed = false,
-  toggleCollapsed = () => {},
+  toggleCollapsed = () => { },
   countsByCategory = {}
 }) {
   return (
     <div
-      className={`flex flex-col h-full bg-surface text-foreground border-r border-border-theme select-none transition-all duration-300 ease-in-out ${
-        collapsed ? "w-[72px]" : "w-64"
-      }`}
+      className={`flex flex-col h-full bg-surface text-foreground border-r border-border-theme select-none transition-all duration-300 ease-in-out ${collapsed ? "w-[72px]" : "w-64"
+        }`}
     >
       {/* Top Header with 3-bar Toggle Button */}
       <div
-        className={`border-b border-border-theme flex items-center h-16 shrink-0 transition-all ${
-          collapsed ? "justify-center px-2" : "justify-between px-4 sm:px-5"
-        }`}
+        className={`border-b border-border-theme flex items-center h-16 shrink-0 transition-all ${collapsed ? "justify-center px-2" : "justify-between px-4 sm:px-5"
+          }`}
       >
         {!collapsed ? (
           <>
@@ -219,9 +218,8 @@ function SidebarContent({
 
       {/* Navigation Items List */}
       <nav
-        className={`flex-1 space-y-0.5 overflow-y-auto custom-scrollbar transition-all ${
-          collapsed ? "px-2 py-2.5" : "px-3 py-3"
-        }`}
+        className={`flex-1 space-y-0.5 overflow-y-auto custom-scrollbar transition-all ${collapsed ? "px-2 py-2.5" : "px-3 py-3"
+          }`}
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -243,27 +241,37 @@ function SidebarContent({
             <Link
               key={item.name}
               href={item.href}
-              onClick={() => setMobileOpen(false)}
+              onClick={(e) => {
+                const isProtectedItem =
+                  item.href !== "/creator/subscription" &&
+                  item.href !== "/creator/subscription/plans";
+
+                if (pathname?.startsWith("/creator/subscription/plans") && isProtectedItem) {
+                  e.preventDefault();
+                  setMobileOpen(false);
+                  const params = new URLSearchParams(window.location.search);
+                  params.set("membershipRequired", "true");
+                  router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+                  return;
+                }
+                setMobileOpen(false);
+              }}
               title={item.name}
-              className={`flex items-center rounded-xl font-sans font-medium text-[13px] sm:text-[13.5px] transition-all duration-150 group ${
-                collapsed
-                  ? `justify-center w-full h-10 ${
-                      isActive
-                        ? "bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] font-semibold"
-                        : "text-text-secondary hover:text-foreground hover:bg-surface-muted"
-                    }`
-                  : `gap-2.5 px-3 py-2 ${
-                      isActive
-                        ? "bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] font-semibold"
-                        : "text-text-secondary hover:text-foreground hover:bg-surface-muted"
-                    }`
-              }`}
+              className={`flex items-center rounded-xl font-sans font-medium text-[13px] sm:text-[13.5px] transition-all duration-150 group ${collapsed
+                ? `justify-center w-full h-10 ${isActive
+                  ? "bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] font-semibold"
+                  : "text-text-secondary hover:text-foreground hover:bg-surface-muted"
+                }`
+                : `gap-2.5 px-3 py-2 ${isActive
+                  ? "bg-[#fff0f4] dark:bg-[#2a171f] text-[#ff2d6c] font-semibold"
+                  : "text-text-secondary hover:text-foreground hover:bg-surface-muted"
+                }`
+                }`}
             >
               <div className="relative flex items-center justify-center shrink-0">
                 <Icon
-                  className={`w-[18px] h-[18px] shrink-0 transition-colors ${
-                    isActive ? "text-[#ff2d6c]" : "text-text-secondary group-hover:text-foreground"
-                  }`}
+                  className={`w-[18px] h-[18px] shrink-0 transition-colors ${isActive ? "text-[#ff2d6c]" : "text-text-secondary group-hover:text-foreground"
+                    }`}
                 />
                 {collapsed && badgeCount > 0 && (
                   <span className="absolute -top-1.5 -right-2 px-1 min-w-[14px] h-[14px] flex items-center justify-center rounded-full text-[9px] font-bold bg-[#ff2d6c] text-white leading-none shrink-0 shadow-2xs">
@@ -292,9 +300,8 @@ function SidebarContent({
           type="button"
           onClick={handleLogout}
           title="Log Out"
-          className={`w-full flex items-center rounded-xl font-sans font-medium text-[13px] sm:text-[13.5px] text-text-secondary hover:text-red-500 hover:bg-red-500/10 transition-all duration-150 cursor-pointer text-left ${
-            collapsed ? "justify-center h-10" : "gap-2.5 px-3 py-2"
-          }`}
+          className={`w-full flex items-center rounded-xl font-sans font-medium text-[13px] sm:text-[13.5px] text-text-secondary hover:text-red-500 hover:bg-red-500/10 transition-all duration-150 cursor-pointer text-left ${collapsed ? "justify-center h-10" : "gap-2.5 px-3 py-2"
+            }`}
         >
           <LogoutIcon className="w-[18px] h-[18px] shrink-0" />
           {!collapsed && <span>Log Out</span>}
@@ -314,7 +321,7 @@ if (typeof window !== "undefined") {
   }
 }
 
-export default function CreatorSidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
+export default function CreatorSidebar({ mobileOpen = false, setMobileOpen = () => { } }) {
   const pathname = usePathname();
   const router = useRouter();
   const dispatch = useDispatch();
@@ -413,12 +420,12 @@ export default function CreatorSidebar({ mobileOpen = false, setMobileOpen = () 
     <>
       {/* Desktop Fixed Sidebar with Expand / Collapse Transition */}
       <aside
-        className={`hidden lg:flex fixed top-0 left-0 bottom-0 z-30 shrink-0 transition-all duration-300 ease-in-out ${
-          collapsed ? "w-[72px]" : "w-64"
-        }`}
+        className={`hidden lg:flex fixed top-0 left-0 bottom-0 z-30 shrink-0 transition-all duration-300 ease-in-out ${collapsed ? "w-[72px]" : "w-64"
+          }`}
       >
         <SidebarContent
           pathname={pathname}
+          router={router}
           setMobileOpen={setMobileOpen}
           handleLogout={handleLogout}
           collapsed={collapsed}
@@ -437,10 +444,11 @@ export default function CreatorSidebar({ mobileOpen = false, setMobileOpen = () 
           <div className="relative z-10 flex flex-col w-64 max-w-full h-full shadow-2xl">
             <SidebarContent
               pathname={pathname}
+              router={router}
               setMobileOpen={setMobileOpen}
               handleLogout={handleLogout}
               collapsed={false}
-              toggleCollapsed={() => {}}
+              toggleCollapsed={() => { }}
               countsByCategory={countsByCategory}
             />
           </div>

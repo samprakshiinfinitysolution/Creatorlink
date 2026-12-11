@@ -29,6 +29,9 @@ export const grantCreatorSubscriptionCreditsService = async ({
     paymentId,
     credits,
     monthlyCredits,
+    expiresAt = null,
+    allocationType = "initial_purchase",
+    idempotencyKey: suppliedIdempotencyKey = null,
     reason,
     session: externalSession = null
 }) => {
@@ -49,7 +52,7 @@ export const grantCreatorSubscriptionCreditsService = async ({
         throw createApiError(400, "Monthly credits to grant must be a positive integer");
     }
 
-    const idempotencyKey = `sub_grant_${paymentId.toString()}`;
+    const idempotencyKey = suppliedIdempotencyKey || `sub_grant_${paymentId.toString()}`;
 
     // Helper to perform the atomic grant within an active session
     const executeGrant = async (activeSession) => {
@@ -65,7 +68,8 @@ export const grantCreatorSubscriptionCreditsService = async ({
             };
         }
 
-        // 1. Atomically update or initialize CreatorCreditBalance
+        // 1. Atomically update or initialize CreatorCreditBalance + push plan-wise credit bucket
+        const now = new Date();
         const updatedBalance = await CreatorCreditBalance.findOneAndUpdate(
             { creator: creatorId },
             {
@@ -74,7 +78,21 @@ export const grantCreatorSubscriptionCreditsService = async ({
                     lifetimeIssued: creditsToGrant
                 },
                 $set: {
-                    lastAllocatedAt: new Date()
+                    lastAllocatedAt: now
+                },
+                $push: {
+                    buckets: {
+                        subscriptionId,
+                        paymentId,
+                        allocationType,
+                        grantedCredits: creditsToGrant,
+                        usedCredits: 0,
+                        remainingCredits: creditsToGrant,
+                        grantedAt: now,
+                        expiresAt: expiresAt ? new Date(expiresAt) : null,
+                        status: "active",
+                        idempotencyKey
+                    }
                 }
             },
             {
@@ -191,6 +209,7 @@ export const allocateCreatorMonthlyCreditsService = async ({
     subscriptionId,
     monthIndex,
     dueDate,
+    expiresAt = null,
     credits,
     reason,
     session: externalSession = null
@@ -239,6 +258,20 @@ export const allocateCreatorMonthlyCreditsService = async ({
                 },
                 $set: {
                     lastAllocatedAt: new Date()
+                },
+                $push: {
+                    buckets: {
+                        subscriptionId,
+                        paymentId: null,
+                        allocationType: "monthly_anniversary",
+                        grantedCredits: creditsToGrant,
+                        usedCredits: 0,
+                        remainingCredits: creditsToGrant,
+                        grantedAt: new Date(),
+                        expiresAt: expiresAt ? new Date(expiresAt) : null,
+                        status: "active",
+                        idempotencyKey
+                    }
                 }
             },
             {
@@ -360,63 +393,92 @@ export const expireCreatorSubscriptionCreditsService = async ({
         throw createApiError(400, "Valid subscription ID is required to expire subscription credits");
     }
 
-    const idempotencyKey = `sub_expire_${subscriptionId.toString()}`;
-
+    let pendingBucketIdempotencyKey = null;
     const executeExpiry = async (activeSession) => {
-        // Fast-path idempotency check
-        const existingTx = await CreditTransaction.findOne({ idempotencyKey }).session(activeSession);
-        if (existingTx) {
-            return {
-                isSuccess: true,
-                alreadyExpired: true,
-                expiredCredits: Math.abs(existingTx.amount),
-                transaction: existingTx
-            };
-        }
-
         const currentBalanceDoc = await CreatorCreditBalance.findOne({ creator: creatorId }).session(activeSession);
-        const unconsumedCredits = currentBalanceDoc ? currentBalanceDoc.currentBalance : 0;
-
-        if (unconsumedCredits <= 0) {
-            return {
-                isSuccess: true,
-                alreadyExpired: false,
-                expiredCredits: 0,
-                transaction: null
-            };
+        if (!currentBalanceDoc || currentBalanceDoc.currentBalance <= 0) {
+            return { isSuccess: true, alreadyExpired: false, expiredCredits: 0, transaction: null };
         }
 
-        // 1. Zero out balance and record lifetimeExpired
-        const updatedBalance = await CreatorCreditBalance.findOneAndUpdate(
-            { creator: creatorId },
-            {
-                $set: { currentBalance: 0 },
-                $inc: { lifetimeExpired: unconsumedCredits }
-            },
-            { new: true, session: activeSession }
+        const hasBuckets = Array.isArray(currentBalanceDoc.buckets) && currentBalanceDoc.buckets.length > 0;
+        if (!hasBuckets) {
+            // Preserve legacy unbucketed balances until explicit migration
+            return { isSuccess: true, alreadyExpired: false, expiredCredits: 0, transaction: null };
+        }
+
+        const now = new Date();
+        const subIdStr = subscriptionId.toString();
+        const dueBuckets = currentBalanceDoc.buckets.filter(
+            (b) =>
+                b.subscriptionId &&
+                b.subscriptionId.toString() === subIdStr &&
+                b.status === "active" &&
+                b.remainingCredits > 0 &&
+                (!b.expiresAt || new Date(b.expiresAt) <= now)
         );
 
-        // 2. Insert audit ledger record with type 'subscription_expired'
-        const [transaction] = await CreditTransaction.create(
-            [
+        let totalExpiredCredits = 0;
+        let lastTransaction = null;
+        let anyAlreadyExpired = false;
+
+        for (const bucket of dueBuckets) {
+            const bucketIdempotencyKey = `bucket_expire_${bucket._id.toString()}`;
+            pendingBucketIdempotencyKey = bucketIdempotencyKey;
+            const existingTx = await CreditTransaction.findOne({ idempotencyKey: bucketIdempotencyKey }).session(activeSession);
+            if (existingTx) {
+                anyAlreadyExpired = true;
+                continue;
+            }
+
+            const amountToExpire = bucket.remainingCredits;
+            const updatedBalance = await CreatorCreditBalance.findOneAndUpdate(
                 {
                     creator: creatorId,
-                    type: "subscription_expired",
-                    amount: -unconsumedCredits,
-                    balanceAfter: 0,
-                    referenceType: "subscription",
-                    referenceId: subscriptionId,
-                    reason: `Unused credits expired upon subscription expiration (${unconsumedCredits} credits)`,
-                    idempotencyKey
-                }
-            ],
-            { session: activeSession }
-        );
+                    currentBalance: { $gte: amountToExpire },
+                    "buckets._id": bucket._id,
+                    "buckets.status": "active",
+                    "buckets.remainingCredits": { $gte: amountToExpire }
+                },
+                {
+                    $inc: { currentBalance: -amountToExpire, lifetimeExpired: amountToExpire },
+                    $set: { "buckets.$.remainingCredits": 0, "buckets.$.status": "expired" }
+                },
+                { new: true, session: activeSession }
+            );
+
+            if (!updatedBalance) continue;
+
+            const [tx] = await CreditTransaction.create(
+                [
+                    {
+                        creator: creatorId,
+                        type: "subscription_expired",
+                        amount: -amountToExpire,
+                        balanceAfter: updatedBalance.currentBalance,
+                        referenceType: "subscription",
+                        referenceId: subscriptionId,
+                        reason: `Unused credits expired upon subscription expiration (${amountToExpire} credits)`,
+                        idempotencyKey: bucketIdempotencyKey
+                    }
+                ],
+                { session: activeSession }
+            );
+
+            totalExpiredCredits += amountToExpire;
+            lastTransaction = tx;
+        }
+
+        return {
+            isSuccess: true,
+            alreadyExpired: totalExpiredCredits === 0 && anyAlreadyExpired,
+            expiredCredits: totalExpiredCredits,
+            transaction: lastTransaction
+        };
 
         return {
             isSuccess: true,
             alreadyExpired: false,
-            expiredCredits: unconsumedCredits,
+            expiredCredits,
             transaction,
             creditBalance: updatedBalance
         };
@@ -439,7 +501,9 @@ export const expireCreatorSubscriptionCreditsService = async ({
 
         const isDuplicateKey = err.code === 11000 && (err.keyPattern?.idempotencyKey || err.message?.includes("idempotencyKey"));
         if (isDuplicateKey) {
-            const existingTx = await CreditTransaction.findOne({ idempotencyKey });
+            const existingTx = pendingBucketIdempotencyKey
+                ? await CreditTransaction.findOne({ idempotencyKey: pendingBucketIdempotencyKey })
+                : null;
             if (existingTx) {
                 return {
                     isSuccess: true,
@@ -512,76 +576,13 @@ export const calculateMonthlyAnniversaryDate = (startDate, monthIndex) => {
  * @returns {Promise<{ processedSubscriptions: number, allocatedCount: number, errors: Array }>}
  */
 export const processCreatorMonthlyAllocationsService = async (currentDate = new Date()) => {
-    const now = currentDate instanceof Date ? currentDate : new Date(currentDate);
-
-    // Eligible: Creator subscriptions that are active or canceled (with currentPeriodEnd > now)
-    const eligibleSubscriptions = await Subscription.find({
-        subscriberRole: "creator",
-        status: { $in: ["active", "canceled"] },
-        currentPeriodEnd: { $gt: now }
-    }).populate("plan");
-
-    let processedCount = 0;
-    let allocatedCount = 0;
-    const errors = [];
-
-    for (const sub of eligibleSubscriptions) {
-        processedCount++;
-        try {
-            // Suspended, expired or past_due subscriptions are ineligible
-            if (sub.status === "suspended" || sub.status === "expired" || sub.status === "past_due") {
-                continue;
-            }
-
-            // Only yearly subscriptions need multi-month scheduled allocations
-            if (sub.billingCycle !== "yearly") {
-                continue;
-            }
-
-            const planCredits = sub.planSnapshot?.monthlyApplicationCredits || sub.plan?.monthlyApplicationCredits || 0;
-            if (!planCredits || planCredits <= 0) {
-                continue;
-            }
-
-            const start = new Date(sub.currentPeriodStart);
-            const end = new Date(sub.currentPeriodEnd);
-
-            // Month 1 was granted on initial payment activation.
-            // Check months 2 through 12 using calendar-month anniversary clamping:
-            for (let m = 2; m <= 12; m++) {
-                const dueDate = calculateMonthlyAnniversaryDate(start, m);
-
-                // Never allocate on or after currentPeriodEnd
-                if (dueDate >= end) {
-                    break;
-                }
-
-                // If dueDate is in the past or now, it is eligible
-                if (dueDate <= now) {
-                    const allocResult = await allocateCreatorMonthlyCreditsService({
-                        creatorId: sub.subscriber,
-                        subscriptionId: sub._id,
-                        monthIndex: m,
-                        dueDate,
-                        credits: planCredits,
-                        reason: `Yearly subscription monthly credit allocation: Month ${m} (${sub.planSnapshot?.name || "Creator Plan"})`
-                    });
-
-                    if (allocResult.isSuccess && !allocResult.alreadyAllocated) {
-                        allocatedCount++;
-                    }
-                }
-            }
-        } catch (err) {
-            console.error(`Error processing monthly allocations for subscription ${sub._id}:`, err);
-            errors.push({ subscriptionId: sub._id, error: err.message });
-        }
-    }
-
+    // Yearly purchases now grant the full credit allowance during payment activation.
+    // Keep this scheduler entry point as a no-op for callers deployed against the old API.
+    void currentDate;
     return {
-        processedSubscriptions: processedCount,
-        allocatedCount,
-        errors
+        processedSubscriptions: 0,
+        allocatedCount: 0,
+        errors: []
     };
 };
 
@@ -633,24 +634,37 @@ export const deductCreatorApplicationCreditService = async ({
         };
     }
 
-    // 1. Conditional atomic deduction on CreatorCreditBalance
-    // Guarantees under concurrency that if two requests race with balance=1, only one succeeds.
-    const updatedBalance = await CreatorCreditBalance.findOneAndUpdate(
-        {
-            creator: creatorId,
-            currentBalance: { $gte: 1 }
-        },
-        {
-            $inc: {
-                currentBalance: -1,
-                lifetimeConsumed: 1
-            }
-        },
-        {
-            new: true,
-            session
+    // 1. FIFO bucket-aware atomic deduction on CreatorCreditBalance
+    const now = new Date();
+    const existingBalanceDoc = await CreatorCreditBalance.findOne({ creator: creatorId }).session(session);
+    let updatedBalance = null;
+    if (existingBalanceDoc && Array.isArray(existingBalanceDoc.buckets) && existingBalanceDoc.buckets.length > 0) {
+        const eligibleBuckets = existingBalanceDoc.buckets
+            .filter((b) => b.status === "active" && b.remainingCredits >= 1 && (!b.expiresAt || new Date(b.expiresAt) > now))
+            .sort((a, b) => {
+                const aExp = a.expiresAt ? new Date(a.expiresAt).getTime() : Number.MAX_SAFE_INTEGER;
+                const bExp = b.expiresAt ? new Date(b.expiresAt).getTime() : Number.MAX_SAFE_INTEGER;
+                return aExp - bExp;
+            });
+        const targetBucket = eligibleBuckets[0];
+        if (targetBucket) {
+            const willExhaust = targetBucket.remainingCredits - 1 === 0;
+            updatedBalance = await CreatorCreditBalance.findOneAndUpdate(
+                { creator: creatorId, currentBalance: { $gte: 1 }, "buckets._id": targetBucket._id, "buckets.remainingCredits": { $gte: 1 } },
+                {
+                    $inc: { currentBalance: -1, lifetimeConsumed: 1, "buckets.$.remainingCredits": -1, "buckets.$.usedCredits": 1 },
+                    ...(willExhaust ? { $set: { "buckets.$.status": "exhausted" } } : {})
+                },
+                { new: true, session }
+            );
         }
-    );
+    } else {
+        updatedBalance = await CreatorCreditBalance.findOneAndUpdate(
+            { creator: creatorId, currentBalance: { $gte: 1 } },
+            { $inc: { currentBalance: -1, lifetimeConsumed: 1 } },
+            { new: true, session }
+        );
+    }
 
     if (!updatedBalance) {
         throw createApiError(
@@ -687,11 +701,59 @@ export const deductCreatorApplicationCreditService = async ({
     };
 };
 
+
+export const expireDueCreatorCreditBucketsService = async (currentDate = new Date()) => {
+    const now = currentDate instanceof Date ? currentDate : new Date(currentDate);
+    const docs = await CreatorCreditBalance.find({
+        buckets: { $elemMatch: { status: "active", remainingCredits: { $gt: 0 }, expiresAt: { $lte: now } } }
+    });
+    let expiredBuckets = 0;
+    let expiredCredits = 0;
+    for (const doc of docs) {
+        for (const bucket of doc.buckets) {
+            if (bucket.status !== "active" || bucket.remainingCredits <= 0 || !bucket.expiresAt || new Date(bucket.expiresAt) > now) continue;
+            const idempotencyKey = `bucket_expire_${bucket._id.toString()}`;
+            const existingTx = await CreditTransaction.findOne({ idempotencyKey });
+            if (existingTx) continue;
+            const amountToExpire = bucket.remainingCredits;
+            const session = await mongoose.startSession();
+            try {
+                await session.withTransaction(async () => {
+                    const existingInTx = await CreditTransaction.findOne({ idempotencyKey }).session(session);
+                    if (existingInTx) return;
+                    const updated = await CreatorCreditBalance.findOneAndUpdate(
+                        { _id: doc._id, currentBalance: { $gte: amountToExpire }, "buckets._id": bucket._id, "buckets.status": "active", "buckets.remainingCredits": { $gte: amountToExpire } },
+                        { $inc: { currentBalance: -amountToExpire, lifetimeExpired: amountToExpire }, $set: { "buckets.$.remainingCredits": 0, "buckets.$.status": "expired" } },
+                        { new: true, session }
+                    );
+                    if (!updated) return;
+                    await CreditTransaction.create([{
+                        creator: doc.creator,
+                        type: "subscription_expired",
+                        amount: -amountToExpire,
+                        balanceAfter: updated.currentBalance,
+                        referenceType: "subscription",
+                        referenceId: bucket.subscriptionId || doc._id,
+                        reason: `Credit bucket expired (${amountToExpire} credits)`,
+                        idempotencyKey
+                    }], { session });
+                    expiredBuckets++;
+                    expiredCredits += amountToExpire;
+                });
+            } finally {
+                await session.endSession();
+            }
+        }
+    }
+    return { expiredBuckets, expiredCredits };
+};
+
 export default {
     grantCreatorSubscriptionCreditsService,
     allocateCreatorMonthlyCreditsService,
     expireCreatorSubscriptionCreditsService,
     processCreatorMonthlyAllocationsService,
     calculateMonthlyAnniversaryDate,
-    deductCreatorApplicationCreditService
+    deductCreatorApplicationCreditService,
+    expireDueCreatorCreditBucketsService
 };

@@ -3,6 +3,11 @@ import Auth from "../auth/auth.model.js";
 import Subscription from "./subscription.model.js";
 import SubscriptionPlan from "./plan.model.js";
 import { evaluateTrialEligibility } from "./trialEligibility.service.js";
+import {
+    grantCreatorSubscriptionCreditsService,
+    expireCreatorSubscriptionCreditsService
+} from "./creatorCredit.service.js";
+import { getOrCreateCreatorTrialConfig } from "./creatorTrialConfig.model.js";
 import createApiError from "../../utils/ApiError.js";
 
 // Trial configuration constants
@@ -227,8 +232,243 @@ export const reEvaluateBrandTrialEligibilityService = async (brandId, profileDat
     }
 };
 
+/**
+ * Activates a one-time free trial for an authenticated Creator using saved CreatorTrialConfig.
+ * Uses atomic Auth.hasUsedCreatorTrial claim + unique_creator_subscription index
+ * to prevent duplicate or concurrent trial activations.
+ *
+ * @param {string|mongoose.Types.ObjectId} creatorId
+ * @returns {Promise<{ subscription: Object, creditBalance: Object }>}
+ */
+export const createCreatorTrialSubscriptionService = async (creatorId) => {
+    if (!creatorId || !mongoose.Types.ObjectId.isValid(creatorId)) {
+        throw createApiError(400, "Valid creator ID is required to activate trial");
+    }
+
+    const trialConfig = await getOrCreateCreatorTrialConfig();
+    if (!trialConfig.isEnabled) {
+        throw createApiError(403, "Creator free trial is currently disabled by platform administration");
+    }
+    const trialDurationDays = Number(trialConfig.durationDays);
+    const trialCredits = Number(trialConfig.credits);
+    const trialTitle = typeof trialConfig.title === "string" ? trialConfig.title.trim() : "";
+    const trialDescription = typeof trialConfig.description === "string" ? trialConfig.description.trim() : "";
+    const feature1 = typeof trialConfig.feature1 === "string" ? trialConfig.feature1.trim() : "";
+    const feature2 = typeof trialConfig.feature2 === "string" ? trialConfig.feature2.trim() : "";
+    const feature3 = typeof trialConfig.feature3 === "string" ? trialConfig.feature3.trim() : "";
+
+    if (
+        !Number.isInteger(trialDurationDays) ||
+        trialDurationDays < 1 ||
+        trialDurationDays > 90 ||
+        !Number.isInteger(trialCredits) ||
+        trialCredits < 1 ||
+        trialCredits > 100 ||
+        !trialTitle ||
+        trialTitle.length > 100 ||
+        !trialDescription ||
+        trialDescription.length > 300 ||
+        !feature1 ||
+        feature1.length > 150 ||
+        !feature2 ||
+        feature2.length > 150 ||
+        !feature3 ||
+        feature3.length > 150
+    ) {
+        throw createApiError(500, "Invalid Creator free trial configuration");
+    }
+    const creatorTrialDurationMs = trialDurationDays * 24 * 60 * 60 * 1000;
+
+    const executeTrialActivation = async (session = null) => {
+        const now = new Date();
+        const trialEndDate = new Date(now.getTime() + creatorTrialDurationMs);
+
+        // 1. Atomically claim permanent one-time trial on Auth
+        const claimedAuth = await Auth.findOneAndUpdate(
+            {
+                _id: creatorId,
+                role: "creator",
+                hasUsedCreatorTrial: { $ne: true }
+            },
+            {
+                $set: {
+                    hasUsedCreatorTrial: true,
+                    creatorTrialUsedAt: now
+                }
+            },
+            { new: true, session }
+        );
+
+        if (!claimedAuth) {
+            const existingUser = await Auth.findById(creatorId).select("_id role hasUsedCreatorTrial").session(session);
+            if (!existingUser) {
+                throw createApiError(404, "Creator account not found");
+            }
+            if (existingUser.role !== "creator") {
+                throw createApiError(403, "Only creator accounts can activate a creator free trial");
+            }
+            throw createApiError(409, "Creator free trial has already been used and is only available once per lifetime");
+        }
+
+        // 2. Check existing creator subscription document
+        const existingSub = await Subscription.findOne({
+            subscriber: creatorId,
+            subscriberRole: "creator"
+        }).session(session);
+
+        if (existingSub && existingSub.status !== "expired") {
+            throw createApiError(409, "Creator already has an active or restricted subscription");
+        }
+
+        const trialPlanSnapshot = {
+            name: trialTitle,
+            slug: "creator-trial",
+            version: 1,
+            price: 0,
+            currency: "INR",
+            billingCycle: "trial",
+            targetRole: "creator",
+            monthlyContactQuota: 0,
+            monthlyApplicationCredits: trialCredits,
+            description: trialDescription,
+            durationDays: trialDurationDays,
+            feature1,
+            feature2,
+            feature3,
+            features: [
+                `${trialCredits} ${feature1}`,
+                `${trialDurationDays}-day ${feature2}`,
+                feature3
+            ]
+        };
+
+        // 3. Expire any leftover credits from the expired subscription before reusing it
+        if (existingSub) {
+            await expireCreatorSubscriptionCreditsService({
+                creatorId,
+                subscriptionId: existingSub._id,
+                reason: "Expired previous subscription credits before Creator Free Trial activation",
+                session
+            });
+        }
+
+        // 4. Create or reuse expired subscription document
+        let subscription;
+        if (existingSub) {
+            existingSub.plan = null;
+            existingSub.planSnapshot = trialPlanSnapshot;
+            existingSub.status = "trialing";
+            existingSub.billingCycle = "trial";
+            existingSub.isComplimentary = false;
+            existingSub.trialStartDate = now;
+            existingSub.trialEndDate = trialEndDate;
+            existingSub.currentPeriodStart = now;
+            existingSub.currentPeriodEnd = trialEndDate;
+            existingSub.quotaState = {
+                monthlyCreditsAllocated: trialCredits,
+                creditsUsed: 0
+            };
+            await existingSub.save({ session });
+            subscription = existingSub;
+        } else {
+            [subscription] = await Subscription.create(
+                [
+                    {
+                        subscriber: creatorId,
+                        subscriberRole: "creator",
+                        plan: null,
+                        planSnapshot: trialPlanSnapshot,
+                        status: "trialing",
+                        billingCycle: "trial",
+                        isComplimentary: false,
+                        trialStartDate: now,
+                        trialEndDate,
+                        currentPeriodStart: now,
+                        currentPeriodEnd: trialEndDate,
+                        quotaState: {
+                            monthlyCreditsAllocated: trialCredits,
+                            creditsUsed: 0
+                        }
+                    }
+                ],
+                { session }
+            );
+        }
+
+        // 5. Grant initial trial credits via existing credit service
+        const creditResult = await grantCreatorSubscriptionCreditsService({
+            creatorId,
+            subscriptionId: subscription._id,
+            paymentId: subscription._id,
+            credits: trialCredits,
+            expiresAt: trialEndDate,
+            allocationType: "trial",
+            reason: `Creator ${trialDurationDays}-day free trial initial credits`,
+            session
+        });
+
+        return {
+            subscription,
+            creditBalance: creditResult?.creditBalance || null
+        };
+    };
+
+const isTransactionUnsupportedError = (error) => {
+    const candidates = [error, error?.cause].filter(Boolean);
+    return candidates.some((err) => {
+        const msg = String(err?.message || "").toLowerCase();
+        const isTxContext = msg.includes("transaction") || msg.includes("replica set");
+        if (
+            msg.includes("transaction numbers are only allowed on a replica set member") ||
+            msg.includes("transaction is not supported") ||
+            msg.includes("transactions are not supported")
+        ) {
+            return true;
+        }
+        if ((err?.code === 20 || err?.codeName === "IllegalOperation") && isTxContext) {
+            return true;
+        }
+        return false;
+    });
+};
+
+    let session = null;
+    try {
+        try {
+            session = await mongoose.startSession();
+        } catch {
+            throw createApiError(
+                503,
+                "Database session unavailable for Creator free trial activation."
+            );
+        }
+
+        let result;
+        await session.withTransaction(async () => {
+            result = await executeTrialActivation(session);
+        });
+        return result;
+    } catch (error) {
+        if (isTransactionUnsupportedError(error)) {
+            throw createApiError(
+                503,
+                "Creator free trial activation requires a MongoDB replica set transaction and is currently unavailable."
+            );
+        }
+        if (error?.code === 11000) {
+            throw createApiError(409, "Creator free trial has already been activated");
+        }
+        throw error;
+    } finally {
+        if (session) {
+            await session.endSession();
+        }
+    }
+};
+
 export default {
     createBrandTrialSubscriptionService,
+    createCreatorTrialSubscriptionService,
     getBrandSubscriptionStatusService,
     reEvaluateBrandTrialEligibilityService
 };

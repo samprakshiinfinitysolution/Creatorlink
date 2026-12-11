@@ -1,10 +1,10 @@
 import { processSubscriptionExpirations } from "./expiry.service.js";
-import { processCreatorMonthlyAllocationsService } from "./creatorCredit.service.js";
+import { expireDueCreatorCreditBucketsService } from "./creatorCredit.service.js";
 
 /**
  * Executes all periodic subscription background jobs:
  * 1. Expiration evaluation for Brand and Creator subscriptions (pauses Brand campaigns, zeroes expired Creator credits).
- * 2. Monthly credit allocations for active and eligible canceled yearly Creator subscriptions.
+ * 2. Credit bucket expiry for Creator subscriptions. Paid credits are granted at purchase.
  * 
  * Production Scheduling:
  * - Safe for single or multi-instance execution (idempotency keys and atomic transactions prevent duplicate actions).
@@ -25,11 +25,12 @@ export const runSubscriptionSchedulerJobs = async (options = {}) => {
         `[Subscription Scheduler] Expiry sweep completed: ${expiryResult.expiredCount} expired (${expiryResult.brandExpiredCount} brand, ${expiryResult.creatorExpiredCount} creator).`
     );
 
-    // 2. Process Monthly Creator Allocations (Yearly drops & missed periods)
-    const allocationResult = await processCreatorMonthlyAllocationsService(now);
+    // 2. Expire due Creator credit buckets. Yearly credits are granted in full at purchase.
+    const bucketExpiryResult = await expireDueCreatorCreditBucketsService(now);
     console.log(
-        `[Subscription Scheduler] Monthly credit allocation completed: ${allocationResult.allocatedCount} allocations granted across ${allocationResult.processedSubscriptions} subscriptions.`
+        `[Subscription Scheduler] Credit bucket expiry completed: ${bucketExpiryResult.expiredBuckets} buckets (${bucketExpiryResult.expiredCredits} credits).`
     );
+    const allocationResult = { processedSubscriptions: 0, allocatedCount: 0, errors: [] };
 
     return {
         timestamp: now,

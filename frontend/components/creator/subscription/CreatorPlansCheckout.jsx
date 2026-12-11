@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import axiosInstance from "@/lib/axios";
 import CreatorSidebar from "@/components/creator/dashboard/CreatorSidebar";
 import CreatorHeader from "@/components/creator/dashboard/CreatorHeader";
@@ -61,6 +61,8 @@ function TicketIcon({ className = "w-4 h-4" }) {
 
 export default function CreatorPlansCheckout() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const membershipRequired = searchParams.get("membershipRequired") === "true";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [retryTrigger, setRetryTrigger] = useState(0);
@@ -70,8 +72,42 @@ export default function CreatorPlansCheckout() {
   const [subscriptionError, setSubscriptionError] = useState(null);
   const [selectedPlanId, setSelectedPlanId] = useState(null);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [activatingTrial, setActivatingTrial] = useState(false);
+  const [trialConfig, setTrialConfig] = useState(null);
   const [error, setError] = useState(null);
   const [successData, setSuccessData] = useState(null);
+
+  const handleActivateTrial = async () => {
+    if (activatingTrial || checkoutLoading) return;
+    if (subscriptionError) {
+      setError("Cannot activate free trial while current subscription status is unverified. Please retry verifying your subscription status first.");
+      return;
+    }
+    setError(null);
+    setActivatingTrial(true);
+    try {
+      const trialRes = await axiosInstance.post("/subscriptions/creator/trial");
+      if (trialRes?.data?.success !== true) {
+        setError(trialRes?.data?.message || "Unable to activate free trial. Please try again.");
+        return;
+      }
+      try {
+        const refreshed = await axiosInstance.get("/subscriptions/creator/current");
+        setCurrentSubscription(refreshed.data?.data || null);
+      } catch {
+        // Ignore refresh error; redirect to dashboard
+      }
+      router.replace("/creator/dashboard");
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        err.message ||
+        "Unable to activate free trial. You can select Starter or Pro below."
+      );
+    } finally {
+      setActivatingTrial(false);
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -84,13 +120,25 @@ export default function CreatorPlansCheckout() {
         // Clear previous stale plans on new fetch/retry so old data is not misleadingly shown
         setPlans([]);
         setCurrentSubscription(null);
+        setTrialConfig(null);
 
-        const [plansRes, currentRes] = await Promise.allSettled([
+        const [plansRes, currentRes, trialConfigRes] = await Promise.allSettled([
           axiosInstance.get("/subscriptions/creator/plans"),
           axiosInstance.get("/subscriptions/creator/current"),
+          axiosInstance.get("/subscriptions/creator/trial-config"),
         ]);
 
         if (isMounted) {
+          if (
+            trialConfigRes.status === "fulfilled" &&
+            trialConfigRes.value.data?.success === true &&
+            trialConfigRes.value.data?.data
+          ) {
+            setTrialConfig(trialConfigRes.value.data.data);
+          } else {
+            setTrialConfig(null);
+            setError("Unable to load Free Trial configuration.");
+          }
           // 1. Process Plans Response
           if (plansRes.status === "fulfilled" && plansRes.value.data?.success) {
             setPlans(plansRes.value.data.data || []);
@@ -136,20 +184,31 @@ export default function CreatorPlansCheckout() {
     };
   }, [retryTrigger]);
 
-  // Format INR Currency
-  const formatPrice = (price) => {
+  // Format the plan currency, defaulting legacy plans to INR.
+  const formatPrice = (price, currency = "INR") => {
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
-      currency: "INR",
+      currency: String(currency || "INR").toUpperCase(),
       maximumFractionDigits: 0,
     }).format(price || 0);
   };
+
+  const trialDurationMinutes = Number(trialConfig?.durationMinutes);
+  const hasMinuteTrialDuration = Number.isFinite(trialDurationMinutes) && trialDurationMinutes > 0;
+  const displayedTrialDuration = hasMinuteTrialDuration ? trialDurationMinutes : trialConfig?.durationDays;
+  const displayedTrialDurationUnit = hasMinuteTrialDuration ? "minutes" : "days";
+  const displayedTrialDurationLabel = hasMinuteTrialDuration ? "Minute" : "Day";
 
   // Razorpay Checkout Execution
   const handleSubscribe = async (plan) => {
     // Safety guard: Block checkout if current subscription status failed to load
     if (subscriptionError) {
       setError("Cannot proceed with checkout while current subscription status is unverified. Please retry verification.");
+      return;
+    }
+    const selectedPrice = billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
+    if (!Number.isFinite(Number(selectedPrice)) || Number(selectedPrice) <= 0) {
+      setError("This zero-price plan has no configured free activation path. Please choose a paid plan or contact support.");
       return;
     }
 
@@ -176,12 +235,16 @@ export default function CreatorPlansCheckout() {
       }
 
       const orderData = orderRes.data.data;
+      const planCurrency = String(plan.currency || "INR").toUpperCase();
+      if (String(orderData.currency || "INR").toUpperCase() !== planCurrency) {
+        throw new Error("The payment order currency does not match the selected plan currency.");
+      }
 
       // 2. Open Razorpay Checkout Modal
       const options = {
         key: orderData.keyId,
         amount: orderData.amount,
-        currency: orderData.currency || "INR",
+        currency: planCurrency,
         name: "CreatorLink",
         description: `${plan.name} (${billingCycle.toUpperCase()}) Creator Membership`,
         order_id: orderData.orderId,
@@ -322,6 +385,35 @@ export default function CreatorPlansCheckout() {
               <span>Back to Subscription Dashboard</span>
             </Link>
           </div>
+
+          {membershipRequired && !currentSubscription && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#fff0f4] dark:bg-[#2a171f]/60 border border-[#FF2D6C]/40 flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold text-[#FF2D6C]">
+                  Membership Activation Required
+                </h2>
+                <p className="text-xs sm:text-sm text-text-primary font-medium">
+                  Please activate your Creator membership to access Dashboard, Portfolio, Services, Campaigns and other Creator features.
+                </p>
+                <p className="text-xs text-text-secondary">
+                  Choose a membership plan or activate your free trial to unlock your Creator dashboard.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const params = new URLSearchParams(searchParams.toString());
+                  params.delete("membershipRequired");
+                  const qs = params.toString();
+                  router.replace(qs ? `/creator/subscription/plans?${qs}` : "/creator/subscription/plans", { scroll: false });
+                }}
+                className="text-xs text-text-secondary hover:text-foreground cursor-pointer shrink-0"
+                aria-label="Dismiss alert"
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
           {/* Header Title */}
           <div className="text-center max-w-2xl mx-auto space-y-3">
@@ -495,10 +587,107 @@ export default function CreatorPlansCheckout() {
           ) : (
             /* PLANS PRICING GRID */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Free Trial Card */}
+              {trialConfig && (
+              <div className="relative p-6 sm:p-7 rounded-2xl bg-surface border border-border-theme hover:border-secondary/50 hover:shadow-md transition-all flex flex-col justify-between shadow-xs">
+                <span className="absolute -top-3 left-6 px-3 py-0.5 rounded-full text-[10px] font-bold bg-secondary text-white uppercase tracking-wider shadow-xs">
+                  FREE TRIAL
+                </span>
+
+                <div className="space-y-5">
+                  {/* Plan Header */}
+                  <div className="space-y-1.5">
+                    <h3 className="font-serif font-semibold text-2xl text-foreground tracking-wide">
+                      {trialConfig.title || "Free Trial"}
+                    </h3>
+                    <p className="text-xs text-text-secondary leading-relaxed min-h-[36px]">
+                      {trialConfig.description || "Try CreatorLink risk-free. Available once per lifetime."}
+                    </p>
+                  </div>
+
+                  {/* Pricing Tag */}
+                  <div className="p-4 rounded-xl bg-surface-muted/40 border border-border-theme space-y-1">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-serif text-3xl font-bold text-foreground">
+                        ₹0
+                      </span>
+                      <span className="text-xs font-medium text-text-secondary">
+                        / {displayedTrialDuration} {displayedTrialDurationUnit}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-semibold text-secondary pt-0.5">
+                      {trialConfig.credits} Application Credits · One-time only
+                    </p>
+                  </div>
+
+                  {/* Features List */}
+                  <ul className="space-y-2.5 text-xs text-text-secondary">
+                    <li className="flex items-start gap-2.5">
+                      <CheckIcon className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>{trialConfig.credits} {trialConfig.feature1 || "Campaign Application Credits"}</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <CheckIcon className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>{displayedTrialDuration}-{displayedTrialDurationLabel.toLowerCase()} {trialConfig.feature2 || "Full access to apply"}</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <CheckIcon className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>{trialConfig.feature3 || "One-time lifetime eligibility (non-renewable)"}</span>
+                    </li>
+                  </ul>
+                </div>
+
+                {(() => {
+                  const subStatus = currentSubscription?.status;
+                  const isTrialActive = subStatus === "trialing";
+                  const isPaidActive = subStatus === "active" || subStatus === "past_due";
+                  const isRestricted = subStatus === "suspended" || subStatus === "canceled";
+                  const hasUsedTrial = Boolean(trialConfig?.hasUsedCreatorTrial);
+                  const isTrialBtnDisabled =
+                    activatingTrial ||
+                    checkoutLoading ||
+                    Boolean(subscriptionError) ||
+                    trialConfig.isEnabled === false ||
+                    isTrialActive ||
+                    isPaidActive ||
+                    isRestricted ||
+                    hasUsedTrial;
+
+                  const trialBtnLabel = activatingTrial
+                    ? "Activating Trial..."
+                    : subscriptionError
+                    ? "Verification Required"
+                    : trialConfig.isEnabled === false
+                    ? "Free Trial Unavailable"
+                    : isTrialActive
+                    ? "Free Trial Active"
+                    : isPaidActive
+                    ? "Membership Already Active"
+                    : isRestricted
+                    ? "Subscription Restricted"
+                    : hasUsedTrial
+                    ? "Free Trial Already Used"
+                    : `Start ${displayedTrialDuration}-${displayedTrialDurationLabel} Free Trial`;
+
+                  return (
+                    <button
+                      type="button"
+                      onClick={handleActivateTrial}
+                      disabled={isTrialBtnDisabled}
+                      className="mt-6 w-full py-3 px-4 rounded-xl bg-secondary text-white hover:bg-secondary/90 shadow-xs text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {trialBtnLabel}
+                    </button>
+                  );
+                })()}
+              </div>
+              )}
+
               {plans.map((plan) => {
                 const isSelected = selectedPlanId === plan._id;
                 const buttonState = getPlanButtonState(plan);
                 const price = billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
+                const planCurrency = String(plan.currency || "INR").toUpperCase();
                 const credits = plan.monthlyApplicationCredits || 0;
 
                 return (
@@ -533,7 +722,7 @@ export default function CreatorPlansCheckout() {
                       <div className="p-4 rounded-xl bg-surface-muted/40 border border-border-theme space-y-1">
                         <div className="flex items-baseline gap-1">
                           <span className="font-sans font-bold text-3xl sm:text-4xl text-foreground">
-                            {formatPrice(price)}
+                            {formatPrice(price, planCurrency)}
                           </span>
                           <span className="text-xs text-text-secondary font-medium">
                             / {billingCycle === "yearly" ? "year" : "month"}
@@ -541,7 +730,7 @@ export default function CreatorPlansCheckout() {
                         </div>
                         {billingCycle === "yearly" && plan.priceMonthly > 0 && (
                           <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium block">
-                            Equiv. ~{formatPrice(Math.round(plan.priceYearly / 12))}/month
+                            Equiv. ~{formatPrice(Math.round(plan.priceYearly / 12), planCurrency)}/month
                           </span>
                         )}
                       </div>

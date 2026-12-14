@@ -17,7 +17,7 @@ const contactUnlockSchema = new mongoose.Schema(
             ref: "Subscription",
             required: true
         },
-        // "trial" for trial unlocks, or "YYYY-MM" for calendar-month quota accounting
+        // Historical unlock-period metadata; it does not enforce or track subscription quotas.
         quotaPeriodKey: {
             type: String,
             required: true,

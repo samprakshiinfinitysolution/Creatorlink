@@ -331,12 +331,12 @@ export default function BrandOnboarding() {
       const p = profileData?.data || profileData;
       if (!p) return;
 
-      // 1. If already onboarded, redirect directly to dashboard
+      // Onboarded Brands must choose a free trial or paid plan before entering the dashboard.
       if (p.isOnboarded) {
         if (typeof window !== "undefined") {
           localStorage.removeItem("brand_onboarding_step");
         }
-        router.replace("/brand/dashboard");
+        router.replace("/brand/subscription/plans");
         return;
       }
 
@@ -800,7 +800,7 @@ export default function BrandOnboarding() {
         if (typeof window !== "undefined") {
           localStorage.removeItem("brand_onboarding_step");
         }
-        router.push("/brand/dashboard");
+        router.push("/brand/subscription/plans");
       }
     } catch (err) {
       setValidationError(

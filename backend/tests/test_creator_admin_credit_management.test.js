@@ -9,6 +9,8 @@ import CreatorProfile from "../src/modules/creator/profile/profile.model.js";
 import SubscriptionPayment from "../src/modules/subscriptions/subscriptionPayment.model.js";
 import CreatorCreditBalance from "../src/modules/subscriptions/creatorCreditBalance.model.js";
 import CreditTransaction from "../src/modules/subscriptions/creditTransaction.model.js";
+import BrandCreditBalance from "../src/modules/subscriptions/brandCreditBalance.model.js";
+import BrandCreditTransaction from "../src/modules/subscriptions/brandCreditTransaction.model.js";
 import Subscription from "../src/modules/subscriptions/subscription.model.js";
 import SubscriptionPlan from "../src/modules/subscriptions/plan.model.js";
 import Notification from "../src/modules/notifications/notification.model.js";
@@ -285,34 +287,53 @@ test("admin subscriber identity validation rejects missing, conflicting, and rol
 
 test("Brand complimentary grants require a Brand plan while valid Brand activation remains available", async () => {
     const originals = {
+        startSession: mongoose.startSession,
         authFindById: Auth.findById,
         planFindById: SubscriptionPlan.findById,
         subFindOne: Subscription.findOne,
         subCreate: Subscription.create,
         auditCreate: AuditLog.create,
         notificationFindOne: Notification.findOne,
-        notificationCreate: Notification.create
+        notificationCreate: Notification.create,
+        brandBalanceFindOneAndUpdate: BrandCreditBalance.findOneAndUpdate,
+        brandTransactionFindOne: BrandCreditTransaction.findOne,
+        brandTransactionCreate: BrandCreditTransaction.create
     };
     const brandId = new mongoose.Types.ObjectId();
     const adminId = new mongoose.Types.ObjectId();
     const planId = new mongoose.Types.ObjectId();
-    let plan = { _id: planId, targetRole: "brand", name: "Brand Plan", slug: "brand-plan", monthlyContactQuota: 5, features: [] };
+    let plan = { _id: planId, targetRole: "brand", name: "Brand Plan", slug: "brand-plan", monthlyCredits: 5, features: [] };
     const createdSubscriptions = [];
+    const grantTransactions = new Map();
+    let walletBalance = 0;
+    mongoose.startSession = async () => ({ inTransaction: () => true, withTransaction: async (callback) => callback(), endSession: async () => {} });
     Auth.findById = async () => ({ _id: brandId, role: "brand" });
     SubscriptionPlan.findById = async () => plan;
-    Subscription.findOne = async (query) => {
+    Subscription.findOne = (query) => ({ session: async () => {
         assert.equal(query.brand.toString(), brandId.toString());
         return null;
-    };
-    Subscription.create = async (doc) => {
+    } });
+    Subscription.create = async ([doc]) => {
         createdSubscriptions.push(doc);
-        return { ...doc, _id: new mongoose.Types.ObjectId(), toObject() { return { ...this }; } };
+        const result = { ...doc, _id: new mongoose.Types.ObjectId(), toObject() { return { ...this }; }, async save() { return this; } };
+        createdSubscriptions[createdSubscriptions.length - 1] = result;
+        return [result];
     };
-    AuditLog.create = async () => ({});
+    BrandCreditTransaction.findOne = ({ idempotencyKey }) => ({ session: async () => grantTransactions.get(idempotencyKey) || null });
+    BrandCreditTransaction.create = async ([record]) => {
+        const saved = { ...record, _id: new mongoose.Types.ObjectId() };
+        grantTransactions.set(saved.idempotencyKey, saved);
+        return [saved];
+    };
+    BrandCreditBalance.findOneAndUpdate = async (_filter, update) => {
+        walletBalance += update.$inc.currentBalance;
+        return { currentBalance: walletBalance };
+    };
+    AuditLog.create = async ([record]) => [record];
     Notification.findOne = async () => null;
     Notification.create = async (doc) => ({ ...doc, sender: null, toObject() { return { ...this }; } });
     try {
-        const result = await grantComplimentarySubscriptionService(adminId, { brandId, planId, reason: "Brand grant" });
+        const result = await grantComplimentarySubscriptionService(adminId, { brandId, planId, reason: "Brand grant", idempotencyKey: "brand-grant-one" });
         assert.equal(result.brand.toString(), brandId.toString());
         assert.equal(result.status, "active");
 
@@ -320,17 +341,19 @@ test("Brand complimentary grants require a Brand plan while valid Brand activati
             subscriberRole: "brand",
             subscriberId: brandId,
             planId,
-            reason: "Brand grant through role identity"
+            reason: "Brand grant through role identity",
+            idempotencyKey: "brand-grant-two"
         });
         assert.equal(subscriberIdResult.brand.toString(), brandId.toString());
         assert.equal(createdSubscriptions[1].brand.toString(), brandId.toString());
 
         plan = { ...plan, targetRole: "creator" };
         await assert.rejects(
-            () => grantComplimentarySubscriptionService(adminId, { brandId, planId, reason: "Wrong-role plan" }),
+            () => grantComplimentarySubscriptionService(adminId, { brandId, planId, reason: "Wrong-role plan", idempotencyKey: "brand-grant-wrong-plan" }),
             (error) => error.statusCode === 404 && /Brand subscription plan/.test(error.message)
         );
     } finally {
+        mongoose.startSession = originals.startSession;
         Auth.findById = originals.authFindById;
         SubscriptionPlan.findById = originals.planFindById;
         Subscription.findOne = originals.subFindOne;
@@ -338,6 +361,9 @@ test("Brand complimentary grants require a Brand plan while valid Brand activati
         AuditLog.create = originals.auditCreate;
         Notification.findOne = originals.notificationFindOne;
         Notification.create = originals.notificationCreate;
+        BrandCreditBalance.findOneAndUpdate = originals.brandBalanceFindOneAndUpdate;
+        BrandCreditTransaction.findOne = originals.brandTransactionFindOne;
+        BrandCreditTransaction.create = originals.brandTransactionCreate;
     }
 });
 
@@ -412,7 +438,7 @@ test("admin subscriber listing preserves Brand response and adds Creator identit
         });
         assert.equal(brand.subscriber.id.toString(), brandUserId.toString());
         assert.equal(brand.subscriber.avatar, "brand-logo.png");
-        assert.equal(brand.creditBalance, undefined);
+        assert.deepEqual(brand.creditBalance, { currentBalance: 0, lifetimeIssued: 0, lifetimeConsumed: 0, lifetimeExpired: 0 });
     } finally {
         Subscription.aggregate = originalAggregate;
     }
@@ -566,7 +592,9 @@ test("Brand dossier response keeps its existing fields and queries", async () =>
         brandProfileFindOne: BrandProfile.findOne,
         paymentFind: SubscriptionPayment.find,
         unlockFind: ContactUnlock.find,
-        auditFind: AuditLog.find
+        auditFind: AuditLog.find,
+        brandBalanceFindOne: BrandCreditBalance.findOne,
+        brandTransactionFind: BrandCreditTransaction.find
     };
     const brandId = new mongoose.Types.ObjectId();
     const subscriptionId = new mongoose.Types.ObjectId();
@@ -576,6 +604,8 @@ test("Brand dossier response keeps its existing fields and queries", async () =>
     const payments = [{ _id: new mongoose.Types.ObjectId(), amount: 999, status: "captured" }];
     const unlocks = [{ _id: new mongoose.Types.ObjectId(), creator: new mongoose.Types.ObjectId() }];
     const auditLogs = [{ _id: new mongoose.Types.ObjectId(), action: "SUBSCRIPTION_CANCEL_IMMEDIATE" }];
+    const brandCreditBalance = { brand: brandId, currentBalance: 14, lifetimeIssued: 20, lifetimeConsumed: 4, lifetimeExpired: 2, buckets: [] };
+    const brandCreditTransactions = [{ _id: new mongoose.Types.ObjectId(), amount: 14 }];
 
     Subscription.findById = () => ({ populate: async () => subscription });
     Auth.findById = (id) => {
@@ -610,15 +640,30 @@ test("Brand dossier response keeps its existing fields and queries", async () =>
             sort() { return Promise.resolve(auditLogs); }
         };
     };
+    BrandCreditBalance.findOne = (query) => ({
+        lean: async () => {
+            assert.equal(query.brand.toString(), brandId.toString());
+            return brandCreditBalance;
+        }
+    });
+    BrandCreditTransaction.find = (query) => {
+        assert.equal(query.brand.toString(), brandId.toString());
+        return {
+            sort() { return this; },
+            limit(value) { assert.equal(value, 20); return { lean: async () => brandCreditTransactions }; }
+        };
+    };
 
     try {
         const result = await getSubscriberDetailAdminService(subscriptionId);
-        assert.deepEqual(Object.keys(result).sort(), ["auditLogs", "brand", "payments", "subscription", "unlocks"]);
+        assert.deepEqual(Object.keys(result).sort(), ["auditLogs", "brand", "creditBalance", "creditTransactions", "payments", "subscription", "trialRemainingDays", "unlocks"]);
         assert.deepEqual(result.brand, { user: brandUser, profile: brandProfile });
         assert.equal(result.subscription, subscription);
         assert.deepEqual(result.payments, payments);
         assert.deepEqual(result.unlocks, unlocks);
         assert.deepEqual(result.auditLogs, auditLogs);
+        assert.deepEqual(result.creditBalance, brandCreditBalance);
+        assert.deepEqual(result.creditTransactions, brandCreditTransactions);
     } finally {
         Subscription.findById = originals.subscriptionFindById;
         Auth.findById = originals.authFindById;
@@ -626,6 +671,8 @@ test("Brand dossier response keeps its existing fields and queries", async () =>
         SubscriptionPayment.find = originals.paymentFind;
         ContactUnlock.find = originals.unlockFind;
         AuditLog.find = originals.auditFind;
+        BrandCreditBalance.findOne = originals.brandBalanceFindOne;
+        BrandCreditTransaction.find = originals.brandTransactionFind;
     }
 });
 
@@ -643,6 +690,7 @@ test("updateSubscriptionPlanAdminService: currency normalization, validation, an
         currency: "INR",
         version: 1,
         monthlyContactQuota: 0,
+        monthlyCredits: 5,
         monthlyApplicationCredits: 15,
         toObject() { return { ...this }; },
         save: async () => planDoc
@@ -660,7 +708,17 @@ test("updateSubscriptionPlanAdminService: currency normalization, validation, an
         const unchanged = await updateSubscriptionPlanAdminService(adminId, planId, { currency: "USD" });
         assert.equal(unchanged.version, 2);
 
-        // 3. Invalid currency rejected with 400
+        // 3. Brand credits alone bump the version without rewriting the deprecated historical field
+        const creditsChanged = await updateSubscriptionPlanAdminService(adminId, planId, { monthlyCredits: 8 });
+        assert.equal(creditsChanged.version, 3);
+        assert.equal(creditsChanged.monthlyCredits, 8);
+        assert.equal(creditsChanged.monthlyContactQuota, 0);
+        await assert.rejects(
+            () => updateSubscriptionPlanAdminService(adminId, planId, { monthlyCredits: 0 }),
+            (err) => err.statusCode === 400
+        );
+
+        // 4. Invalid currency rejected with 400
         await assert.rejects(
             () => updateSubscriptionPlanAdminService(adminId, planId, { currency: "US" }),
             (err) => err.statusCode === 400

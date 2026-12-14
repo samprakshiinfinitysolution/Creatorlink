@@ -8,8 +8,15 @@ import BrandProfile from "../brand/profile/profile.model.js";
 import CreatorProfile from "../creator/profile/profile.model.js";
 import CreatorCreditBalance from "./creatorCreditBalance.model.js";
 import CreatorTrialConfig, { getOrCreateCreatorTrialConfig } from "./creatorTrialConfig.model.js";
+import BrandTrialConfig, { getOrCreateBrandTrialConfig } from "./brandTrialConfig.model.js";
 import CreditTransaction from "./creditTransaction.model.js";
 import { grantCreatorSubscriptionCreditsService } from "./creatorCredit.service.js";
+import BrandCreditBalance from "./brandCreditBalance.model.js";
+import BrandCreditTransaction from "./brandCreditTransaction.model.js";
+import {
+    grantBrandSubscriptionCreditsService,
+    adjustBrandCreditsAdminService
+} from "./brandCredit.service.js";
 import Campaign from "../brand/campaigns/campaign.model.js";
 import AuditLog from "../admin/audit/audit.model.js";
 import { createNotificationService } from "../notifications/notification.service.js";
@@ -23,8 +30,15 @@ import { getPagination, getPaginationData } from "../../utils/pagination.js";
  * - Revenue strictly excludes free trials and complimentary subscriptions.
  * - Revenue is grouped by currency (currencies are never combined).
  */
-export const getAdminSubscriptionAnalyticsService = async () => {
+export const getAdminSubscriptionAnalyticsService = async (subscriberRole = "brand") => {
+    if (!["brand", "creator"].includes(subscriberRole)) {
+        throw createApiError(400, "Invalid subscriberRole filter. Allowed values: brand, creator");
+    }
     const now = new Date();
+    const roleMatch = subscriberRole === "creator"
+        ? { subscriberRole: "creator" }
+        : { $or: [{ subscriberRole: "brand" }, { subscriberRole: { $exists: false }, brand: { $exists: true } }] };
+    const scoped = (filter = {}) => ({ $and: [roleMatch, filter] });
 
     // 1. Subscriber Counts by Status
     const [
@@ -35,32 +49,32 @@ export const getAdminSubscriptionAnalyticsService = async () => {
         pastDueCount,
         complimentaryCount
     ] = await Promise.all([
-        Subscription.countDocuments(),
-        Subscription.countDocuments({
+        Subscription.countDocuments(roleMatch),
+        Subscription.countDocuments(scoped({
             status: "trialing",
             trialEndDate: { $gt: now }
-        }),
-        Subscription.countDocuments({
+        })),
+        Subscription.countDocuments(scoped({
             status: "active",
             isComplimentary: false,
             currentPeriodEnd: { $gt: now }
-        }),
-        Subscription.countDocuments({
+        })),
+        Subscription.countDocuments(scoped({
             $or: [
                 { status: "expired" },
                 { billingCycle: "trial", trialEndDate: { $lte: now } },
                 { billingCycle: { $ne: "trial" }, status: { $ne: "trialing" }, currentPeriodEnd: { $lte: now } }
             ]
-        }),
-        Subscription.countDocuments({ status: "past_due" }),
-        Subscription.countDocuments({ isComplimentary: true, status: "active" })
+        })),
+        Subscription.countDocuments(scoped({ status: "past_due" })),
+        Subscription.countDocuments(scoped({ isComplimentary: true, status: "active" }))
     ]);
 
     // 2. Revenue Aggregation (Grouped by Currency from captured payments)
     const revenueByCurrency = await SubscriptionPayment.aggregate([
         {
             $match: {
-                status: "captured"
+                $and: [roleMatch, { status: "captured" }]
             }
         },
         {
@@ -74,6 +88,7 @@ export const getAdminSubscriptionAnalyticsService = async () => {
 
     // 3. Plan & Billing Cycle Distribution
     const planDistribution = await Subscription.aggregate([
+        { $match: roleMatch },
         {
             $group: {
                 _id: {
@@ -121,7 +136,7 @@ export const createSubscriptionPlanAdminService = async (adminId, planData) => {
         priceYearly,
         currency = "INR",
         targetRole = "brand",
-        monthlyContactQuota = 0,
+        monthlyCredits = 0,
         monthlyApplicationCredits = 0,
         features = [],
         trialAllowed = true
@@ -133,11 +148,13 @@ export const createSubscriptionPlanAdminService = async (adminId, planData) => {
     if (!name || !slug || priceMonthly === undefined || priceYearly === undefined) {
         throw createApiError(400, "Missing required plan fields (name, slug, priceMonthly, priceYearly)");
     }
-    if (targetRole === "brand" && (!monthlyContactQuota || Number(monthlyContactQuota) < 1)) {
-        throw createApiError(400, "Brand plans require monthlyContactQuota >= 1");
+    const resolvedBrandCredits = Number(monthlyCredits || 0);
+    if (targetRole === "brand" && (!Number.isInteger(resolvedBrandCredits) || resolvedBrandCredits < 1)) {
+        throw createApiError(400, "Brand plans require a positive integer monthlyCredits (>= 1)");
     }
-    if (targetRole === "creator" && (monthlyApplicationCredits === undefined || Number(monthlyApplicationCredits) < 0)) {
-        throw createApiError(400, "Creator plans require monthlyApplicationCredits >= 0");
+    const creatorCredits = Number(monthlyApplicationCredits);
+    if (targetRole === "creator" && (!Number.isSafeInteger(creatorCredits) || creatorCredits <= 0)) {
+        throw createApiError(400, "Creator plans require monthlyApplicationCredits to be a positive integer");
     }
 
     const existing = await SubscriptionPlan.findOne({ slug: slug.trim().toLowerCase() });
@@ -154,8 +171,8 @@ export const createSubscriptionPlanAdminService = async (adminId, planData) => {
         priceYearly: Number(priceYearly),
         currency: currency.trim().toUpperCase(),
         targetRole,
-        monthlyContactQuota: targetRole === "brand" ? Number(monthlyContactQuota) : 0,
-        monthlyApplicationCredits: targetRole === "creator" ? Number(monthlyApplicationCredits) : 0,
+        monthlyCredits: targetRole === "brand" ? resolvedBrandCredits : 0,
+        monthlyApplicationCredits: targetRole === "creator" ? creatorCredits : 0,
         features: Array.isArray(features) ? features : [],
         trialAllowed: Boolean(trialAllowed),
         isActive: true
@@ -185,12 +202,12 @@ export const updateSubscriptionPlanAdminService = async (adminId, planId, update
 
     const previousState = plan.toObject();
 
-    // Check if price or quota changed; if so, bump version
+    // Check if price or credit allocation changed; if so, bump version
     const priceChanged =
         (updateData.priceMonthly !== undefined && updateData.priceMonthly !== plan.priceMonthly) ||
         (updateData.priceYearly !== undefined && updateData.priceYearly !== plan.priceYearly);
-    const quotaChanged =
-        (updateData.monthlyContactQuota !== undefined && updateData.monthlyContactQuota !== plan.monthlyContactQuota) ||
+    const creditAllocationChanged =
+        (updateData.monthlyCredits !== undefined && updateData.monthlyCredits !== plan.monthlyCredits) ||
         (updateData.monthlyApplicationCredits !== undefined && updateData.monthlyApplicationCredits !== plan.monthlyApplicationCredits);
 
     let cleanCurrency;
@@ -203,7 +220,7 @@ export const updateSubscriptionPlanAdminService = async (adminId, planId, update
         currencyChanged = cleanCurrency !== (plan.currency || "INR");
     }
 
-    if (priceChanged || quotaChanged || currencyChanged) {
+    if (priceChanged || creditAllocationChanged || currencyChanged) {
         plan.version = (plan.version || 1) + 1;
     }
 
@@ -212,8 +229,20 @@ export const updateSubscriptionPlanAdminService = async (adminId, planId, update
     if (updateData.priceMonthly !== undefined) plan.priceMonthly = Number(updateData.priceMonthly);
     if (updateData.priceYearly !== undefined) plan.priceYearly = Number(updateData.priceYearly);
     if (cleanCurrency !== undefined) plan.currency = cleanCurrency;
-    if (updateData.monthlyContactQuota !== undefined) plan.monthlyContactQuota = Number(updateData.monthlyContactQuota);
-    if (updateData.monthlyApplicationCredits !== undefined) plan.monthlyApplicationCredits = Number(updateData.monthlyApplicationCredits);
+    if (updateData.monthlyCredits !== undefined) {
+        const nextCredits = Number(updateData.monthlyCredits);
+        if ((plan.targetRole || "brand") === "brand" && (!Number.isInteger(nextCredits) || nextCredits < 1)) {
+            throw createApiError(400, "Brand monthlyCredits must be a positive integer");
+        }
+        plan.monthlyCredits = nextCredits;
+    }
+    if (updateData.monthlyApplicationCredits !== undefined) {
+        const creatorCredits = Number(updateData.monthlyApplicationCredits);
+        if ((plan.targetRole || "brand") === "creator" && (!Number.isSafeInteger(creatorCredits) || creatorCredits <= 0)) {
+            throw createApiError(400, "Creator monthlyApplicationCredits must be a positive integer");
+        }
+        plan.monthlyApplicationCredits = creatorCredits;
+    }
     if (updateData.features !== undefined) plan.features = updateData.features;
     if (updateData.trialAllowed !== undefined) plan.trialAllowed = Boolean(updateData.trialAllowed);
     if (updateData.isActive !== undefined) plan.isActive = Boolean(updateData.isActive);
@@ -273,13 +302,27 @@ export const getAllPlansAdminService = async (targetRole = null) => {
     const plans = await SubscriptionPlan.find(query).sort({ createdAt: -1 });
 
     // Aggregate subscriber counts for each plan
+    const subscriberRoleMatch = targetRole === "creator"
+        ? { subscriberRole: "creator" }
+        : targetRole === "brand"
+            ? { $or: [{ subscriberRole: "brand" }, { subscriberRole: { $exists: false }, brand: { $exists: true } }] }
+            : {};
+    const now = new Date();
     const planCounts = await Subscription.aggregate([
+        ...(targetRole ? [{ $match: subscriberRoleMatch }] : []),
         {
             $group: {
                 _id: "$plan",
                 activeCount: {
                     $sum: {
-                        $cond: [{ $in: ["$status", ["active", "trialing"]] }, 1, 0]
+                        $cond: [{
+                            $or: [
+                                { $and: [{ $eq: ["$status", "active"] }, { $gt: ["$currentPeriodEnd", now] }] },
+                                { $and: [{ $eq: ["$status", "trialing"] }, { $gt: ["$trialEndDate", now] }] },
+                                { $and: [{ $eq: ["$status", "canceled"] }, { $gt: ["$currentPeriodEnd", now] }] },
+                                { $and: [{ $eq: ["$status", "past_due"] }, { $gte: ["$gracePeriodEnd", now] }] }
+                            ]
+                        }, 1, 0]
                     }
                 },
                 totalCount: { $sum: 1 }
@@ -323,7 +366,7 @@ export const getAllSubscribersAdminService = async (queryParams = {}) => {
     }
     const matchQuery = subscriberRole === "creator"
         ? { subscriberRole: "creator" }
-        : { $or: [{ subscriberRole: "brand" }, { subscriberRole: { $exists: false } }] };
+        : { $or: [{ subscriberRole: "brand" }, { subscriberRole: { $exists: false }, brand: { $exists: true } }] };
 
     if (status && status !== "all") {
         matchQuery.status = status;
@@ -336,18 +379,23 @@ export const getAllSubscribersAdminService = async (queryParams = {}) => {
     const pipeline = [
         { $match: matchQuery },
         {
+            $addFields: {
+                adminSubscriberId: subscriberRole === "creator" ? "$subscriber" : { $ifNull: ["$brand", "$subscriber"] }
+            }
+        },
+        {
             $lookup: {
                 from: Auth.collection.name,
-                localField: subscriberRole === "creator" ? "subscriber" : "brand",
+                localField: "adminSubscriberId",
                 foreignField: "_id",
                 as: "brandUser"
             }
         },
-        { $unwind: "$brandUser" },
+        { $unwind: { path: "$brandUser", preserveNullAndEmptyArrays: true } },
         {
             $lookup: {
                 from: subscriberRole === "creator" ? CreatorProfile.collection.name : BrandProfile.collection.name,
-                localField: subscriberRole === "creator" ? "subscriber" : "brand",
+                localField: "adminSubscriberId",
                 foreignField: "user",
                 as: "brandProfile"
             }
@@ -370,6 +418,18 @@ export const getAllSubscribersAdminService = async (queryParams = {}) => {
                 }
             },
             { $addFields: { creatorBalance: { $arrayElemAt: ["$creatorBalance", 0] } } }
+        );
+    } else {
+        pipeline.push(
+            {
+                $lookup: {
+                    from: BrandCreditBalance.collection.name,
+                    localField: "adminSubscriberId",
+                    foreignField: "brand",
+                    as: "brandBalance"
+                }
+            },
+            { $addFields: { brandBalance: { $arrayElemAt: ["$brandBalance", 0] } } }
         );
     }
 
@@ -409,23 +469,26 @@ export const getAllSubscribersAdminService = async (queryParams = {}) => {
     return {
         subscribers: subscribers.map((sub) => {
             const creator = subscriberRole === "creator";
+            const account = sub.brandUser || {};
+            const accountId = account._id || sub.adminSubscriberId || (creator ? sub.subscriber : (sub.brand || sub.subscriber));
             const brand = {
-                _id: sub.brandUser._id,
-                name: sub.brandUser.name,
-                email: sub.brandUser.email,
-                avatar: sub.brandUser?.avatar || sub.brandProfile?.logo || "",
-                logo: sub.brandProfile?.logo || sub.brandUser?.avatar || "",
+                _id: accountId,
+                name: account.name || "Unlinked subscriber",
+                email: account.email || "",
+                avatar: account.avatar || sub.brandProfile?.logo || "",
+                logo: sub.brandProfile?.logo || account.avatar || "",
                 companyName: sub.brandProfile?.companyName || "",
                 website: sub.brandProfile?.website || ""
             };
             const subscriber = {
-                id: sub.brandUser._id,
+                id: accountId,
                 role: subscriberRole,
-                name: sub.brandUser.name,
-                email: sub.brandUser.email,
+                name: account.name || `Unlinked ${creator ? "Creator" : "Brand"}`,
+                email: account.email || "",
                 avatar: creator
-                    ? (sub.brandProfile?.profileImage || sub.brandUser?.avatar || "")
-                    : (sub.brandProfile?.logo || sub.brandUser?.avatar || ""),
+                    ? (sub.brandProfile?.profileImage || account.avatar || "")
+                    : (sub.brandProfile?.logo || account.avatar || ""),
+                identityMissing: !account._id,
                 profile: creator
                     ? {
                         title: sub.brandProfile?.title || "",
@@ -452,7 +515,16 @@ export const getAllSubscribersAdminService = async (queryParams = {}) => {
                 quotaState: sub.quotaState,
                 planSnapshot: sub.planSnapshot,
                 trialEligibility: sub.trialEligibility,
-                ...(creator ? { creditBalance: { currentBalance: sub.creatorBalance?.currentBalance || 0 } } : {}),
+                ...(creator
+                    ? { creditBalance: { currentBalance: sub.creatorBalance?.currentBalance || 0 } }
+                    : {
+                        creditBalance: {
+                            currentBalance: sub.brandBalance?.currentBalance || 0,
+                            lifetimeIssued: sub.brandBalance?.lifetimeIssued || 0,
+                            lifetimeConsumed: sub.brandBalance?.lifetimeConsumed || 0,
+                            lifetimeExpired: sub.brandBalance?.lifetimeExpired || 0
+                        }
+                    }),
                 createdAt: sub.createdAt,
                 brand
             };
@@ -515,8 +587,19 @@ export const getSubscriberDetailAdminService = async (subscriptionId) => {
         .populate("admin", "name email")
         .sort({ createdAt: -1 });
 
+    // Brand credit balance & recent transactions
+    const [creditBalance, creditTransactions] = await Promise.all([
+        BrandCreditBalance.findOne({ brand: subscription.brand }).lean(),
+        BrandCreditTransaction.find({ brand: subscription.brand }).sort({ createdAt: -1 }).limit(20).lean()
+    ]);
+
     return {
         subscription,
+        trialRemainingDays: subscription.trialEndDate && new Date(subscription.trialEndDate) > new Date()
+            ? Math.ceil((new Date(subscription.trialEndDate).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
+            : 0,
+        creditBalance,
+        creditTransactions,
         brand: {
             user: brandUser,
             profile: brandProfile
@@ -605,7 +688,7 @@ export const grantComplimentarySubscriptionService = async (adminId, { brandId, 
                 const previousState = subscription ? subscription.toObject() : null;
                 const now = new Date();
                 const periodEnd = new Date(now.getTime() + Number(durationDays) * 24 * 60 * 60 * 1000);
-                const planSnapshot = { name: plan.name, slug: plan.slug, version: plan.version || 1, price: 0, currency: plan.currency || "INR", billingCycle: "monthly", targetRole: "creator", monthlyContactQuota: 0, monthlyApplicationCredits: plan.monthlyApplicationCredits || 0, features: plan.features || [] };
+                const planSnapshot = { name: plan.name, slug: plan.slug, version: plan.version || 1, price: 0, currency: plan.currency || "INR", billingCycle: "monthly", targetRole: "creator", monthlyApplicationCredits: plan.monthlyApplicationCredits || 0, features: plan.features || [] };
                 if (subscription) {
                     subscription.plan = plan._id; subscription.planSnapshot = planSnapshot; subscription.status = "active"; subscription.billingCycle = "monthly"; subscription.isComplimentary = true; subscription.currentPeriodStart = now; subscription.currentPeriodEnd = periodEnd; subscription.quotaState = { monthlyCreditsAllocated: plan.monthlyApplicationCredits || 0, creditsUsed: 0 }; await subscription.save({ session });
                 } else {
@@ -637,87 +720,165 @@ export const grantComplimentarySubscriptionService = async (adminId, { brandId, 
         throw createApiError(404, "Brand subscription plan not found");
     }
 
-    let subscription = await Subscription.findOne(subQuery);
-    if (subscription && ((subscription.subscriberRole && subscription.subscriberRole !== "brand") || subscription.brand?.toString() !== targetId.toString())) {
-        throw createApiError(409, "Subscription role or brand identity does not match the requested grant");
+    const compCredits = Number(plan.monthlyCredits || 0);
+    if (!Number.isInteger(compCredits) || compCredits <= 0) {
+        throw createApiError(400, "Brand plan must have a positive integer monthlyCredits configured for complimentary grant");
     }
-    const previousState = subscription ? subscription.toObject() : null;
 
-    const now = new Date();
-    const periodEnd = new Date(now.getTime() + Number(durationDays) * 24 * 60 * 60 * 1000);
-    const monthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
-
-    const planSnapshot = {
-        name: plan.name,
-        slug: plan.slug,
-        version: plan.version || 1,
-        price: 0,
-        currency: plan.currency || "INR",
-        billingCycle: "monthly",
-        monthlyContactQuota: plan.monthlyContactQuota,
-        features: plan.features || []
+    if (!idempotencyKey || !String(idempotencyKey).trim()) {
+        throw createApiError(400, "idempotencyKey is required for Brand complimentary subscription grant");
+    }
+    const compIdempotencyKey = String(idempotencyKey).trim();
+    const session = await mongoose.startSession();
+    let subscription = null;
+    let shouldNotify = false;
+    const requestMatches = (tx) => Boolean(tx) &&
+        String(tx.brand) === String(targetId) &&
+        tx.allocationType === "complimentary" &&
+        tx.referenceType === "subscription" &&
+        String(tx.requestPlanId) === String(plan._id) &&
+        Number(tx.requestDurationDays) === Number(durationDays) &&
+        Number(tx.amount) === compCredits &&
+        tx.reason === reason.trim();
+    const existingGrant = async (sessionArg = null) => {
+        let query = BrandCreditTransaction.findOne({ idempotencyKey: compIdempotencyKey });
+        if (sessionArg) query = query.session(sessionArg);
+        return query;
     };
-
-    if (subscription) {
-        subscription.plan = plan._id;
-        subscription.planSnapshot = planSnapshot;
-        subscription.status = "active";
-        subscription.billingCycle = "monthly";
-        subscription.isComplimentary = true;
-        subscription.currentPeriodStart = now;
-        subscription.currentPeriodEnd = periodEnd;
-        subscription.quotaState = {
-            trialQuotaLimit: 5,
-            trialQuotaUsed: subscription.quotaState?.trialQuotaUsed || 0,
-            currentCalendarMonthKey: monthKey,
-            monthlyQuotaLimit: plan.monthlyContactQuota,
-            monthlyQuotaUsed: 0
-        };
-        await subscription.save();
-    } else {
-        subscription = await Subscription.create({
-            brand: targetId,
-            plan: plan._id,
-            planSnapshot,
-            status: "active",
-            billingCycle: "monthly",
-            isComplimentary: true,
-            currentPeriodStart: now,
-            currentPeriodEnd: periodEnd,
-            quotaState: {
-                trialQuotaLimit: 5,
-                trialQuotaUsed: 0,
-                currentCalendarMonthKey: monthKey,
-                monthlyQuotaLimit: plan.monthlyContactQuota,
-                monthlyQuotaUsed: 0
+    try {
+        await session.withTransaction(async () => {
+            const priorTx = await existingGrant(session);
+            if (priorTx) {
+                if (!requestMatches(priorTx)) {
+                    throw createApiError(409, "Idempotency key already used with different complimentary grant parameters");
+                }
+                subscription = await Subscription.findById(priorTx.referenceId).session(session);
+                if (!subscription) throw createApiError(409, "Previously granted complimentary subscription no longer exists");
+                return;
             }
+
+            subscription = await Subscription.findOne(subQuery).session(session);
+            if (subscription && ((subscription.subscriberRole && subscription.subscriberRole !== "brand") || subscription.brand?.toString() !== targetId.toString())) {
+                throw createApiError(409, "Subscription role or brand identity does not match the requested grant");
+            }
+            const previousState = subscription ? subscription.toObject() : null;
+            const now = new Date();
+            const periodEnd = new Date(now.getTime() + Number(durationDays) * 24 * 60 * 60 * 1000);
+            const monthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+            const planSnapshot = {
+                name: plan.name,
+                slug: plan.slug,
+                version: plan.version || 1,
+                price: 0,
+                currency: plan.currency || "INR",
+                billingCycle: "monthly",
+                monthlyCredits: compCredits,
+                features: plan.features || []
+            };
+
+            if (subscription) {
+                subscription.plan = plan._id;
+                subscription.planSnapshot = planSnapshot;
+                subscription.status = "active";
+                subscription.billingCycle = "monthly";
+                subscription.isComplimentary = true;
+                subscription.currentPeriodStart = now;
+                subscription.currentPeriodEnd = periodEnd;
+                subscription.quotaState = {};
+                await subscription.save({ session });
+            } else {
+                const [createdSub] = await Subscription.create(
+                    [
+                        {
+                            brand: targetId,
+                            plan: plan._id,
+                            planSnapshot,
+                            status: "active",
+                            billingCycle: "monthly",
+                            isComplimentary: true,
+                            currentPeriodStart: now,
+                            currentPeriodEnd: periodEnd,
+                            quotaState: {}
+                        }
+                    ],
+                    { session }
+                );
+                subscription = createdSub;
+            }
+
+            const grantRes = await grantBrandSubscriptionCreditsService({
+                brandId: targetId,
+                subscriptionId: subscription._id,
+                allocationType: "complimentary",
+                credits: compCredits,
+                expiresAt: periodEnd,
+                idempotencyKey: compIdempotencyKey,
+                requestPlanId: plan._id,
+                requestDurationDays: Number(durationDays),
+                reason: reason.trim(),
+                session
+            });
+
+            if (grantRes?.idempotent) {
+                const existingTx = grantRes.transaction;
+                if (
+                    !requestMatches(existingTx)
+                ) {
+                    throw createApiError(409, "Idempotency key already used with different complimentary grant parameters");
+                }
+                const exactRetry = new Error("Exact complimentary retry requires transaction rollback");
+                exactRetry.brandExactComplimentaryRetry = true;
+                throw exactRetry;
+            }
+
+            await AuditLog.create(
+                [
+                    {
+                        admin: adminId,
+                        action: "SUBSCRIPTION_GRANT_COMPLIMENTARY",
+                        targetType: "subscription",
+                        targetId: subscription._id,
+                        reason: reason.trim(),
+                        previousState,
+                        newState: subscription.toObject(),
+                        metadata: { idempotencyKey: `brand_complimentary_${compIdempotencyKey}`, brandId: String(targetId), planId: String(plan._id), durationDays: Number(durationDays), credits: compCredits }
+                    }
+                ],
+                { session }
+            );
+            shouldNotify = true;
         });
+    } catch (err) {
+        const recoverableRetry = err?.brandExactComplimentaryRetry || err?.code === 11000 || err?.code === 112 || err?.hasErrorLabel?.("TransientTransactionError");
+        if (recoverableRetry) {
+            const priorTx = await existingGrant();
+            if (priorTx) {
+                if (!requestMatches(priorTx)) throw createApiError(409, "Idempotency key already used with different complimentary grant parameters");
+                const originalSubscription = await Subscription.findById(priorTx.referenceId);
+                if (originalSubscription) return originalSubscription;
+            }
+        }
+        throw err;
+    } finally {
+        await session.endSession();
     }
 
-    await AuditLog.create({
-        admin: adminId,
-        action: "SUBSCRIPTION_GRANT_COMPLIMENTARY",
-        targetType: "subscription",
-        targetId: subscription._id,
-        reason: reason.trim(),
-        previousState,
-        newState: subscription.toObject()
-    });
-
-    // Notify Brand
-    try {
-        await createNotificationService({
-            recipient: targetId,
-            sender: adminId,
-            type: "subscription_activated",
-            title: "Complimentary Subscription Granted",
-            message: `Platform administration has granted you a complimentary ${plan.name} subscription valid until ${periodEnd.toLocaleDateString()}. (Reason: ${reason.trim()})`,
-            entityType: "subscription",
-            entityId: subscription._id,
-            destination: "/brand/subscription"
-        });
-    } catch (notifErr) {
-        console.error("Failed to notify brand of complimentary grant:", notifErr);
+    if (shouldNotify) {
+        try {
+            await createNotificationService({
+                recipient: targetId,
+                sender: adminId,
+                type: "subscription_activated",
+                title: "Complimentary Subscription Granted",
+                message: `Platform administration has granted you a complimentary ${plan.name} subscription valid until ${subscription.currentPeriodEnd.toLocaleDateString()}. (Reason: ${reason.trim()})`,
+                entityType: "subscription",
+                entityId: subscription._id,
+                destination: "/brand/subscription",
+                idempotencyKey: `brand_complimentary_${compIdempotencyKey}`
+            });
+        } catch (notifErr) {
+            console.error("Failed to notify brand of complimentary grant:", notifErr);
+        }
     }
 
     return subscription;
@@ -834,6 +995,16 @@ export const reinstateSubscriptionAdminService = async (adminId, { brandId, crea
         throw createApiError(404, `${targetRole === "creator" ? "Creator" : "Brand"} subscription not found`);
     }
 
+    if (targetRole === "brand") {
+        if (subscription.status !== "suspended") {
+            throw createApiError(409, "Only a suspended Brand subscription can be reinstated");
+        }
+        const accessEnd = subscription.billingCycle === "trial" ? subscription.trialEndDate : subscription.currentPeriodEnd;
+        if (!accessEnd || new Date(accessEnd) <= new Date()) {
+            throw createApiError(409, "An expired Brand subscription cannot be reinstated");
+        }
+    }
+
     const previousState = { status: subscription.status };
     subscription.status = subscription.billingCycle === "trial" ? "trialing" : "active";
     await subscription.save();
@@ -867,12 +1038,17 @@ export const cancelSubscriptionAdminService = async (adminId, { brandId, creator
 
     const previousState = {
         status: subscription.status,
-        cancelAtPeriodEnd: subscription.cancelAtPeriodEnd
+        cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+        currentPeriodEnd: subscription.currentPeriodEnd,
+        trialEndDate: subscription.trialEndDate
     };
 
     if (immediately) {
         subscription.status = "canceled";
         subscription.canceledAt = new Date();
+        subscription.currentPeriodEnd = subscription.canceledAt;
+        if (subscription.billingCycle === "trial") subscription.trialEndDate = subscription.canceledAt;
+        subscription.cancelAtPeriodEnd = false;
     } else {
         subscription.cancelAtPeriodEnd = true;
         subscription.canceledAt = new Date();
@@ -1002,6 +1178,81 @@ export const adjustCreatorCreditsAdminService = async (adminId, { creatorId, amo
 };
 
 
+export const adjustBrandCreditsAdminWrapperService = async (
+    adminId,
+    { brandId, amount, reason, idempotencyKey }
+) => {
+    if (!brandId || !mongoose.Types.ObjectId.isValid(brandId)) {
+        throw createApiError(400, "A valid brandId is required");
+    }
+    const delta = Number(amount);
+    if (!Number.isInteger(delta) || delta === 0) {
+        throw createApiError(400, "Adjustment amount must be a non-zero integer");
+    }
+    if (!reason || !String(reason).trim()) {
+        throw createApiError(400, "Audit reason is required for Brand credit adjustment");
+    }
+
+    const brandUser = await Auth.findById(brandId).select("role");
+    if (!brandUser || brandUser.role !== "brand") {
+        throw createApiError(404, "Brand user not found");
+    }
+
+    if (!idempotencyKey || !String(idempotencyKey).trim()) {
+        throw createApiError(400, "idempotencyKey is required for manual Brand credit adjustment");
+    }
+    const stableKey = String(idempotencyKey).trim();
+
+    const session = await mongoose.startSession();
+    let result;
+    try {
+        await session.withTransaction(async () => {
+            result = await adjustBrandCreditsAdminService({
+                brandId,
+                adminId,
+                amount: delta,
+                reason: String(reason).trim(),
+                idempotencyKey: stableKey,
+                session
+            });
+
+            if (result?.idempotent) {
+                const existingTx = result.transaction;
+                if (
+                    String(existingTx.brand) !== String(brandId) ||
+                    existingTx.amount !== delta ||
+                    existingTx.reason !== String(reason).trim()
+                ) {
+                    throw createApiError(409, "Idempotency key already used with different adjustment parameters");
+                }
+                return;
+            }
+
+            await AuditLog.create(
+                [
+                    {
+                        admin: adminId,
+                        action: "BRAND_CREDIT_MANUAL_ADJUSTMENT",
+                        targetType: "brand_credit_balance",
+                        targetId: brandId,
+                        reason: String(reason).trim(),
+                        newState: {
+                            amount: delta,
+                            balanceAfter: result.balance?.currentBalance ?? result.transaction?.balanceAfter,
+                            idempotencyKey: stableKey
+                        }
+                    }
+                ],
+                { session }
+            );
+        });
+    } finally {
+        await session.endSession();
+    }
+
+    return result;
+};
+
 export const getCreatorTrialConfigAdminService = async () => {
     return await getOrCreateCreatorTrialConfig();
 };
@@ -1050,6 +1301,43 @@ export const updateCreatorTrialConfigAdminService = async (adminId, { isEnabled,
     return config;
 };
 
+export const getBrandTrialConfigAdminService = async () => getOrCreateBrandTrialConfig();
+
+export const updateBrandTrialConfigAdminService = async (adminId, { isEnabled, durationDays, credits, title, description, feature1, feature2, feature3, reason = "Updated Brand Free Trial settings" }) => {
+    if (!reason || !String(reason).trim()) throw createApiError(400, "A valid audit reason is required");
+    const config = await getOrCreateBrandTrialConfig();
+    const previousState = config.toObject();
+    if (isEnabled !== undefined) config.isEnabled = Boolean(isEnabled);
+    if (durationDays !== undefined) {
+        const days = Number(durationDays);
+        if (!Number.isInteger(days) || days < 1 || days > 90) throw createApiError(400, "durationDays must be an integer between 1 and 90");
+        config.durationDays = days;
+    }
+    if (credits !== undefined) {
+        const amount = Number(credits);
+        if (!Number.isInteger(amount) || amount < 1 || amount > 100) throw createApiError(400, "credits must be an integer between 1 and 100");
+        config.credits = amount;
+    }
+    for (const [field, value, maxLength] of [["title", title, 100], ["description", description, 300], ["feature1", feature1, 150], ["feature2", feature2, 150], ["feature3", feature3, 150]]) {
+        if (value !== undefined) {
+            const cleanValue = String(value).trim();
+            if (!cleanValue || cleanValue.length > maxLength) throw createApiError(400, `${field} must be non-empty and no longer than ${maxLength} characters`);
+            config[field] = cleanValue;
+        }
+    }
+    await config.save();
+    await AuditLog.create({
+        admin: adminId,
+        action: "BRAND_TRIAL_CONFIG_UPDATE",
+        targetType: "subscription",
+        targetId: config._id,
+        reason: String(reason).trim(),
+        previousState,
+        newState: config.toObject()
+    });
+    return config;
+};
+
 export default {
     getAdminSubscriptionAnalyticsService,
     createSubscriptionPlanAdminService,
@@ -1065,6 +1353,8 @@ export default {
     cancelSubscriptionAdminService,
     adjustCreatorCreditsAdminService,
     getCreatorTrialConfigAdminService,
-    updateCreatorTrialConfigAdminService
+    updateCreatorTrialConfigAdminService,
+    getBrandTrialConfigAdminService,
+    updateBrandTrialConfigAdminService
 };
 

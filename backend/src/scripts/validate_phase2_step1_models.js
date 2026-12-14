@@ -26,7 +26,7 @@ const validateModels = async () => {
 
         // Verify versioning and fields exist on schema
         const planPaths = SubscriptionPlan.schema.paths;
-        if (!planPaths.version || !planPaths.slug || !planPaths.priceMonthly || !planPaths.monthlyContactQuota) {
+        if (!planPaths.version || !planPaths.slug || !planPaths.priceMonthly || !planPaths.monthlyCredits || !planPaths.monthlyContactQuota) {
             throw new Error("Missing essential fields on SubscriptionPlan schema!");
         }
         if (planPaths.version.defaultValue !== 1) {
@@ -46,14 +46,11 @@ const validateModels = async () => {
         if (!subPaths.planSnapshot || !subPaths.quotaState || !subPaths.status || !subPaths.billingCycle) {
             throw new Error("Missing essential lifecycle or snapshot fields on Subscription schema!");
         }
-        if (!snapshotPaths.name || !snapshotPaths.price || !snapshotPaths.monthlyContactQuota) {
+        if (!snapshotPaths.name || !snapshotPaths.price || !snapshotPaths.monthlyCredits || !snapshotPaths.monthlyContactQuota) {
             throw new Error("Missing planSnapshot fields!");
         }
-        if (quotaPaths.trialQuotaLimit?.defaultValue !== 5) {
-            throw new Error(`Expected trialQuotaLimit default 5, got ${quotaPaths.trialQuotaLimit?.defaultValue}`);
-        }
-        if (quotaPaths.trialQuotaUsed?.defaultValue !== 0) {
-            throw new Error(`Expected trialQuotaUsed default 0, got ${quotaPaths.trialQuotaUsed?.defaultValue}`);
+        if (quotaPaths.trialQuotaLimit?.defaultValue !== undefined || quotaPaths.monthlyQuotaLimit?.defaultValue !== undefined) {
+            throw new Error("Deprecated Brand quota fields must not receive new default values");
         }
 
         const subIndexes = Subscription.schema.indexes();

@@ -11,22 +11,30 @@ const formatDossierDate = (value) => {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 };
 
+const createPaymentReviewIdempotencyKey = (paymentId) =>
+  globalThis.crypto?.randomUUID?.() || `${paymentId}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
 export default function AdminSubscriptionsManager() {
   const [roleScope, setRoleScope] = useState("brand"); // "brand" | "creator"
-  const [activeTab, setActiveTab] = useState("dashboard"); // "dashboard" | "plans" | "subscribers"
+  const [activeTab, setActiveTab] = useState("dashboard"); // dashboard, plans, subscribers, payments
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
 
   // Tab 1 Data
   const [analytics, setAnalytics] = useState(null);
+  const [paymentCases, setPaymentCases] = useState([]);
+  const [paymentReviewForms, setPaymentReviewForms] = useState({});
 
   // Tab 2 Data
   const [plans, setPlans] = useState([]);
   const [trialConfig, setTrialConfig] = useState(null);
+  const [brandTrialConfig, setBrandTrialConfig] = useState(null);
+  const [brandTrialForm, setBrandTrialForm] = useState({ title: "Free Trial", description: "Try CreatorLink with Brand credits and campaign tools. Available once per lifetime.", durationDays: 5, credits: 5, feature1: "Brand credit allocation", feature2: "Campaign creation and publishing", feature3: "One-time lifetime eligibility" });
   const [trialConfigLoading, setTrialConfigLoading] = useState(false);
   const [trialConfigError, setTrialConfigError] = useState(null);
   const [trialConfigSaving, setTrialConfigSaving] = useState(false);
+  const [isEditBrandTrialOpen, setIsEditBrandTrialOpen] = useState(false);
   const [isEditTrialOpen, setIsEditTrialOpen] = useState(false);
   const [trialForm, setTrialForm] = useState({
     isEnabled: true,
@@ -48,7 +56,7 @@ export default function AdminSubscriptionsManager() {
     priceMonthly: "",
     priceYearly: "",
     currency: "INR",
-    monthlyContactQuota: "",
+    monthlyCredits: "",
     monthlyApplicationCredits: "",
     features: "",
     trialAllowed: true,
@@ -94,7 +102,7 @@ export default function AdminSubscriptionsManager() {
       setError(null);
 
       if (activeTab === "dashboard") {
-        const res = await axiosInstance.get("/admin/subscriptions/analytics");
+        const res = await axiosInstance.get(`/admin/subscriptions/analytics?subscriberRole=${roleScope}`);
         if (res.data?.success) setAnalytics(res.data.data);
       } else if (activeTab === "plans") {
         const res = await axiosInstance.get(`/admin/subscriptions/plans?targetRole=${roleScope}`);
@@ -114,6 +122,22 @@ export default function AdminSubscriptionsManager() {
           } finally {
             setTrialConfigLoading(false);
           }
+        } else {
+          setTrialConfigLoading(true);
+          setTrialConfigError(null);
+          try {
+            const tcRes = await axiosInstance.get("/admin/subscriptions/brand-trial-config");
+            if (tcRes.data?.success === true && tcRes.data?.data) {
+              setBrandTrialConfig(tcRes.data.data);
+              setBrandTrialForm({ ...tcRes.data.data });
+            } else {
+              setTrialConfigError(tcRes.data?.message || "Failed to load Brand Free Trial configuration.");
+            }
+          } catch (tcErr) {
+            setTrialConfigError(tcErr.response?.data?.message || "Failed to load Brand Free Trial configuration.");
+          } finally {
+            setTrialConfigLoading(false);
+          }
         }
       } else if (activeTab === "subscribers") {
         const params = new URLSearchParams({
@@ -130,6 +154,9 @@ export default function AdminSubscriptionsManager() {
           setSubscribers(res.data.data?.subscribers || []);
           setSubscriberPagination(res.data.data?.pagination || { page: 1, limit: 10, totalPages: 1 });
         }
+      } else if (activeTab === "payments") {
+        const res = await axiosInstance.get(`/admin/subscriptions/payments/reconciliation?subscriberRole=${roleScope}`);
+        if (res.data?.success) setPaymentCases(res.data.data?.cases || []);
       }
     } catch (err) {
       console.error("Admin subscriptions fetch error:", err);
@@ -234,17 +261,42 @@ export default function AdminSubscriptionsManager() {
     }
   };
 
+  const saveBrandTrialConfig = async (changes) => {
+    setTrialConfigSaving(true);
+    setError(null);
+    try {
+      const response = await axiosInstance.patch("/admin/subscriptions/brand-trial-config", {
+        ...changes,
+        reason: "Updated Brand Free Trial settings via Admin UI",
+      });
+      if (response.data?.success !== true) throw new Error(response.data?.message || "Failed to update Brand trial settings");
+      setBrandTrialConfig(response.data.data);
+      setBrandTrialForm({ ...response.data.data });
+      setIsEditBrandTrialOpen(false);
+      showSuccess("Brand Free Trial settings saved!");
+    } catch (saveError) {
+      setError(saveError.response?.data?.message || saveError.message || "Failed to update Brand trial settings");
+    } finally {
+      setTrialConfigSaving(false);
+    }
+  };
+
   // Handle plan create submit
   const handleCreatePlanSubmit = async (e) => {
     e.preventDefault();
+    const creatorCredits = Number(planForm.monthlyApplicationCredits);
+    if (roleScope === "creator" && (!Number.isSafeInteger(creatorCredits) || creatorCredits <= 0)) {
+      setError("Creator application credits must be a positive whole number.");
+      return;
+    }
     try {
       const payload = {
         ...planForm,
         priceMonthly: Number(planForm.priceMonthly),
         priceYearly: Number(planForm.priceYearly),
         targetRole: roleScope,
-        monthlyContactQuota: roleScope === "brand" ? Number(planForm.monthlyContactQuota) : 0,
-        monthlyApplicationCredits: roleScope === "creator" ? Number(planForm.monthlyApplicationCredits || 0) : 0,
+        monthlyCredits: roleScope === "brand" ? Number(planForm.monthlyCredits) : 0,
+        monthlyApplicationCredits: roleScope === "creator" ? creatorCredits : 0,
         features: (planForm.features || "").split("\n").map((f) => f.trim()).filter(Boolean),
       };
       const res = await axiosInstance.post("/admin/subscriptions/plans", payload);
@@ -258,7 +310,8 @@ export default function AdminSubscriptionsManager() {
           priceMonthly: "",
           priceYearly: "",
           currency: "INR",
-          monthlyContactQuota: "",
+          monthlyCredits: "",
+          monthlyApplicationCredits: "",
           features: "",
           trialAllowed: true,
         });
@@ -274,14 +327,19 @@ export default function AdminSubscriptionsManager() {
   const handleUpdatePlanSubmit = async (e) => {
     e.preventDefault();
     if (!editingPlan) return;
+    const creatorCredits = Number(planForm.monthlyApplicationCredits);
+    if (roleScope === "creator" && (!Number.isSafeInteger(creatorCredits) || creatorCredits <= 0)) {
+      setError("Creator application credits must be a positive whole number.");
+      return;
+    }
     try {
       const payload = {
         ...planForm,
         priceMonthly: Number(planForm.priceMonthly),
         priceYearly: Number(planForm.priceYearly),
         targetRole: roleScope,
-        monthlyContactQuota: roleScope === "brand" ? Number(planForm.monthlyContactQuota) : 0,
-        monthlyApplicationCredits: roleScope === "creator" ? Number(planForm.monthlyApplicationCredits || 0) : 0,
+        monthlyCredits: roleScope === "brand" ? Number(planForm.monthlyCredits) : 0,
+        monthlyApplicationCredits: roleScope === "creator" ? creatorCredits : 0,
         features: (planForm.features || "").split("\n").map((f) => f.trim()).filter(Boolean),
         reason: "Admin updated plan parameters",
       };
@@ -365,7 +423,7 @@ export default function AdminSubscriptionsManager() {
           planId: actionPlanId,
           durationDays: Number(actionExtraDays) || 30,
           reason: actionReason.trim(),
-          ...(roleScope === "creator" ? { idempotencyKey } : {}),
+          idempotencyKey,
         });
         showSuccess("Complimentary subscription granted!");
       } else if (actionType === "suspend") {
@@ -388,19 +446,41 @@ export default function AdminSubscriptionsManager() {
         });
         showSuccess("Subscription canceled!");
       } else if (actionType === "adjust_credits") {
-        await axiosInstance.post("/admin/subscriptions/actions/adjust-credits", {
-          creatorId: targetId,
-          amount: Number(actionCreditAmount),
-          reason: actionReason.trim(),
-          idempotencyKey,
-        });
-        showSuccess("Creator credits adjusted!");
+        if (roleScope === "brand") {
+          await axiosInstance.post("/admin/subscriptions/actions/adjust-brand-credits", {
+            brandId: targetId,
+            amount: Number(actionCreditAmount),
+            reason: actionReason.trim(),
+            idempotencyKey,
+          });
+          showSuccess("Brand credits adjusted!");
+        } else {
+          await axiosInstance.post("/admin/subscriptions/actions/adjust-credits", {
+            creatorId: targetId,
+            amount: Number(actionCreditAmount),
+            reason: actionReason.trim(),
+            idempotencyKey,
+          });
+          showSuccess("Creator credits adjusted!");
+        }
       }
 
       setActionType(null);
       setActionReason("");
-      setDetailModalOpen(false);
       actionIdempotencyRef.current = { signature: null, key: null };
+
+      if (detailModalOpen && selectedSubDetail?.subscription?._id) {
+        try {
+          const detailRes = await axiosInstance.get(
+            `/admin/subscriptions/subscribers/${selectedSubDetail.subscription._id}`
+          );
+          if (detailRes.data?.success) {
+            setSelectedSubDetail(detailRes.data.data);
+          }
+        } catch (refreshErr) {
+          console.error("Failed to refresh subscriber detail:", refreshErr);
+        }
+      }
 
       // Refresh current tab
       if (activeTab === "subscribers") {
@@ -420,6 +500,29 @@ export default function AdminSubscriptionsManager() {
       setError(err.response?.data?.message || "Failed to execute administrative action");
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handlePaymentReview = async (paymentCase) => {
+    const form = paymentReviewForms[paymentCase.paymentId] || {};
+    if (!form.decision || !form.reason?.trim() || form.confirmation !== "CONFIRM REVIEW ONLY") {
+      setError("Choose a review decision, enter a reason, and type CONFIRM REVIEW ONLY.");
+      return;
+    }
+    if (!window.confirm("Record this review decision? This action does not activate a subscription, grant credits, or issue a refund.")) return;
+    try {
+      setError(null);
+      await axiosInstance.post(`/admin/subscriptions/payments/${paymentCase.paymentId}/reconciliation-review`, {
+        decision: form.decision,
+        reason: form.reason,
+        evidenceReference: form.evidenceReference || "",
+        confirmation: form.confirmation,
+        idempotencyKey: createPaymentReviewIdempotencyKey(paymentCase.paymentId),
+      });
+      showSuccess("Payment review decision recorded. No financial action was performed.");
+      await fetchTabData();
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to record payment review decision");
     }
   };
 
@@ -552,6 +655,15 @@ export default function AdminSubscriptionsManager() {
         >
           Subscribers Roster
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("payments")}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "payments" ? "bg-foreground text-background shadow-xs" : "text-text-secondary hover:text-foreground hover:bg-surface-muted"
+          }`}
+        >
+          Payment Reconciliation
+        </button>
       </div>
 
       {/* TAB 1: DASHBOARD TELEMETRY */}
@@ -565,7 +677,7 @@ export default function AdminSubscriptionsManager() {
                   <span className="text-2xl sm:text-3xl font-bold font-serif text-foreground block mt-1.5">
                     {analytics.telemetry.totalSubscribers}
                   </span>
-                  <span className="text-[10px] text-text-secondary mt-1 block">Total brands</span>
+                  <span className="text-[10px] text-text-secondary mt-1 block">{roleScope === "creator" ? "Creator subscriptions" : "Brand subscriptions"}</span>
                 </div>
                 <div className="p-4 rounded-2xl bg-surface border border-border-theme text-center shadow-xs hover:border-purple-500/30 transition-all">
                   <span className="text-[10px] uppercase font-bold text-purple-600 dark:text-purple-400 tracking-wider">Active Trials</span>
@@ -647,9 +759,127 @@ export default function AdminSubscriptionsManager() {
         </div>
       )}
 
+      {activeTab === "payments" && (
+        <section className="space-y-4">
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            Review decisions are audit records only. They never change payment status, activate subscriptions, grant credits, or issue refunds.
+          </div>
+          {paymentCases.length === 0 ? (
+            <div className="rounded-2xl border border-border-theme bg-surface p-8 text-center text-sm text-text-secondary">No unresolved legacy or orphan payment cases for this role.</div>
+          ) : paymentCases.map((item) => {
+            const form = paymentReviewForms[item.paymentId] || {};
+            const setForm = (key, value) => setPaymentReviewForms((previous) => ({
+              ...previous,
+              [item.paymentId]: { ...(previous[item.paymentId] || {}), [key]: value },
+            }));
+            return (
+              <article key={item.paymentId} className="rounded-2xl border border-border-theme bg-surface p-5 space-y-4">
+                <div className="flex flex-wrap justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold text-foreground">{item.subscriberRole === "creator" ? "Creator" : "Brand"}: {item.subscriber?.name || "Subscriber unavailable"}</h3>
+                    <p className="text-xs text-text-secondary">{item.subscriber?.email || "No linked email"} · {item.plan?.name || "Plan unavailable"}</p>
+                  </div>
+                  <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">{item.reviewStatus}</span>
+                </div>
+                <div className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                  <p>Razorpay order: <strong>{item.order.id || "not linked"}</strong></p>
+                  <p>Internal reference: <strong>{item.order.intentReference || "legacy record"}</strong></p>
+                  <p>Local record: <strong>{item.order.localStatus} / {item.order.checkoutResolution}</strong></p>
+                  <p>Amount: <strong>{item.order.currency} {item.order.amount} ({item.order.billingCycle})</strong></p>
+                  <p>Gateway: <strong>{item.gateway.available ? item.gateway.orderStatus : item.gateway.errorCategory || item.gateway.status}</strong></p>
+                  <p>Purchase terms: <strong>{item.termsVerifiable ? "Verifiable" : "Not verifiable"}</strong></p>
+                  <p>Payment attempts: <strong>{item.gateway.attemptCount ?? item.gateway.attempts?.length ?? 0}</strong></p>
+                  <p>Captured payment: <strong>{item.gateway.attempts?.filter((attempt) => attempt.captured).map((attempt) => `${attempt.id} (${attempt.status})`).join(", ") || "none reported"}</strong></p>
+                </div>
+                {item.reviewHistory?.length > 0 && <div className="border-t border-border-theme pt-3 text-xs text-text-secondary">Latest audit: {item.reviewHistory.map((entry) => `${entry.eventType}: ${entry.decision} — ${entry.reason}`).join(" · ")}</div>}
+                <div className="grid gap-3 md:grid-cols-2">
+                  <select value={form.decision || ""} onChange={(event) => setForm("decision", event.target.value)} className="rounded-lg border border-border-theme bg-surface px-3 py-2 text-sm">
+                    <option value="">Select review action</option><option value="request_evidence">Request evidence</option><option value="fulfillment_review">Escalate fulfillment review</option><option value="refund_review">Escalate refund review</option><option value="no_financial_action">No financial action</option>
+                  </select>
+                  <input value={form.evidenceReference || ""} onChange={(event) => setForm("evidenceReference", event.target.value)} placeholder="Evidence / finance ticket reference (required for escalation)" className="rounded-lg border border-border-theme bg-surface px-3 py-2 text-sm" />
+                  <textarea value={form.reason || ""} onChange={(event) => setForm("reason", event.target.value)} placeholder="Reason (minimum 10 characters)" className="min-h-20 rounded-lg border border-border-theme bg-surface px-3 py-2 text-sm md:col-span-2" />
+                  <input value={form.confirmation || ""} onChange={(event) => setForm("confirmation", event.target.value)} placeholder="Type CONFIRM REVIEW ONLY" className="rounded-lg border border-border-theme bg-surface px-3 py-2 text-sm" />
+                  <button type="button" onClick={() => handlePaymentReview(item)} className="rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background">Record review decision</button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
           {/* TAB 2: PLAN MANAGEMENT */}
           {activeTab === "plans" && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {roleScope === "brand" && (trialConfigLoading || trialConfigError) && !brandTrialConfig && (
+                <div className="p-6 rounded-2xl bg-surface border border-border-theme min-h-[180px] flex items-center justify-center text-center">
+                  {trialConfigLoading ? <span className="text-xs text-text-secondary">Loading Brand Free Trial settings...</span> : (
+                    <div><p className="text-xs text-rose-600">{trialConfigError}</p><button type="button" onClick={fetchTabData} className="mt-3 text-xs underline">Retry</button></div>
+                  )}
+                </div>
+              )}
+              {roleScope === "brand" && brandTrialConfig && (
+                <section className="p-6 rounded-2xl bg-surface border border-border-theme space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-serif font-bold text-lg">Brand Free Trial</h3>
+                    <span className={`text-[10px] font-bold uppercase ${brandTrialConfig.isEnabled ? "text-emerald-600" : "text-rose-600"}`}>
+                      {brandTrialConfig.isEnabled ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-foreground">{brandTrialConfig.title}</p>
+                  <p className="text-xs text-text-secondary min-h-[36px]">{brandTrialConfig.description}</p>
+                  <div className="border-y border-border-theme py-3 space-y-2 text-xs">
+                    <div className="flex justify-between gap-3"><span className="text-text-secondary">Price</span><strong>INR 0</strong></div>
+                    <div className="flex justify-between gap-3"><span className="text-text-secondary">Duration</span><strong>{brandTrialConfig.durationDays} days</strong></div>
+                    <div className="flex justify-between gap-3"><span className="text-text-secondary">Brand credits</span><strong>{brandTrialConfig.credits}</strong></div>
+                  </div>
+                  <ul className="space-y-2 text-xs text-text-secondary min-h-[72px]">
+                    {[brandTrialConfig.feature1, brandTrialConfig.feature2, brandTrialConfig.feature3].filter(Boolean).map((feature) => <li key={feature} className="flex gap-2"><span className="text-emerald-500">✓</span>{feature}</li>)}
+                  </ul>
+                  <div className="flex gap-2 pt-2">
+                    <button type="button" onClick={() => {
+                      setBrandTrialForm({ ...brandTrialConfig });
+                      setIsEditBrandTrialOpen(true);
+                    }} className="flex-1 rounded-lg border border-border-theme px-3 py-2 text-xs font-semibold hover:bg-surface-muted">Edit Settings</button>
+                    <button type="button" disabled={trialConfigSaving} onClick={() => {
+                      const nextEnabled = !brandTrialConfig.isEnabled;
+                      if (window.confirm(`${nextEnabled ? "Activate" : "Deactivate"} Brand Free Trial?`)) saveBrandTrialConfig({ isEnabled: nextEnabled });
+                    }} className="rounded-lg border border-border-theme px-3 py-2 text-xs font-semibold disabled:opacity-50">{brandTrialConfig.isEnabled ? "Deactivate" : "Activate"}</button>
+                  </div>
+                </section>
+              )}
+              {roleScope === "brand" && isEditBrandTrialOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsEditBrandTrialOpen(false); }}>
+                  <section role="dialog" aria-modal="true" aria-labelledby="edit-brand-trial-title" className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-border-theme bg-surface p-5 sm:p-7 shadow-2xl space-y-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div><h3 id="edit-brand-trial-title" className="font-serif font-bold text-xl">Edit Brand Free Trial</h3><p className="text-xs text-text-secondary mt-1">Update the trial offer shown to eligible Brand accounts.</p></div>
+                      <button type="button" aria-label="Close edit dialog" onClick={() => setIsEditBrandTrialOpen(false)} className="rounded-lg px-2 py-1 text-text-secondary hover:bg-surface-muted">✕</button>
+                    </div>
+                    <label className="block text-xs text-text-secondary">Plan name
+                      <input type="text" maxLength="100" value={brandTrialForm.title || ""} onChange={(e) => setBrandTrialForm((form) => ({ ...form, title: e.target.value }))} className="mt-1 w-full rounded-lg border border-border-theme bg-surface px-3 py-2 text-foreground" />
+                    </label>
+                    <label className="block text-xs text-text-secondary">Description
+                      <textarea maxLength="300" rows="3" value={brandTrialForm.description || ""} onChange={(e) => setBrandTrialForm((form) => ({ ...form, description: e.target.value }))} className="mt-1 w-full rounded-lg border border-border-theme bg-surface px-3 py-2 text-foreground" />
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <label className="block text-xs text-text-secondary">Duration (days)
+                        <input type="number" min="1" max="90" value={brandTrialForm.durationDays} onChange={(e) => setBrandTrialForm((form) => ({ ...form, durationDays: e.target.value }))} className="mt-1 w-full rounded-lg border border-border-theme bg-surface px-3 py-2 text-foreground" />
+                      </label>
+                      <label className="block text-xs text-text-secondary">Brand credits
+                        <input type="number" min="1" max="100" value={brandTrialForm.credits} onChange={(e) => setBrandTrialForm((form) => ({ ...form, credits: e.target.value }))} className="mt-1 w-full rounded-lg border border-border-theme bg-surface px-3 py-2 text-foreground" />
+                      </label>
+                    </div>
+                    {[1, 2, 3].map((index) => (
+                      <label key={index} className="block text-xs text-text-secondary">Feature {index}
+                        <input type="text" maxLength="150" value={brandTrialForm[`feature${index}`] || ""} onChange={(e) => setBrandTrialForm((form) => ({ ...form, [`feature${index}`]: e.target.value }))} className="mt-1 w-full rounded-lg border border-border-theme bg-surface px-3 py-2 text-foreground" />
+                      </label>
+                    ))}
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button type="button" onClick={() => setIsEditBrandTrialOpen(false)} className="rounded-lg border border-border-theme px-4 py-2 text-xs font-semibold">Cancel</button>
+                      <button type="button" disabled={trialConfigSaving} onClick={() => saveBrandTrialConfig({ ...brandTrialForm, durationDays: Number(brandTrialForm.durationDays), credits: Number(brandTrialForm.credits) })} className="rounded-lg bg-foreground px-4 py-2 text-xs font-semibold text-background disabled:opacity-50">{trialConfigSaving ? "Saving..." : "Save Settings"}</button>
+                    </div>
+                  </section>
+                </div>
+              )}
               {roleScope === "creator" && trialConfigLoading && !trialConfig && (
                 <div className="p-6 sm:p-7 rounded-2xl bg-surface border border-border-theme flex items-center justify-center min-h-[260px]">
                   <span className="text-xs text-text-secondary font-medium">Loading Creator Free Trial settings...</span>
@@ -798,8 +1028,8 @@ export default function AdminSubscriptionsManager() {
                         <span className="font-bold text-foreground">{p.currency} {p.priceYearly.toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-text-secondary">Monthly Quota:</span>
-                        <span className="font-bold text-purple-600">{roleScope === "creator" ? `${p.monthlyApplicationCredits || 0} Credits` : `${p.monthlyContactQuota} Unlocks`}</span>
+                        <span className="text-text-secondary">{roleScope === "creator" ? "Monthly Application Credits:" : "Monthly Brand Credits:"}</span>
+                        <span className="font-bold text-purple-600">{roleScope === "creator" ? `${p.monthlyApplicationCredits || 0} Credits` : `${p.monthlyCredits ?? 0} Credits`}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-text-secondary">Active Subscribers:</span>
@@ -820,7 +1050,7 @@ export default function AdminSubscriptionsManager() {
                           priceMonthly: p.priceMonthly !== undefined ? p.priceMonthly : "",
                           priceYearly: p.priceYearly !== undefined ? p.priceYearly : "",
                           currency: p.currency || "INR",
-                          monthlyContactQuota: p.monthlyContactQuota !== undefined ? p.monthlyContactQuota : "",
+                          monthlyCredits: p.monthlyCredits ?? "",
                           monthlyApplicationCredits: p.monthlyApplicationCredits !== undefined ? p.monthlyApplicationCredits : "",
                           features: Array.isArray(p.features) ? p.features.join("\n") : (p.features || ""),
                           trialAllowed: p.trialAllowed !== undefined ? p.trialAllowed : true,
@@ -911,7 +1141,7 @@ export default function AdminSubscriptionsManager() {
                       <th className="py-3 px-4">Plan</th>
                       <th className="py-3 px-4">Status</th>
                       <th className="py-3 px-4">Cycle</th>
-                      <th className="py-3 px-4">{roleScope === "creator" ? "Credits Remaining" : "Quota Used"}</th>
+                      <th className="py-3 px-4">Credits Available</th>
                       <th className="py-3 px-4">Valid Until</th>
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
@@ -945,6 +1175,9 @@ export default function AdminSubscriptionsManager() {
                             <div className="min-w-0">
                               <span className="font-bold text-foreground block truncate">{displayName || (isCreator ? "Creator" : "Brand")}</span>
                               <span className="text-[11px] text-text-secondary truncate block">{identity.email}</span>
+                              {identity.identityMissing && (
+                                <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 block">Auth account missing; review record</span>
+                              )}
                               {isCreator && (identity.profile?.title || identity.profile?.category || identity.profile?.location) && (
                                 <span className="text-[10px] text-text-secondary truncate block">
                                   {[identity.profile.title, identity.profile.category, identity.profile.location].filter(Boolean).join(" · ")}
@@ -971,11 +1204,7 @@ export default function AdminSubscriptionsManager() {
                         </td>
                         <td className="py-3 px-4 capitalize">{s.billingCycle}</td>
                         <td className="py-3 px-4 font-mono">
-                          {roleScope === "creator"
-                            ? `${s.creditBalance?.currentBalance ?? 0}`
-                            : s.billingCycle === "trial"
-                              ? `${s.quotaState?.trialQuotaUsed || 0} / 5`
-                              : `${s.quotaState?.monthlyQuotaUsed || 0} / ${s.quotaState?.monthlyQuotaLimit || s.planSnapshot?.monthlyContactQuota || 0}`}
+                          {`${s.creditBalance?.currentBalance ?? 0}`}
                         </td>
                         <td className="py-3 px-4">
                           {s.billingCycle === "trial"
@@ -1181,18 +1410,19 @@ export default function AdminSubscriptionsManager() {
                   </div>
                   <div>
                     <label className="block text-text-secondary font-medium mb-1">
-                      {roleScope === "creator" ? "Monthly Application Credits" : "Monthly Creator Unlocks Quota"}
+                      {roleScope === "creator" ? "Monthly Application Credits" : "Monthly Brand Credits"}
                     </label>
                     <input
                       type="number"
                       required
-                      min={roleScope === "creator" ? 0 : 1}
-                      value={roleScope === "creator" ? planForm.monthlyApplicationCredits : planForm.monthlyContactQuota}
+                      min={1}
+                      step={1}
+                      value={roleScope === "creator" ? planForm.monthlyApplicationCredits : planForm.monthlyCredits}
                       onChange={(e) =>
                         setPlanForm(
                           roleScope === "creator"
                             ? { ...planForm, monthlyApplicationCredits: e.target.value }
-                            : { ...planForm, monthlyContactQuota: e.target.value }
+                            : { ...planForm, monthlyCredits: e.target.value }
                         )
                       }
                       className="w-full px-3 py-2 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground focus:outline-hidden focus:border-secondary"
@@ -1208,7 +1438,7 @@ export default function AdminSubscriptionsManager() {
                       className="w-full px-3 py-2 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground placeholder:text-text-secondary focus:outline-hidden focus:border-secondary"
                     />
                   </div>
-                  <label className="flex items-center gap-2 cursor-pointer pt-1">
+                  {roleScope === "creator" && <label className="flex items-center gap-2 cursor-pointer pt-1">
                     <input
                       type="checkbox"
                       checked={planForm.trialAllowed}
@@ -1216,7 +1446,7 @@ export default function AdminSubscriptionsManager() {
                       className="rounded border-border-theme text-secondary focus:ring-secondary w-4 h-4 cursor-pointer"
                     />
                     <span className="text-foreground font-medium">Eligible for 5-Day Free Trial</span>
-                  </label>
+                  </label>}
                   <div className="flex items-center justify-end gap-2 pt-2">
                     <button
                       type="button"
@@ -1246,7 +1476,7 @@ export default function AdminSubscriptionsManager() {
                   <span className="text-xs text-text-secondary">Current Version: v{editingPlan.version || 1}</span>
                 </div>
                 <p className="text-xs text-text-secondary">
-                  Updating prices or contact quotas will increment the plan version. Active brand subscriptions retain their purchased planSnapshot.
+                  Updating prices or credit allocations will increment the plan version. Active subscriptions retain their purchased planSnapshot.
                 </p>
                 <form onSubmit={handleUpdatePlanSubmit} className="space-y-3.5 text-xs">
                   <div>
@@ -1295,18 +1525,19 @@ export default function AdminSubscriptionsManager() {
                   </div>
                   <div>
                     <label className="block text-text-secondary font-medium mb-1">
-                      {roleScope === "creator" ? "Monthly Application Credits" : "Monthly Quota"}
+                      {roleScope === "creator" ? "Monthly Application Credits" : "Monthly Brand Credits"}
                     </label>
                     <input
                       type="number"
                       required
-                      min={roleScope === "creator" ? 0 : 1}
-                      value={roleScope === "creator" ? planForm.monthlyApplicationCredits : planForm.monthlyContactQuota}
+                      min={1}
+                      step={1}
+                      value={roleScope === "creator" ? planForm.monthlyApplicationCredits : planForm.monthlyCredits}
                       onChange={(e) =>
                         setPlanForm(
                           roleScope === "creator"
                             ? { ...planForm, monthlyApplicationCredits: e.target.value }
-                            : { ...planForm, monthlyContactQuota: e.target.value }
+                            : { ...planForm, monthlyCredits: e.target.value }
                         )
                       }
                       className="w-full px-3 py-2 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground focus:outline-hidden focus:border-secondary"
@@ -1333,7 +1564,7 @@ export default function AdminSubscriptionsManager() {
                       className="w-full px-3 py-2 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground placeholder:text-text-secondary focus:outline-hidden focus:border-secondary"
                     />
                   </div>
-                  <label className="flex items-center gap-2 cursor-pointer pt-1">
+                  {roleScope === "creator" && <label className="flex items-center gap-2 cursor-pointer pt-1">
                     <input
                       type="checkbox"
                       checked={planForm.trialAllowed}
@@ -1341,7 +1572,7 @@ export default function AdminSubscriptionsManager() {
                       className="rounded border-border-theme text-secondary focus:ring-secondary w-4 h-4 cursor-pointer"
                     />
                     <span className="text-foreground font-medium">Eligible for 5-Day Free Trial</span>
-                  </label>
+                  </label>}
                   <div className="flex items-center justify-end gap-2 pt-2">
                     <button
                       type="button"
@@ -1488,6 +1719,88 @@ export default function AdminSubscriptionsManager() {
 
                     <section className="rounded-xl border border-border-theme bg-surface-muted/20 p-3 sm:p-4">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Recent Credit Transactions (latest 20)</h4>
+                      {selectedSubDetail.creditTransactions?.length ? (
+                        <div className="space-y-2">
+                          {selectedSubDetail.creditTransactions.map((transaction) => (
+                            <div key={transaction._id} className="rounded-lg border border-border-theme bg-surface p-3 text-xs">
+                              <div className="flex flex-wrap justify-between gap-2">
+                                <span className="font-semibold text-foreground capitalize">{String(transaction.type || "transaction").replaceAll("_", " ")}</span>
+                                <span className="text-foreground">{transaction.amount > 0 ? "+" : ""}{transaction.amount}</span>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 text-text-secondary">
+                                <span>Balance after: {transaction.balanceAfter ?? "—"}</span>
+                                <span>Date: {formatDossierDate(transaction.createdAt)}</span>
+                                <span className="break-all">Reference: {[transaction.referenceType, transaction.referenceId].filter(Boolean).join(" / ") || "—"}</span>
+                                <span className="sm:col-span-2">Reason: {transaction.reason || "—"}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : <p className="text-xs text-text-secondary">No recent credit transactions.</p>}
+                    </section>
+                  </div>
+                )}
+
+                {!isCreatorDossier && (
+                  <div className="space-y-3">
+                    <section className="rounded-xl border border-border-theme bg-surface-muted/20 p-3 sm:p-4">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Brand Subscription Details</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                        <div><span className="text-text-secondary">Plan</span><p className="text-foreground mt-0.5">{dossierPlan.name || "Custom"}</p></div>
+                        <div><span className="text-text-secondary">Status</span><p className="text-foreground mt-0.5 capitalize">{dossierSubscription.status || "—"}</p></div>
+                        <div><span className="text-text-secondary">Billing cycle</span><p className="text-foreground mt-0.5 capitalize">{dossierSubscription.billingCycle || "—"}</p></div>
+                        <div><span className="text-text-secondary">Started</span><p className="text-foreground mt-0.5">{formatDossierDate(dossierSubscription.currentPeriodStart || dossierSubscription.createdAt)}</p></div>
+                        <div><span className="text-text-secondary">Period ends</span><p className="text-foreground mt-0.5">{formatDossierDate(dossierSubscription.currentPeriodEnd)}</p></div>
+                        <div><span className="text-text-secondary">Monthly Brand credits</span><p className="text-foreground mt-0.5">{dossierPlan.monthlyCredits ?? "—"}</p></div>
+                        {(dossierSubscription.billingCycle === "trial" || dossierSubscription.trialStartDate || dossierSubscription.trialEndDate) && <>
+                          <div><span className="text-text-secondary">Trial start</span><p className="text-foreground mt-0.5">{formatDossierDate(dossierSubscription.trialStartDate)}</p></div>
+                          <div><span className="text-text-secondary">Trial expiry</span><p className="text-foreground mt-0.5">{formatDossierDate(dossierSubscription.trialEndDate)}</p></div>
+                          <div><span className="text-text-secondary">Trial time remaining</span><p className="text-foreground mt-0.5">{selectedSubDetail.trialRemainingDays > 0 ? `${selectedSubDetail.trialRemainingDays} days` : "Expired"}</p></div>
+                        </>}
+                      </div>
+                    </section>
+                    <section className="rounded-xl border border-border-theme bg-surface-muted/20 p-3 sm:p-4">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Brand Payment History (latest 10)</h4>
+                      {selectedSubDetail.payments?.length ? <div className="space-y-2">{selectedSubDetail.payments.map((payment) => (
+                        <div key={payment._id} className="rounded-lg border border-border-theme bg-surface p-3 text-xs">
+                          <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold text-foreground">{payment.currency || "INR"} {Number(payment.amount || 0).toLocaleString()} · {payment.plan?.name || "Plan"}</span><span className="capitalize text-text-secondary">{payment.status || "—"}</span></div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 text-text-secondary"><span>Payment date: {formatDossierDate(payment.paidAt || payment.createdAt)}</span><span>Cycle: {payment.billingCycle || "—"}</span><span className="break-all">Order: {payment.razorpayOrderId || "—"}</span><span className="break-all">Payment: {payment.razorpayPaymentId || "—"}</span></div>
+                        </div>
+                      ))}</div> : <p className="text-xs text-text-secondary">No recent payments.</p>}
+                    </section>
+                    <section className="rounded-xl border border-border-theme bg-surface-muted/20 p-3 sm:p-4">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Brand Credit Summary</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                        <div><span className="text-text-secondary">Current balance</span><p className="text-foreground font-bold mt-0.5">{selectedSubDetail.creditBalance?.currentBalance ?? 0}</p></div>
+                        <div><span className="text-text-secondary">Lifetime issued</span><p className="text-foreground font-bold mt-0.5">{selectedSubDetail.creditBalance?.lifetimeIssued ?? 0}</p></div>
+                        <div><span className="text-text-secondary">Lifetime consumed</span><p className="text-foreground font-bold mt-0.5">{selectedSubDetail.creditBalance?.lifetimeConsumed ?? 0}</p></div>
+                        <div><span className="text-text-secondary">Lifetime expired</span><p className="text-foreground font-bold mt-0.5">{selectedSubDetail.creditBalance?.lifetimeExpired ?? 0}</p></div>
+                      </div>
+                      <div className="mt-3">
+                        <h5 className="font-semibold text-foreground text-xs mb-2">Credit buckets</h5>
+                        {selectedSubDetail.creditBalance?.buckets?.length ? (
+                          <div className="space-y-2">
+                            {selectedSubDetail.creditBalance.buckets.map((bucket, index) => (
+                              <div key={bucket._id || index} className="rounded-lg border border-border-theme bg-surface p-3 text-xs">
+                                <div className="flex flex-wrap justify-between gap-2">
+                                  <span className="font-semibold text-foreground capitalize">{String(bucket.allocationType || "credit").replaceAll("_", " ")}</span>
+                                  <span className="text-text-secondary capitalize">{bucket.status || "—"}</span>
+                                </div>
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2 text-text-secondary">
+                                  <span>Granted: {bucket.grantedCredits ?? 0}</span>
+                                  <span>Used: {bucket.usedCredits ?? 0}</span>
+                                  <span>Remaining: {bucket.remainingCredits ?? 0}</span>
+                                  <span>Expires: {bucket.expiresAt ? formatDossierDate(bucket.expiresAt) : "No expiry"}</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : <p className="text-xs text-text-secondary">No credit buckets.</p>}
+                      </div>
+                    </section>
+
+                    <section className="rounded-xl border border-border-theme bg-surface-muted/20 p-3 sm:p-4">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-foreground mb-3">Brand Credit Transactions (latest 20)</h4>
                       {selectedSubDetail.creditTransactions?.length ? (
                         <div className="space-y-2">
                           {selectedSubDetail.creditTransactions.map((transaction) => (

@@ -115,6 +115,14 @@ const authSchema = new mongoose.Schema(
         creatorTrialUsedAt: {
             type: Date,
             default: null
+        },
+        hasUsedBrandTrial: {
+            type: Boolean,
+            default: false
+        },
+        brandTrialUsedAt: {
+            type: Date,
+            default: null
         }
     },
     {

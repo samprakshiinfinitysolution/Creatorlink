@@ -1,10 +1,12 @@
 import { processSubscriptionExpirations } from "./expiry.service.js";
 import { expireDueCreatorCreditBucketsService } from "./creatorCredit.service.js";
+import { reconcileSubscriptionPaymentsService } from "./subscriptionPayment.service.js";
+import { expireDueBrandCreditBalancesService } from "./brandCredit.service.js";
 
 /**
  * Executes all periodic subscription background jobs:
  * 1. Expiration evaluation for Brand and Creator subscriptions (pauses Brand campaigns, zeroes expired Creator credits).
- * 2. Credit bucket expiry for Creator subscriptions. Paid credits are granted at purchase.
+ * 2. Credit bucket expiry for Brand and Creator subscriptions. Paid credits are granted at purchase.
  * 
  * Production Scheduling:
  * - Safe for single or multi-instance execution (idempotency keys and atomic transactions prevent duplicate actions).
@@ -25,16 +27,30 @@ export const runSubscriptionSchedulerJobs = async (options = {}) => {
         `[Subscription Scheduler] Expiry sweep completed: ${expiryResult.expiredCount} expired (${expiryResult.brandExpiredCount} brand, ${expiryResult.creatorExpiredCount} creator).`
     );
 
+    // Reconcile unresolved Brand and Creator Razorpay orders. Payable orders continue to
+    // block another checkout even after their local UI timeout.
+    const paymentReconciliation = await reconcileSubscriptionPaymentsService();
+    console.log(
+        `[Subscription Scheduler] Subscription payment reconciliation completed: ${paymentReconciliation.checked} checked, ${paymentReconciliation.activated} activated, ${paymentReconciliation.openOrders} still open.`
+    );
+
     // 2. Expire due Creator credit buckets. Yearly credits are granted in full at purchase.
     const bucketExpiryResult = await expireDueCreatorCreditBucketsService(now);
     console.log(
         `[Subscription Scheduler] Credit bucket expiry completed: ${bucketExpiryResult.expiredBuckets} buckets (${bucketExpiryResult.expiredCredits} credits).`
+    );
+    const brandBucketExpiryResult = await expireDueBrandCreditBalancesService(now);
+    console.log(
+        `[Subscription Scheduler] Brand credit bucket expiry completed: ${brandBucketExpiryResult.expiredBuckets} buckets (${brandBucketExpiryResult.expiredCredits} credits), ${brandBucketExpiryResult.errors.length} errors.`
     );
     const allocationResult = { processedSubscriptions: 0, allocatedCount: 0, errors: [] };
 
     return {
         timestamp: now,
         expiry: expiryResult,
+        paymentReconciliation,
+        brandBucketExpiry: brandBucketExpiryResult,
+        creatorBucketExpiry: bucketExpiryResult,
         allocation: allocationResult
     };
 };

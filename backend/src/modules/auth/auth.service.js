@@ -18,7 +18,6 @@ import {
 } from "../../utils/helpers/token.helper.js";
 
 import { sendEmail } from "../../utils/helpers/email.helper.js";
-import { createBrandTrialSubscriptionService } from "../subscriptions/trial.service.js";
 import BrandProfile from "../brand/profile/profile.model.js";
 import { ensureUserVerificationRecord } from "../admin/verification/verification.service.js";
 
@@ -718,18 +717,8 @@ const googleAuthUser = async ({ idToken, credential, code, role = "creator" }) =
 
     await user.save();
 
-    // Automatic 5-day trial initialization for Brands registered/verified via Google
+    // Ensure newly registered/verified Brand has an onboarding profile; trial activation is explicit after onboarding.
     if (user.role === "brand") {
-        try {
-            await createBrandTrialSubscriptionService({
-                brandId: user._id,
-                email: user.email,
-                name: user.name
-            });
-        } catch (trialError) {
-            console.error("Failed to initialize brand trial subscription in Google Auth:", trialError);
-        }
-
         // Ensure newly registered/verified brand via Google gets an initial BrandProfile with isOnboarded: false
         try {
             const existingProfile = await BrandProfile.findOne({ user: user._id });
@@ -783,18 +772,8 @@ const finalizeVerifiedAuthSession = async (user) => {
 
     await user.save();
 
-    // Automatic 5-day trial initialization for newly verified Brands
+    // Ensure newly verified Brand has an onboarding profile; trial activation is explicit after onboarding.
     if (user.role === "brand") {
-        try {
-            await createBrandTrialSubscriptionService({
-                brandId: user._id,
-                email: user.email,
-                name: user.name
-            });
-        } catch (trialError) {
-            console.error("Failed to initialize brand trial subscription in verifyEmailOtp:", trialError);
-        }
-
         // Ensure newly verified brand gets an initial BrandProfile document with isOnboarded: false
         try {
             const existingProfile = await BrandProfile.findOne({ user: user._id });

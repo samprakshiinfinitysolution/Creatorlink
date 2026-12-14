@@ -11,6 +11,7 @@ import mongoose from "mongoose";
 import Auth from "../modules/auth/auth.model.js";
 import BrandProfile from "../modules/brand/profile/profile.model.js";
 import Subscription from "../modules/subscriptions/subscription.model.js";
+import BrandCreditBalance from "../modules/subscriptions/brandCreditBalance.model.js";
 import {
     createBrandTrialSubscriptionService,
     getBrandSubscriptionStatusService,
@@ -130,12 +131,10 @@ async function runTestSuite() {
             throw new Error(`Trial start timestamp ${startMs} is outside execution window [${beforeTime}, ${afterTime}]`);
         }
 
-        // Verify Quota State: exactly 5 unique creators total
-        if (sub.quotaState.trialQuotaLimit !== 5 || sub.quotaState.trialQuotaUsed !== 0) {
-            throw new Error(`Trial quota state invalid: limit=${sub.quotaState.trialQuotaLimit}, used=${sub.quotaState.trialQuotaUsed}`);
-        }
-        if (sub.quotaState.currentCalendarMonthKey !== "") {
-            throw new Error(`Trial quota must not be bound to calendar month key, got '${sub.quotaState.currentCalendarMonthKey}'`);
+        // Verify trial allocation is held in the Brand wallet, not subscription quota counters.
+        const trialWallet = await BrandCreditBalance.findOne({ brand: brandUser._id });
+        if (trialWallet?.currentBalance !== 5) {
+            throw new Error(`Expected 5 trial Brand credits in wallet, got ${trialWallet?.currentBalance}`);
         }
 
         // Verify Razorpay fields are empty (no automatic payment charge)
@@ -146,7 +145,7 @@ async function runTestSuite() {
         console.log(`  ✔ Brand trial created with ID: ${sub._id}`);
         console.log(`  ✔ UTC Start Date: ${sub.trialStartDate.toISOString()}`);
         console.log(`  ✔ UTC End Date:   ${sub.trialEndDate.toISOString()}`);
-        console.log(`  ✔ Trial Quota:    ${sub.quotaState.trialQuotaLimit} total unlocks\n`);
+        console.log(`  ✔ Trial Wallet:   ${trialWallet.currentBalance} Brand credits\n`);
 
         // --------------------------------------------------------------------------------
         // TEST 3: Creators and Admins must NEVER receive a Brand Trial
@@ -207,7 +206,7 @@ async function runTestSuite() {
         console.log("  ✔ Creators and Admins correctly blocked from receiving trial subscriptions.\n");
 
         // --------------------------------------------------------------------------------
-        // TEST 4: Strict Idempotency Check (Never Resets Dates or Quota)
+        // TEST 4: Strict Idempotency Check (Never Resets Dates or Wallet Credits)
         // --------------------------------------------------------------------------------
         console.log("▶ TEST 4: Strict Idempotency & Immutability Verification");
         const originalStartMs = startMs;
@@ -267,8 +266,8 @@ async function runTestSuite() {
         if (!liveStatusActive.isActive || liveStatusActive.isExpired) {
             throw new Error("Newly created trial evaluated as inactive or expired!");
         }
-        if (liveStatusActive.remainingContactQuota !== 5) {
-            throw new Error(`Expected remainingContactQuota: 5, got ${liveStatusActive.remainingContactQuota}`);
+        if (liveStatusActive.creditBalance !== 5) {
+            throw new Error(`Expected creditBalance: 5, got ${liveStatusActive.creditBalance}`);
         }
 
         // Simulate expired trial by setting trialEndDate into the past
@@ -354,12 +353,12 @@ async function runTestSuite() {
         console.log("  ✔ Genuine businesses never blocked automatically (isEligible: true).\n");
 
         // --------------------------------------------------------------------------------
-        // TEST 7: Profile Update Eligibility Check (Never Resets Trial Dates or Quotas)
+        // TEST 7: Profile Update Eligibility Check (Never Resets Trial Dates or Wallet Credits)
         // --------------------------------------------------------------------------------
         console.log("▶ TEST 7: Profile Update Re-Evaluation Safety");
         const initialSubCheck = await Subscription.findById(sub._id);
         const subCreatedAt = initialSubCheck.createdAt.getTime();
-        const subQuotaUsed = initialSubCheck.quotaState.trialQuotaUsed;
+        const initialWalletBalance = (await BrandCreditBalance.findOne({ brand: brandUser._id }))?.currentBalance;
 
         // Re-evaluate eligibility for Brand 1 with a duplicate website
         await reEvaluateBrandTrialEligibilityService(brandUser._id, {
@@ -374,10 +373,11 @@ async function runTestSuite() {
         if (new Date(afterProfileSub.trialStartDate).getTime() !== originalStartMs) {
             throw new Error("trialStartDate was altered during profile re-evaluation!");
         }
-        if (afterProfileSub.quotaState.trialQuotaUsed !== subQuotaUsed) {
-            throw new Error("Quota state was altered during profile re-evaluation!");
+        const finalWalletBalance = (await BrandCreditBalance.findOne({ brand: brandUser._id }))?.currentBalance;
+        if (finalWalletBalance !== initialWalletBalance) {
+            throw new Error("Brand wallet was altered during profile re-evaluation!");
         }
-        console.log("  ✔ Profile updates safely re-evaluate signals without touching trial dates or quotas.\n");
+        console.log("  ✔ Profile updates safely re-evaluate signals without touching trial dates or wallet credits.\n");
 
         console.log("================================================================================");
         console.log("   ALL PHASE 2 STEP 2 INTEGRATION TESTS PASSED WITH 100% SUCCESS!              ");

@@ -8,6 +8,8 @@ import Subscription from "../src/modules/subscriptions/subscription.model.js";
 import CreatorCreditBalance from "../src/modules/subscriptions/creatorCreditBalance.model.js";
 import CreditTransaction from "../src/modules/subscriptions/creditTransaction.model.js";
 import CreatorTrialConfig from "../src/modules/subscriptions/creatorTrialConfig.model.js";
+import CreatorProfile from "../src/modules/creator/profile/profile.model.js";
+import SubscriptionPlan from "../src/modules/subscriptions/plan.model.js";
 
 const mockTrialConfig = {
     isEnabled: true,
@@ -20,6 +22,9 @@ const mockTrialConfig = {
     feature3: "One-time lifetime eligibility (non-renewable)"
 };
 CreatorTrialConfig.findOne = async () => mockTrialConfig;
+Auth.findById = () => ({ select: async () => ({ role: "creator", isVerified: true }) });
+CreatorProfile.findOne = () => ({ select: async () => ({ isOnboarded: true }) });
+SubscriptionPlan.exists = async () => true;
 
 test("createCreatorTrialSubscriptionService rejects missing or invalid creatorId", async () => {
     await assert.rejects(
@@ -195,7 +200,8 @@ test("createCreatorTrialSubscriptionService activates 5-day / 5-credit trial onc
 
     Auth.findById = () => ({
         select: () => ({
-            session: async () => ({ _id: creatorId, role: "creator", hasUsedCreatorTrial: trialClaimed })
+            session: async () => ({ _id: creatorId, role: "creator", isVerified: true, hasUsedCreatorTrial: trialClaimed }),
+            then: (resolve, reject) => Promise.resolve({ _id: creatorId, role: "creator", isVerified: true }).then(resolve, reject)
         })
     });
 

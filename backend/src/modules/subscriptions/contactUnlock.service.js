@@ -1,9 +1,12 @@
 import mongoose from "mongoose";
 import ContactUnlock from "./contactUnlock.model.js";
-import Subscription from "./subscription.model.js";
 import CreatorProfile from "../creator/profile/profile.model.js";
 import Auth from "../auth/auth.model.js";
 import { evaluateBrandEntitlement } from "./entitlement.service.js";
+import {
+    deductBrandCreditService,
+    getBrandCreditBalanceService
+} from "./brandCredit.service.js";
 import createApiError from "../../utils/ApiError.js";
 
 /**
@@ -88,11 +91,15 @@ export const checkCreatorUnlockStatusService = async ({ brandId, creatorId }) =>
     const creatorProfile = await CreatorProfile.findOne({ user: creatorAuthId }).select("contactPrivacy user");
 
     if (!existingUnlock) {
-        const entitlement = await evaluateBrandEntitlement(brandId);
+        const [entitlement, creditBalance] = await Promise.all([
+            evaluateBrandEntitlement(brandId),
+            getBrandCreditBalanceService(brandId)
+        ]);
+        const availableCredits = creditBalance?.currentBalance || 0;
         return {
             isUnlocked: false,
-            canUnlock: entitlement.canUnlockCreator,
-            remainingQuota: entitlement.remainingContactQuota,
+            canUnlock: Boolean(entitlement.hasEntitlement && availableCredits >= 1),
+            creditBalance: availableCredits,
             hasConsent: Boolean(creatorProfile?.contactPrivacy?.isConsentGiven),
             contactDetails: null
         };
@@ -111,9 +118,9 @@ export const checkCreatorUnlockStatusService = async ({ brandId, creatorId }) =>
 /**
  * Unlocks a Creator's contact information for a Brand.
  * Enforces all business rules:
- * 1. Checks if already unlocked: if already unlocked, consumes NO quota and returns details.
+ * 1. Checks if already unlocked: if already unlocked, consumes NO credits and returns details.
  * 2. Checks active subscription entitlement.
- * 3. Atomic reservation: safely handles concurrent requests without quota overspending.
+ * 3. Atomic reservation: safely handles concurrent requests without overspending credits.
  * 4. Respects live Creator consent at response time.
  * 
  * @param {Object} params
@@ -128,7 +135,7 @@ export const unlockCreatorContactService = async ({ brandId, creatorId }) => {
 
     const creatorAuthId = await resolveCreatorAuthId(creatorId);
 
-    // 1. Check existing unlock record (Permanent unlock rule: repeated unlock never consumes quota)
+    // 1. Check existing unlock record (Permanent unlock rule: repeated unlock never consumes credits)
     const existingUnlock = await ContactUnlock.findOne({
         brand: brandId,
         creator: creatorAuthId
@@ -150,7 +157,7 @@ export const unlockCreatorContactService = async ({ brandId, creatorId }) => {
         };
     }
 
-    // 2. Validate Brand Entitlement & Quota Availability
+    // 2. Validate Brand Entitlement
     const entitlement = await evaluateBrandEntitlement(brandId);
     if (!entitlement.hasEntitlement) {
         throw createApiError(
@@ -159,62 +166,20 @@ export const unlockCreatorContactService = async ({ brandId, creatorId }) => {
         );
     }
 
-    if (entitlement.remainingContactQuota <= 0) {
-        throw createApiError(
-            403,
-            "Contact unlock quota exhausted. Please upgrade your subscription plan or wait for your monthly quota reset."
-        );
-    }
-
-    // 3. Determine Quota Period Key
+    // Keep historical unlock-period metadata; it does not enforce credit limits.
     const isTrial = entitlement.isTrial;
     const now = new Date();
     const quotaPeriodKey = isTrial
         ? "trial"
         : `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 
-    // 4. Atomic Quota Reservation & Ledger Entry
-    // We attempt a transaction if supported, with graceful atomic fallback
+    // 4. Atomically create the permanent unlock and debit one wallet credit.
     let unlockRecord = null;
     let session = null;
 
     try {
         session = await mongoose.startSession();
         session.startTransaction();
-
-        // Atomically increment quota with concurrency ceiling check
-        let updatedSubscription = null;
-        if (isTrial) {
-            updatedSubscription = await Subscription.findOneAndUpdate(
-                {
-                    brand: brandId,
-                    "quotaState.trialQuotaUsed": { $lt: entitlement.totalContactQuota }
-                },
-                {
-                    $inc: { "quotaState.trialQuotaUsed": 1 }
-                },
-                { session, returnDocument: "after" }
-            );
-        } else {
-            updatedSubscription = await Subscription.findOneAndUpdate(
-                {
-                    brand: brandId,
-                    "quotaState.monthlyQuotaUsed": { $lt: entitlement.totalContactQuota }
-                },
-                {
-                    $inc: { "quotaState.monthlyQuotaUsed": 1 }
-                },
-                { session, returnDocument: "after" }
-            );
-        }
-
-        if (!updatedSubscription) {
-            await session.abortTransaction();
-            throw createApiError(
-                403,
-                "Contact unlock quota exhausted by a concurrent request. Please upgrade to continue unlocking creators."
-            );
-        }
 
         // Insert ContactUnlock record inside transaction
         const [created] = await ContactUnlock.create(
@@ -235,6 +200,17 @@ export const unlockCreatorContactService = async ({ brandId, creatorId }) => {
             { session }
         );
         unlockRecord = created;
+
+        // Atomically deduct 1 Brand credit inside the same transaction
+        await deductBrandCreditService({
+            brandId,
+            referenceType: "contact_unlock",
+            referenceId: unlockRecord._id,
+            type: "profile_unlock_deduction",
+            reason: "Creator profile unlock",
+            idempotencyKey: `brand_profile_unlock_${brandId}_${creatorAuthId}`,
+            session
+        });
 
         await session.commitTransaction();
     } catch (txError) {
@@ -257,19 +233,6 @@ export const unlockCreatorContactService = async ({ brandId, creatorId }) => {
             }
         }
 
-        // If transactions aren't supported on standalone engine, fallback to atomic update with manual rollback
-        if (txError.message && (txError.message.includes("Transaction numbers are only allowed") || txError.message.includes("replica set"))) {
-            return await executeAtomicUnlockFallback({
-                brandId,
-                creatorAuthId,
-                isTrial,
-                entitlement,
-                quotaPeriodKey,
-                creatorProfile,
-                now
-            });
-        }
-
         throw txError;
     } finally {
         if (session) {
@@ -288,98 +251,6 @@ export const unlockCreatorContactService = async ({ brandId, creatorId }) => {
         ...consentEvaluation
     };
 };
-
-/**
- * Atomic fallback algorithm for standalone MongoDB engines that do not support multi-document transactions.
- */
-async function executeAtomicUnlockFallback({
-    brandId,
-    creatorAuthId,
-    isTrial,
-    entitlement,
-    quotaPeriodKey,
-    creatorProfile,
-    now
-}) {
-    let updatedSubscription = null;
-    if (isTrial) {
-        updatedSubscription = await Subscription.findOneAndUpdate(
-            {
-                brand: brandId,
-                "quotaState.trialQuotaUsed": { $lt: entitlement.totalContactQuota }
-            },
-            {
-                $inc: { "quotaState.trialQuotaUsed": 1 }
-            },
-            { returnDocument: "after" }
-        );
-    } else {
-        updatedSubscription = await Subscription.findOneAndUpdate(
-            {
-                brand: brandId,
-                "quotaState.monthlyQuotaUsed": { $lt: entitlement.totalContactQuota }
-            },
-            {
-                $inc: { "quotaState.monthlyQuotaUsed": 1 }
-            },
-            { returnDocument: "after" }
-        );
-    }
-
-    if (!updatedSubscription) {
-        throw createApiError(403, "Contact unlock quota exhausted. Please upgrade to continue unlocking creators.");
-    }
-
-    try {
-        const unlockRecord = await ContactUnlock.create({
-            brand: brandId,
-            creator: creatorAuthId,
-            subscription: entitlement.subscription._id,
-            quotaPeriodKey,
-            revealedChannels: {
-                whatsapp: Boolean(creatorProfile.contactPrivacy?.allowWhatsApp),
-                phone: Boolean(creatorProfile.contactPrivacy?.allowPhoneCall),
-                email: Boolean(creatorProfile.contactPrivacy?.allowBusinessEmail)
-            },
-            unlockedAt: now
-        });
-
-        const consentEvaluation = filterContactDetailsByConsent(creatorProfile.contactPrivacy);
-        return {
-            isNewUnlock: true,
-            alreadyUnlocked: false,
-            unlockedAt: unlockRecord.unlockedAt,
-            quotaPeriodKey: unlockRecord.quotaPeriodKey,
-            ...consentEvaluation
-        };
-    } catch (createErr) {
-        // Rollback quota increment on failure or duplicate key
-        if (isTrial) {
-            await Subscription.updateOne(
-                { brand: brandId },
-                { $inc: { "quotaState.trialQuotaUsed": -1 } }
-            );
-        } else {
-            await Subscription.updateOne(
-                { brand: brandId },
-                { $inc: { "quotaState.monthlyQuotaUsed": -1 } }
-            );
-        }
-
-        if (createErr.code === 11000) {
-            const found = await ContactUnlock.findOne({ brand: brandId, creator: creatorAuthId });
-            const consentEvaluation = filterContactDetailsByConsent(creatorProfile.contactPrivacy);
-            return {
-                isNewUnlock: false,
-                alreadyUnlocked: true,
-                unlockedAt: found?.unlockedAt || now,
-                quotaPeriodKey: found?.quotaPeriodKey || quotaPeriodKey,
-                ...consentEvaluation
-            };
-        }
-        throw createErr;
-    }
-}
 
 /**
  * Retrieves all creators unlocked by the authenticated Brand.

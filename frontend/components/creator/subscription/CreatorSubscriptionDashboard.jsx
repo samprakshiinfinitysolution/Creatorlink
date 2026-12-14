@@ -33,6 +33,22 @@ function CalendarIcon({ className = "w-5 h-5" }) {
   );
 }
 
+function CoinStackIcon({ className = "w-5 h-5" }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden="true">
+      <ellipse cx="9" cy="6" rx="6" ry="3" /><path d="M3 6v4c0 1.7 2.7 3 6 3 .8 0 1.6-.1 2.3-.3M3 10v4c0 1.7 2.7 3 6 3M15 10c3.3 0 6 1.3 6 3s-2.7 3-6 3-6-1.3-6-3 2.7-3 6-3Z" /><path d="M9 13v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" />
+    </svg>
+  );
+}
+
+function BoltIcon({ className = "w-5 h-5" }) {
+  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z" /></svg>;
+}
+
+function CreditArrowIcon({ direction, className = "w-6 h-6" }) {
+  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{direction === "down" ? <path d="M12 4v16m-7-7 7 7 7-7" /> : <path d="M12 20V4m-7 7 7-7 7 7" />}</svg>;
+}
+
 function CheckIcon({ className = "w-4 h-4" }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -85,7 +101,9 @@ export default function CreatorSubscriptionDashboard() {
       try {
         setError(null);
         const res = await axiosInstance.get("/subscriptions/creator/current");
-        if (res.data?.success && isMounted) {
+        if (!isMounted) return;
+
+        if (res.data?.success) {
           const subData = res.data.data;
           setSubscription(subData);
 
@@ -116,6 +134,8 @@ export default function CreatorSubscriptionDashboard() {
           } else {
             setIsGraceEnded(true);
           }
+        } else {
+          setError(res.data?.message || "Failed to load subscription details. Please try again.");
         }
       } catch (err) {
         if (isMounted) {
@@ -233,9 +253,11 @@ export default function CreatorSubscriptionDashboard() {
 
   // Plan Details
   const planName =
-    subscription?.planSnapshot?.name ||
-    subscription?.plan?.name ||
-    (subscription && !isExpired ? "Creator Membership" : "Free Membership");
+    hasSubscription
+      ? subscription?.planSnapshot?.name ||
+      subscription?.plan?.name ||
+      "Creator Membership"
+      : "No active plan";
 
   const billingCycle = subscription?.billingCycle
     ? subscription.billingCycle.charAt(0).toUpperCase() + subscription.billingCycle.slice(1)
@@ -299,10 +321,17 @@ export default function CreatorSubscriptionDashboard() {
         </span>
       );
     }
-    if (!subscription || isExpired) {
+    if (isExpired) {
+      return (
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900">
+          Expired
+        </span>
+      );
+    }
+    if (!subscription) {
       return (
         <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF5F8] dark:bg-[#2A171E] text-[#FF2D6C] dark:text-[#FF6B9D] border border-[#FFE4ED] dark:border-[#421D2A]">
-          Free Tier
+          No active plan
         </span>
       );
     }
@@ -324,7 +353,7 @@ export default function CreatorSubscriptionDashboard() {
         <CreatorHeader setMobileOpen={setMobileOpen} />
 
         {/* Main Content Area */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 max-w-6xl w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-7xl w-full mx-auto">
           {/* Top Title Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
@@ -447,257 +476,103 @@ export default function CreatorSubscriptionDashboard() {
           {/* LOADING STATE */}
           {loading ? (
             <div className="space-y-6 sm:space-y-8">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 animate-pulse">
-                <div className="h-48 bg-white dark:bg-[#1A1A1A] rounded-2xl border border-[#E5E7EB] dark:border-[#2A2A2A]" />
-                <div className="h-48 bg-white dark:bg-[#1A1A1A] rounded-2xl border border-[#E5E7EB] dark:border-[#2A2A2A]" />
-                <div className="h-48 bg-white dark:bg-[#1A1A1A] rounded-2xl border border-[#E5E7EB] dark:border-[#2A2A2A]" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 animate-pulse">
+                <div className="h-80 bg-white dark:bg-surface rounded-3xl border border-border-theme shadow-sm" />
+                <div className="h-80 bg-white dark:bg-surface rounded-3xl border border-border-theme shadow-sm" />
               </div>
-              <div className="h-64 bg-white dark:bg-[#1A1A1A] rounded-2xl border border-[#E5E7EB] dark:border-[#2A2A2A] animate-pulse" />
+              <div className="h-64 bg-surface rounded-2xl border border-border-theme animate-pulse" />
             </div>
           ) : (
             <>
-              {/* THREE SUMMARY CARDS */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-                {/* CARD 1: Current Membership */}
-                <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-[#E5E7EB] dark:border-[#2A2A2A] flex flex-col justify-between min-h-[190px] shadow-2xs transition-colors">
-                  <div>
-                    <div className="flex items-start gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#FFF5F8] dark:bg-[#2A171E] border border-[#FFE4ED] dark:border-[#421D2A] flex items-center justify-center text-[#FF2D6C] shrink-0">
-                        <CrownIcon className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <span className="text-xs font-medium text-[#6B7280] dark:text-[#9CA3AF]">
-                          Current Membership
-                        </span>
-                        <h3 className="text-lg sm:text-xl font-bold text-[#111111] dark:text-white leading-tight mt-0.5 truncate">
-                          {planName}
-                        </h3>
-                      </div>
+              {/* SUBSCRIPTION AND APPLICATION CREDIT SUMMARY */}
+              {!error && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <section className="rounded-3xl bg-white dark:bg-surface border border-slate-100 dark:border-border-theme p-6 sm:p-8 shadow-md shadow-slate-200/40">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-4"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-50 dark:bg-violet-950/30 text-black"><LayersIcon className="h-7 w-7" /></span><h2 className="text-lg sm:text-xl font-bold text-foreground">Current Subscription</h2></div>
+                      {renderStatusBadge()}
                     </div>
-
-                    <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] leading-relaxed mt-4">
+                    <div className="mt-4 pb-4 border-b border-slate-100 dark:border-border-theme flex items-center justify-between gap-3">
+                      <h3 className="text-3xl sm:text-4xl font-serif font-bold text-foreground">{planName}</h3><CrownIcon className="h-12 w-12 text-black/10 shrink-0" />
+                    </div>
+                    <p className="text-xs text-text-secondary leading-relaxed mt-3">
                       {isSuspended
                         ? "Subscription suspended by platform administration."
                         : hasSubscription
-                        ? isCanceled
-                          ? "Plan canceled; retains application access until period end."
-                          : isPastDue
-                          ? "Grace period active; resolve payment to keep benefits."
-                          : `Enrolled in ${billingCycle.toLowerCase()} membership.`
-                        : "Free tier accounts can manage portfolio and receive brand invites."}
+                          ? isCanceled
+                            ? "Plan canceled; retains application access until period end."
+                            : isPastDue
+                              ? "Grace period active; resolve payment to keep benefits."
+                              : `Enrolled in ${billingCycle.toLowerCase()} membership.`
+                          : "No active Creator subscription is currently available."}
                     </p>
-                  </div>
-
-                  <div className="pt-4 border-t border-[#E5E7EB] dark:border-[#2A2A2A] flex items-center justify-between mt-5">
-                    <span className="text-xs text-[#6B7280] dark:text-[#9CA3AF]">Account Status</span>
-                    {renderStatusBadge()}
-                  </div>
-                </div>
-
-                {/* CARD 2: Application Credits */}
-                <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-[#E5E7EB] dark:border-[#2A2A2A] flex flex-col justify-between min-h-[190px] shadow-2xs transition-colors">
-                  <div>
-                    <div className="flex items-start gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#FFF5F8] dark:bg-[#2A171E] border border-[#FFE4ED] dark:border-[#421D2A] flex items-center justify-center text-[#FF2D6C] shrink-0">
-                        <LayersIcon className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <span className="text-xs font-medium text-[#6B7280] dark:text-[#9CA3AF]">
-                          Application Credits
-                        </span>
-                        <div className="flex items-baseline gap-1 mt-0.5">
-                          <span className="text-2xl font-bold text-[#111111] dark:text-white">
-                            {hasSubscription ? remainingCredits : 0}
-                          </span>
-                          <span className="text-sm font-bold text-[#111111] dark:text-white">
-                            / {hasSubscription ? monthlyCreditLimit : 0} Credits
-                          </span>
-                        </div>
-                      </div>
+                    <dl className="grid grid-cols-2 text-sm">
+                      <div className="min-h-20 flex items-center gap-3 border-b border-slate-100 dark:border-border-theme px-2 py-4"><CalendarIcon className="h-7 w-7 shrink-0 text-black" /><div><dt className="text-text-secondary">Subscription Type</dt><dd className="font-bold text-base mt-1">{!hasSubscription ? "None" : isTrialCycle ? "Free Trial" : billingCycle}</dd></div></div>
+                      <div className="min-h-20 flex items-center gap-3 border-b border-l border-slate-100 dark:border-border-theme px-3 py-4"><CoinStackIcon className="h-7 w-7 shrink-0 text-black" /><div><dt className="text-text-secondary">Plan Amount</dt><dd className="font-bold text-base mt-1">{subscription && hasSubscription ? (subscription?.planSnapshot?.currency || subscription?.plan?.currency || "INR") + " " + Number(subscription?.planSnapshot?.price ?? subscription?.plan?.price ?? 0).toLocaleString() : "–"}</dd></div></div>
+                      <div className="min-h-20 flex items-center gap-3 px-2 pt-4"><CalendarIcon className="h-7 w-7 shrink-0 text-black" /><div><dt className="text-text-secondary">Start Date</dt><dd className="font-bold text-base mt-1">{hasSubscription
+                        ? formatDate(subscription?.trialStartDate || subscription?.currentPeriodStart)
+                        : "–"}</dd></div></div>
+                      <div className="min-h-20 flex items-center gap-3 border-l border-slate-100 dark:border-border-theme px-3 pt-4"><CalendarIcon className="h-7 w-7 shrink-0 text-black" /><div><dt className="text-text-secondary">Expiry / Renewal</dt><dd className="font-bold text-base mt-1">{hasSubscription
+                        ? formatDate(
+                          isTrialCycle
+                            ? (subscription?.trialEndDate || subscription?.currentPeriodEnd)
+                            : subscription?.currentPeriodEnd
+                        )
+                        : "–"}</dd></div></div>
+                    </dl>
+                  </section>
+                  <section className="rounded-3xl bg-white dark:bg-surface border border-slate-100 dark:border-border-theme p-6 sm:p-8 shadow-md shadow-slate-200/40">
+                    <div className="flex items-center gap-4"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-sky-50 dark:bg-sky-950/30 text-black"><BoltIcon className="h-7 w-7" /></span><h2 className="text-lg sm:text-xl font-bold text-foreground">Application Credit Balance</h2></div>
+                    <p className="text-4xl sm:text-5xl font-serif font-bold mt-4">{remainingCredits} <span className="text-base sm:text-lg font-sans font-semibold text-text-secondary">Available Credits</span></p>
+                    <dl className="grid grid-cols-2 mt-7 text-sm rounded-2xl border border-slate-100 dark:border-border-theme p-4 sm:p-5">
+                      <div className="flex items-center gap-3 border-r border-slate-200 dark:border-border-theme pr-3"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 text-[#00A84F]"><CreditArrowIcon direction="down" className="h-8 w-8" /></span><div><dt className="text-text-secondary">Total Issued</dt><dd className="font-bold text-xl mt-1">{subscription?.creditBalance?.lifetimeIssued ?? 0}</dd></div></div>
+                      <div className="flex items-center gap-3 pl-4 sm:pl-6"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 dark:bg-rose-950/30 text-[#F20D3A]"><CreditArrowIcon direction="up" className="h-8 w-8" /></span><div><dt className="text-text-secondary">Used</dt><dd className="font-bold text-xl mt-1">{subscription?.creditBalance?.lifetimeConsumed ?? 0}</dd></div></div>
+                    </dl>
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+                      <span>Monthly Allowance: <strong className="text-foreground">{hasSubscription ? monthlyCreditLimit : 0} {subscription?.billingCycle === "yearly" ? "Total Yearly Credits" : "Credits / Month"}</strong></span>
+                      <span>{hasSubscription ? `${daysLeft} Days Remaining` : "No active cycle"}</span>
                     </div>
-
-                    <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] leading-relaxed mt-4">
+                    <p className="text-xs text-text-secondary leading-relaxed mt-2">
                       {isSuspended
                         ? "Credits are locked while subscription is suspended."
                         : hasSubscription
-                        ? "Each campaign application consumes exactly 1 credit."
-                        : "Paid plans include monthly application credits."}
+                          ? "Each campaign application consumes exactly 1 credit."
+                          : "Paid plans include monthly application credits."}
                     </p>
-                  </div>
-
-                  <div className="pt-4 border-t border-[#E5E7EB] dark:border-[#2A2A2A] flex items-center justify-between mt-5 text-xs">
-                    <span className="text-[#6B7280] dark:text-[#9CA3AF]">Monthly Allowance</span>
-                    <span className="font-bold text-[#111111] dark:text-white">
-                      {hasSubscription ? monthlyCreditLimit : 0} {subscription?.billingCycle === "yearly" ? "Total Yearly Credits" : "Credits / Month"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* CARD 3: Validity & Expiry */}
-                <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-[#E5E7EB] dark:border-[#2A2A2A] flex flex-col justify-between min-h-[190px] shadow-2xs transition-colors">
-                  <div>
-                    <div className="flex items-start gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#FFF5F8] dark:bg-[#2A171E] border border-[#FFE4ED] dark:border-[#421D2A] flex items-center justify-center text-[#FF2D6C] shrink-0">
-                        <CalendarIcon className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <span className="text-xs font-medium text-[#6B7280] dark:text-[#9CA3AF]">
-                          Validity & Expiry
-                        </span>
-                        <div className="mt-0.5">
-                          <span className="text-lg sm:text-xl font-bold text-[#111111] dark:text-white leading-tight truncate block">
-                            {isSuspended
-                              ? "— Account Suspended"
-                              : hasSubscription
-                              ? `${daysLeft} Days Remaining`
-                              : "— No active cycle"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] leading-relaxed mt-4">
-                      {isSuspended
-                        ? "Contact support to resolve account suspension."
-                        : hasSubscription
-                        ? `Valid until ${formatDate(isTrialCycle ? (subscription?.trialEndDate || subscription?.currentPeriodEnd) : subscription?.currentPeriodEnd)}`
-                        : "Subscribe to unlock monthly application credits."}
-                    </p>
-                  </div>
-
-                  <div className="pt-4 border-t border-[#E5E7EB] dark:border-[#2A2A2A] flex items-center justify-between mt-5 text-xs">
-                    <span className="text-[#6B7280] dark:text-[#9CA3AF]">Started On</span>
-                    <span className="font-bold text-[#111111] dark:text-white">
-                      {subscription?.currentPeriodStart ? formatDate(subscription.currentPeriodStart) : "N/A"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* BOTTOM SECTION */}
-              {!hasSubscription ? (
-                /* FREE CREATOR UPGRADE PROMPT (Exact Match to Screenshot in both light & dark mode) */
-                <div className="rounded-2xl bg-[#FFF5F8] dark:bg-[#1E1418] border border-[#FFE4ED] dark:border-[#381E27] p-6 sm:p-8 transition-colors">
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-center">
-                    {/* Left Column */}
-                    <div className="lg:col-span-7 space-y-3">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#FF2D6C]">
-                        CREATOR MEMBERSHIP
-                      </span>
-                      <h2 className="text-2xl sm:text-3xl font-bold text-[#111111] dark:text-white">
-                        Unlock Campaign Applications
-                      </h2>
-                      <p className="text-sm text-[#6B7280] dark:text-[#A1A1AA] leading-relaxed max-w-xl">
-                        To actively apply to verified brand campaigns on CreatorLink, upgrade to an active Creator Membership plan.
-                      </p>
-                      <div className="pt-3">
-                        <Link
-                          href="/creator/subscription/plans"
-                          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#000000] text-white dark:bg-[#000000] dark:border dark:border-[#381E27] text-sm font-semibold hover:bg-neutral-900 dark:hover:bg-[#141416] active:scale-[0.99] transition-all cursor-pointer w-full sm:w-auto"
-                        >
-                          <span>Explore Membership Plans</span>
-                          <span className="text-[#FF2D6C] font-bold text-base leading-none">›</span>
-                        </Link>
-                      </div>
-                    </div>
-
-                    {/* Right Column with subtle vertical divider on desktop */}
-                    <div className="lg:col-span-5 border-t border-[#F3D7E2] dark:border-[#381E27] pt-6 lg:border-t-0 lg:pt-0 lg:pl-10 lg:border-l lg:border-[#F3D7E2] dark:lg:border-[#381E27] space-y-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-7 h-7 rounded-full bg-[#FFE4ED] dark:bg-[#331822] text-[#FF2D6C] dark:text-[#FF6B9D] flex items-center justify-center shrink-0">
-                          <CheckIcon className="w-4 h-4" />
-                        </div>
-                        <span className="text-sm font-medium text-[#111111] dark:text-[#E4E4E7]">
-                          Browse all campaigns
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-7 h-7 rounded-full bg-[#FFE4ED] dark:bg-[#331822] text-[#FF2D6C] dark:text-[#FF6B9D] flex items-center justify-center shrink-0">
-                          <CheckIcon className="w-4 h-4" />
-                        </div>
-                        <span className="text-sm font-medium text-[#111111] dark:text-[#E4E4E7]">
-                          Receive direct brand proposals
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-7 h-7 rounded-full bg-[#FFE4ED] dark:bg-[#331822] text-[#FF2D6C] dark:text-[#FF6B9D] flex items-center justify-center shrink-0">
-                          <CheckIcon className="w-4 h-4" />
-                        </div>
-                        <span className="text-sm font-medium text-[#111111] dark:text-[#E4E4E7]">
-                          Apply to campaigns with monthly credits
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                /* PAID CREATOR ACTIVE MEMBERSHIP OVERVIEW */
-                <div className="rounded-2xl bg-[#FFF5F8] dark:bg-[#1E1418] border border-[#FFE4ED] dark:border-[#381E27] p-6 sm:p-8 transition-colors">
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-center">
-                    {/* Left Column */}
-                    <div className="lg:col-span-7 space-y-3">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#FF2D6C]">
-                        CREATOR MEMBERSHIP
-                      </span>
-                      <h2 className="text-2xl sm:text-3xl font-bold text-[#111111] dark:text-white">
-                        {planName} Active Membership
-                      </h2>
-                      <p className="text-sm text-[#6B7280] dark:text-[#A1A1AA] leading-relaxed max-w-xl">
-                        Your subscription includes active campaign pitch capabilities and access to verified brand opportunities.
-                      </p>
-                      <div className="pt-3">
-                        <Link
-                          href="/creator/subscription/plans"
-                          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#000000] text-white dark:bg-[#000000] dark:border dark:border-[#381E27] text-sm font-semibold hover:bg-neutral-900 dark:hover:bg-[#141416] active:scale-[0.99] transition-all cursor-pointer w-full sm:w-auto"
-                        >
-                          <span>Manage Membership Plans</span>
-                          <span className="text-[#FF2D6C] font-bold text-base leading-none">›</span>
-                        </Link>
-                      </div>
-                    </div>
-
-                    {/* Right Column with subtle vertical divider on desktop */}
-                    <div className="lg:col-span-5 border-t border-[#F3D7E2] dark:border-[#381E27] pt-6 lg:border-t-0 lg:pt-0 lg:pl-10 lg:border-l lg:border-[#F3D7E2] dark:lg:border-[#381E27] space-y-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-7 h-7 rounded-full bg-[#FFE4ED] dark:bg-[#331822] text-[#FF2D6C] dark:text-[#FF6B9D] flex items-center justify-center shrink-0">
-                          <CheckIcon className="w-4 h-4" />
-                        </div>
-                        <span className="text-sm font-medium text-[#111111] dark:text-[#E4E4E7]">
-                          <strong>{monthlyCreditLimit} Campaign Applications</strong> / month
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-7 h-7 rounded-full bg-[#FFE4ED] dark:bg-[#331822] text-[#FF2D6C] dark:text-[#FF6B9D] flex items-center justify-center shrink-0">
-                          <CheckIcon className="w-4 h-4" />
-                        </div>
-                        <span className="text-sm font-medium text-[#111111] dark:text-[#E4E4E7]">
-                          Receive direct brand proposals with zero credit deductions
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-7 h-7 rounded-full bg-[#FFE4ED] dark:bg-[#331822] text-[#FF2D6C] dark:text-[#FF6B9D] flex items-center justify-center shrink-0">
-                          <CheckIcon className="w-4 h-4" />
-                        </div>
-                        <span className="text-sm font-medium text-[#111111] dark:text-[#E4E4E7]">
-                          Valid through {formatDate(isTrialCycle ? (subscription?.trialEndDate || subscription?.currentPeriodEnd) : subscription?.currentPeriodEnd)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                  </section>
                 </div>
               )}
             </>
+          )}
+
+          {/* UPCOMING QUEUED PLANS */}
+          {(subscription?.queuedSubscriptions || []).filter((q) => q.status === "queued").length > 0 && (
+            <section className="rounded-3xl bg-white dark:bg-surface border border-slate-200 dark:border-border-theme p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Upcoming Queued Plans</h2>
+                <p className="text-xs text-text-secondary mt-0.5">Prepaid plans scheduled to activate automatically after your current cycle ends.</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {subscription.queuedSubscriptions
+                  .filter((q) => q.status === "queued")
+                  .map((q) => (
+                    <div key={q._id || q.paymentId} className="p-4 rounded-2xl bg-slate-50 dark:bg-surface-muted border border-slate-200 dark:border-border-theme flex items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-foreground">{q.planSnapshot?.name || "Queued Plan"}</p>
+                        <p className="text-xs text-text-secondary capitalize">{q.billingCycle} • {new Date(q.scheduledStartDate).toLocaleDateString()} – {new Date(q.scheduledEndDate).toLocaleDateString()}</p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 capitalize">{q.status}</span>
+                    </div>
+                  ))}
+              </div>
+            </section>
           )}
 
           {/* PAYMENT HISTORY */}
           <div className="p-6 sm:p-8 rounded-2xl bg-surface border border-border-theme shadow-xs space-y-5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="font-serif font-semibold text-xl text-foreground">Payment History</h2>
+                <h2 className="text-base font-semibold text-foreground">Payment History</h2>
                 <p className="text-xs text-text-secondary mt-0.5">Your Creator subscription invoices and Razorpay transactions.</p>
               </div>
             </div>
@@ -730,7 +605,7 @@ export default function CreatorSubscriptionDashboard() {
                         <td className="py-3 pr-4 font-semibold text-foreground">{pay.currency || "INR"} {Number(pay.amount || 0).toLocaleString()}</td>
                         <td className="py-3 pr-4 capitalize text-text-secondary">{pay.billingCycle || "—"}</td>
                         <td className="py-3 pr-4">
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize bg-surface-muted text-foreground">{pay.status}</span>
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize bg-surface-muted text-foreground">{pay.checkoutResolution === "local_timeout" ? "manual reconciliation required" : pay.status}</span>
                         </td>
                         <td className="py-3 pr-4 font-mono text-[11px] text-text-secondary">{pay.razorpayPaymentId || "—"}</td>
                         <td className="py-3 text-text-secondary">{formatDate(pay.createdAt)}</td>
@@ -750,11 +625,22 @@ export default function CreatorSubscriptionDashboard() {
               </div>
             )}
           </div>
+          {payments.some((payment) => payment.checkoutAttempts?.length) && (
+            <div className="p-5 rounded-2xl bg-surface border border-border-theme shadow-xs space-y-3">
+              <h3 className="text-sm font-semibold text-foreground">Checkout Attempts</h3>
+              {payments.flatMap((payment) => (payment.checkoutAttempts || []).map((attempt) => ({ payment, attempt }))).map(({ payment, attempt }) => (
+                <div key={attempt.attemptId} className="flex flex-wrap justify-between gap-2 border-b border-border-theme/60 py-2 text-xs text-text-secondary">
+                  <span>{payment.plan?.name || "Creator plan"} · {payment.billingCycle} · {payment.currency || "INR"} {Number(payment.amount || 0).toLocaleString()} · {payment.razorpayOrderId}</span>
+                  <span>Attempt {attempt.attemptNumber}: {attempt.outcome.replaceAll("_", " ")} · {formatDate(attempt.initiatedAt)}{attempt.failureDescription ? ` · ${attempt.failureDescription}` : ""}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* APPLICATION CREDIT LEDGER */}
           <div className="p-6 sm:p-8 rounded-2xl bg-surface border border-border-theme shadow-xs space-y-5">
             <div>
-              <h2 className="font-serif font-semibold text-xl text-foreground">Application Credit Ledger</h2>
+              <h2 className="text-base font-semibold text-foreground">Application Credit Ledger</h2>
               <p className="text-xs text-text-secondary mt-0.5">Complete history of credit grants, campaign applications, adjustments, and expiries.</p>
             </div>
             {txLoading ? (

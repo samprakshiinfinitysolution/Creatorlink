@@ -17,6 +17,9 @@ import Subscription from "../src/modules/subscriptions/subscription.model.js";
 import SubscriptionPayment from "../src/modules/subscriptions/subscriptionPayment.model.js";
 import SubscriptionPlan from "../src/modules/subscriptions/plan.model.js";
 import Notification from "../src/modules/notifications/notification.model.js";
+import BrandProfile from "../src/modules/brand/profile/profile.model.js";
+import BrandCreditBalance from "../src/modules/subscriptions/brandCreditBalance.model.js";
+import BrandCreditTransaction from "../src/modules/subscriptions/brandCreditTransaction.model.js";
 
 test("Yearly purchase grants the full allocation and scheduler does not grant installments", async () => {
     const creatorId = new mongoose.Types.ObjectId();
@@ -257,17 +260,24 @@ test("verifySubscriptionPaymentService: initial yearly, active yearly re-purchas
     const origTxFindOne = CreditTransaction.findOne;
     const origTxCreate = CreditTransaction.create;
     const origBalanceFindOneAndUpdate = CreatorCreditBalance.findOneAndUpdate;
+    const origBrandProfileFindOne = BrandProfile.findOne;
+    const origBrandTxFindOne = BrandCreditTransaction.findOne;
+    const origBrandTxCreate = BrandCreditTransaction.create;
+    const origBrandBalanceFindOneAndUpdate = BrandCreditBalance.findOneAndUpdate;
 
     const pushedBuckets = [];
+    const pushedBrandBuckets = [];
     const grantLedger = [];
+    const brandGrantLedger = [];
     let mockedAggregateBalance = 0;
+    let mockedBrandBalance = 0;
     let currentSubDoc = null;
 
     mongoose.startSession = async () => ({
         startTransaction: () => { },
         commitTransaction: async () => { },
         abortTransaction: async () => { },
-        inTransaction: () => false,
+        inTransaction: () => true,
         endSession: async () => { }
     });
     CreditTransaction.findOne = () => ({ session: async () => null });
@@ -279,6 +289,17 @@ test("verifySubscriptionPaymentService: initial yearly, active yearly re-purchas
         if (update.$push?.buckets) pushedBuckets.push(update.$push.buckets);
         if (update.$inc?.currentBalance) mockedAggregateBalance += update.$inc.currentBalance;
         return { creator: creatorId, currentBalance: mockedAggregateBalance, buckets: pushedBuckets };
+    };
+    BrandProfile.findOne = () => ({ session: async () => ({ isOnboarded: true }) });
+    BrandCreditTransaction.findOne = () => ({ session: async () => null });
+    BrandCreditTransaction.create = async ([doc]) => {
+        brandGrantLedger.push(doc);
+        return [{ ...doc, _id: new mongoose.Types.ObjectId() }];
+    };
+    BrandCreditBalance.findOneAndUpdate = async (_q, update) => {
+        if (update.$push?.buckets) pushedBrandBuckets.push(update.$push.buckets);
+        if (update.$inc?.currentBalance) mockedBrandBalance += update.$inc.currentBalance;
+        return { brand: creatorId, currentBalance: mockedBrandBalance, buckets: pushedBrandBuckets };
     };
 
     const runVerify = async ({ billingCycle, existingSub, role = "creator", gatewayPaymentOverride = {}, gatewayOrderOverride = {}, authenticatedUserId = creatorId }) => {
@@ -293,6 +314,8 @@ test("verifySubscriptionPaymentService: initial yearly, active yearly re-purchas
             version: 1,
             targetRole: role,
             monthlyApplicationCredits: 15,
+            monthlyCredits: 15,
+            monthlyContactQuota: 15,
             features: []
         };
         const paymentDoc = {
@@ -304,10 +327,25 @@ test("verifySubscriptionPaymentService: initial yearly, active yearly re-purchas
             amount: billingCycle === "yearly" ? 999 : 99,
             currency: "INR",
             billingCycle,
+            checkoutSnapshot: {
+                planId: planId.toString(),
+                planVersion: 1,
+                planName: "Creator Pro",
+                planSlug: "creator-pro",
+                targetRole: role,
+                billingCycle,
+                amount: billingCycle === "yearly" ? 999 : 99,
+                currency: "INR",
+                monthlyCreditQuantity: 15,
+                creditQuantity: 15 * (billingCycle === "yearly" ? 12 : 1),
+                features: []
+            },
             status: "pending",
             razorpayOrderId: orderId,
             save: async () => paymentDoc
         };
+        paymentDoc.checkoutSnapshotSignature = crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+            .update(JSON.stringify(paymentDoc.checkoutSnapshot)).digest("hex");
         lastPaymentDoc = paymentDoc;
         gatewayPayment = {
             id: paymentId,
@@ -328,7 +366,11 @@ test("verifySubscriptionPaymentService: initial yearly, active yearly re-purchas
                 ...(role === "creator" ? { creatorId: creatorId.toString() } : { brandId: creatorId.toString() }),
                 subscriberRole: role,
                 planId: planId.toString(),
-                billingCycle
+                billingCycle,
+                planSlug: "creator-pro",
+                planVersion: "1",
+                creditQuantity: String(paymentDoc.checkoutSnapshot.creditQuantity),
+                checkoutSnapshotSignature: paymentDoc.checkoutSnapshotSignature
             },
             ...gatewayOrderOverride
         };
@@ -374,6 +416,13 @@ test("verifySubscriptionPaymentService: initial yearly, active yearly re-purchas
         assert.equal(pushedBuckets.length, 1);
         assert.equal(pushedBuckets[0].grantedCredits, 180);
         assert.equal(pushedBuckets[0].expiresAt.toISOString(), new Date(initRes.subscription.currentPeriodEnd).toISOString());
+        const concurrentDuplicateCallbacks = await Promise.all([
+            verifySubscriptionPaymentService(lastVerifyArgs),
+            verifySubscriptionPaymentService(lastVerifyArgs)
+        ]);
+        assert.equal(concurrentDuplicateCallbacks.length, 2);
+        assert.equal(pushedBuckets.length, 1);
+        assert.equal(grantLedger.length, 1);
         const fetchCountAfterFirstVerification = gatewayFetchCount;
         const duplicateVerification = await verifySubscriptionPaymentService(lastVerifyArgs);
         assert.equal(duplicateVerification.alreadyVerified, true);
@@ -458,32 +507,49 @@ test("verifySubscriptionPaymentService: initial yearly, active yearly re-purchas
         assert.ok(restartedTerm >= calculateMonthlyAnniversaryDate(new Date(purchaseStartedAt), 2).getTime());
         assert.ok(restartedTerm <= calculateMonthlyAnniversaryDate(new Date(purchaseEndedAt), 2).getTime());
 
-        // Brand duration remains fixed-day based, including active-period repurchases.
-        const brandMonthlyStart = Date.now();
+        // Brand and Creator use identical UTC calendar-based validity and bucket expiry.
         const brandMonthly = await runVerify({ billingCycle: "monthly", existingSub: null, role: "brand" });
-        const brandMonthlyFinished = Date.now();
-        const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-        assert.ok(new Date(brandMonthly.subscription.currentPeriodEnd).getTime() >= brandMonthlyStart + thirtyDays);
-        assert.ok(new Date(brandMonthly.subscription.currentPeriodEnd).getTime() <= brandMonthlyFinished + thirtyDays);
         const brandMonthlyEnd = new Date(brandMonthly.subscription.currentPeriodEnd);
+        assert.equal(brandMonthlyEnd.toISOString(), calculateMonthlyAnniversaryDate(brandMonthly.subscription.currentPeriodStart, 2).toISOString());
+        assert.equal(pushedBrandBuckets.at(-1).expiresAt.toISOString(), brandMonthlyEnd.toISOString());
         const brandMonthlyRenewal = await runVerify({ billingCycle: "monthly", existingSub: brandMonthly.subscription, role: "brand" });
-        assert.equal(
-            new Date(brandMonthlyRenewal.subscription.currentPeriodEnd).getTime(),
-            brandMonthlyEnd.getTime() + thirtyDays
-        );
+        assert.equal(new Date(brandMonthlyRenewal.subscription.currentPeriodEnd).toISOString(), calculateMonthlyAnniversaryDate(brandMonthlyEnd, 2).toISOString());
+        assert.equal(pushedBrandBuckets.at(-2).expiresAt.toISOString(), brandMonthlyEnd.toISOString());
+        assert.equal(pushedBrandBuckets.at(-1).expiresAt.toISOString(), new Date(brandMonthlyRenewal.subscription.currentPeriodEnd).toISOString());
 
-        const brandYearlyStart = Date.now();
         const brandYearly = await runVerify({ billingCycle: "yearly", existingSub: null, role: "brand" });
-        const brandYearlyFinished = Date.now();
-        const threeSixtyFiveDays = 365 * 24 * 60 * 60 * 1000;
-        assert.ok(new Date(brandYearly.subscription.currentPeriodEnd).getTime() >= brandYearlyStart + threeSixtyFiveDays);
-        assert.ok(new Date(brandYearly.subscription.currentPeriodEnd).getTime() <= brandYearlyFinished + threeSixtyFiveDays);
         const brandYearlyEnd = new Date(brandYearly.subscription.currentPeriodEnd);
+        assert.equal(brandYearlyEnd.toISOString(), calculateMonthlyAnniversaryDate(brandYearly.subscription.currentPeriodStart, 13).toISOString());
+        const brandOldBucket = pushedBrandBuckets.at(-1);
+        brandOldBucket.remainingCredits = 0;
+        brandOldBucket.usedCredits = brandOldBucket.grantedCredits;
+        brandOldBucket.status = "exhausted";
+        mockedBrandBalance = 0;
         const brandYearlyRenewal = await runVerify({ billingCycle: "yearly", existingSub: brandYearly.subscription, role: "brand" });
-        assert.equal(
-            new Date(brandYearlyRenewal.subscription.currentPeriodEnd).getTime(),
-            brandYearlyEnd.getTime() + threeSixtyFiveDays
-        );
+        assert.equal(new Date(brandYearlyRenewal.subscription.currentPeriodEnd).toISOString(), calculateMonthlyAnniversaryDate(brandYearlyEnd, 13).toISOString());
+        assert.equal(brandOldBucket.expiresAt.toISOString(), brandYearlyEnd.toISOString());
+        assert.equal(pushedBrandBuckets.at(-1).expiresAt.toISOString(), new Date(brandYearlyRenewal.subscription.currentPeriodEnd).toISOString());
+        assert.equal(mockedBrandBalance, 180);
+
+        // Annual-to-monthly and monthly-to-annual stacking applies to Brands too.
+        const brandYearlyToMonthlyBase = new Date(brandYearlyRenewal.subscription.currentPeriodEnd);
+        const brandYearlyToMonthly = await runVerify({ billingCycle: "monthly", existingSub: brandYearlyRenewal.subscription, role: "brand" });
+        assert.equal(new Date(brandYearlyToMonthly.subscription.currentPeriodEnd).toISOString(), calculateMonthlyAnniversaryDate(brandYearlyToMonthlyBase, 2).toISOString());
+        const brandMonthlyToYearlyBase = new Date(brandMonthlyRenewal.subscription.currentPeriodEnd);
+        const brandMonthlyToYearly = await runVerify({ billingCycle: "yearly", existingSub: brandMonthlyRenewal.subscription, role: "brand" });
+        assert.equal(new Date(brandMonthlyToYearly.subscription.currentPeriodEnd).toISOString(), calculateMonthlyAnniversaryDate(brandMonthlyToYearlyBase, 13).toISOString());
+
+        const expiredBrandSub = {
+            ...brandMonthlyToYearly.subscription,
+            status: "active",
+            currentPeriodStart: new Date("2025-01-01T00:00:00.000Z"),
+            currentPeriodEnd: new Date("2025-02-01T00:00:00.000Z")
+        };
+        const brandExpiredPurchaseStartedAt = Date.now();
+        const brandExpiredRestart = await runVerify({ billingCycle: "monthly", existingSub: expiredBrandSub, role: "brand" });
+        const brandExpiredPurchaseEndedAt = Date.now();
+        assert.ok(new Date(brandExpiredRestart.subscription.currentPeriodEnd).getTime() >= calculateMonthlyAnniversaryDate(new Date(brandExpiredPurchaseStartedAt), 2).getTime());
+        assert.ok(new Date(brandExpiredRestart.subscription.currentPeriodEnd).getTime() <= calculateMonthlyAnniversaryDate(new Date(brandExpiredPurchaseEndedAt), 2).getTime());
 
         await assert.rejects(
             () => runVerify({ billingCycle: "monthly", gatewayPaymentOverride: { status: "authorized", captured: false } }),
@@ -502,6 +568,8 @@ test("verifySubscriptionPaymentService: initial yearly, active yearly re-purchas
             (err) => err.statusCode === 403
         );
         assert.equal(pushedBuckets.length, 7);
+        assert.equal(pushedBrandBuckets.length, 7);
+        assert.equal(brandGrantLedger.length, 7);
     } finally {
         process.env.RAZORPAY_KEY_SECRET = origSecret;
         process.env.RAZORPAY_KEY_ID = origKeyId;
@@ -520,5 +588,9 @@ test("verifySubscriptionPaymentService: initial yearly, active yearly re-purchas
         CreditTransaction.findOne = origTxFindOne;
         CreditTransaction.create = origTxCreate;
         CreatorCreditBalance.findOneAndUpdate = origBalanceFindOneAndUpdate;
+        BrandProfile.findOne = origBrandProfileFindOne;
+        BrandCreditTransaction.findOne = origBrandTxFindOne;
+        BrandCreditTransaction.create = origBrandTxCreate;
+        BrandCreditBalance.findOneAndUpdate = origBrandBalanceFindOneAndUpdate;
     }
 });

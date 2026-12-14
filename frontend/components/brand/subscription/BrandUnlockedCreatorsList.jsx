@@ -100,7 +100,7 @@ export default function BrandUnlockedCreatorsList() {
               </div>
               <h3 className="text-base font-semibold text-foreground">No Creators Unlocked Yet</h3>
               <p className="text-xs text-text-secondary max-w-sm mx-auto">
-                Explore our creator marketplace to unlock direct contact numbers, WhatsApp, and emails using your available quota.
+                Explore our creator marketplace to unlock direct contact numbers, WhatsApp, and emails using your Brand credits.
               </p>
               <div className="pt-2">
                 <Link

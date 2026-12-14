@@ -241,19 +241,7 @@ function SidebarContent({
             <Link
               key={item.name}
               href={item.href}
-              onClick={(e) => {
-                const isProtectedItem =
-                  item.href !== "/creator/subscription" &&
-                  item.href !== "/creator/subscription/plans";
-
-                if (pathname?.startsWith("/creator/subscription/plans") && isProtectedItem) {
-                  e.preventDefault();
-                  setMobileOpen(false);
-                  const params = new URLSearchParams(window.location.search);
-                  params.set("membershipRequired", "true");
-                  router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-                  return;
-                }
+              onClick={() => {
                 setMobileOpen(false);
               }}
               title={item.name}

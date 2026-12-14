@@ -14,6 +14,7 @@ import {
 import { createNotificationSafe } from "../notifications/notification.service.js";
 import { evaluateBrandEntitlement, evaluateCreatorEntitlement } from "../subscriptions/entitlement.service.js";
 import { deductCreatorApplicationCreditService } from "../subscriptions/creatorCredit.service.js";
+import { deductBrandCreditService } from "../subscriptions/brandCredit.service.js";
 import createApiError from "../../utils/ApiError.js";
 
 import {
@@ -1005,6 +1006,16 @@ const createBrandBookingService = async (brandId, bookingData) => {
             createdBooking = booking;
             campaignDocForNotif = campaign;
             finalPriceForNotif = finalPrice;
+
+            await deductBrandCreditService({
+                brandId,
+                referenceType: "booking",
+                referenceId: booking._id,
+                type: "booking_proposal_deduction",
+                reason: `Booking proposal sent for campaign: ${campaign.title || campaign._id}`,
+                idempotencyKey: `brand_booking_proposal_${brandId}_${campaignId}_${creatorId}`,
+                session
+            });
         });
     } finally {
         await session.endSession();

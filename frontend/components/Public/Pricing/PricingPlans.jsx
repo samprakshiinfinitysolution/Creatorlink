@@ -330,13 +330,6 @@ export default function PricingPlans() {
                       >
                         <div className="group bg-white dark:bg-surface border border-slate-200/90 dark:border-white/10 hover:border-secondary/60 rounded-[28px] sm:rounded-[32px] p-6 sm:p-8 flex flex-col justify-between h-full shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative text-left">
                           
-                          {/* 5-Day Free Trial Green Badge (Matches Screenshot) */}
-                          {plan.trialAllowed && (
-                            <div className="absolute -top-3.5 left-7 bg-[#059669] text-white text-[11px] font-bold uppercase tracking-wider px-3.5 py-1 rounded-full shadow-sm font-sans">
-                              5-DAY FREE TRIAL ELIGIBLE
-                            </div>
-                          )}
-
                           <div>
                             {/* Plan Name & Currency Tag */}
                             <div className="flex items-center justify-between gap-2 mb-2 pt-1">
@@ -373,14 +366,14 @@ export default function PricingPlans() {
                               )}
                             </div>
 
-                            {/* Contact Unlock Limit Highlight Box (Matches Screenshot) */}
-                            {plan.monthlyContactQuota && (
+                            {/* Brand wallet credit allocation */}
+                            {plan.targetRole === "brand" && plan.monthlyCredits > 0 && (
                               <div className="mb-6 bg-[#FFF1F2] dark:bg-secondary/10 border border-rose-100/90 dark:border-secondary/20 rounded-2xl px-4 py-3 flex items-center justify-between text-xs sm:text-sm font-sans">
                                 <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                  Contact Unlock Limit:
+                                  Brand credits:
                                 </span>
                                 <span className="font-bold text-[#E11D48] dark:text-pink-300">
-                                  {plan.monthlyContactQuota} Creators / mo
+                                  {plan.monthlyCredits} per month
                                 </span>
                               </div>
                             )}
@@ -422,16 +415,8 @@ export default function PricingPlans() {
                               )}`}
                               className="w-full text-center block py-3.5 sm:py-4 px-6 rounded-full bg-slate-950 dark:bg-white dark:text-slate-950 text-white font-semibold text-xs sm:text-sm hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white transition-all duration-200 shadow-xs hover:shadow-md cursor-pointer font-sans"
                             >
-                              {plan.trialAllowed
-                                ? "Start 5-Day Free Trial"
-                                : "Choose Plan"}
+                              Choose Paid Plan
                             </Link>
-
-                            {plan.trialAllowed && (
-                              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-text-muted text-center mt-2.5 font-sans leading-relaxed">
-                                Try CreatorLink for 5 days and explore the platform before choosing to continue with a paid subscription.
-                              </p>
-                            )}
                           </div>
 
                         </div>

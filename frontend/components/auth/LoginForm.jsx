@@ -10,6 +10,7 @@ import { getBrandProfile } from "@/redux/brand/profile/profile_slice";
 import { getGoogleClientId } from "@/redux/auth/auth_api";
 import { requestGoogleAuthCode } from "@/lib/googleAuth";
 import axiosInstance from "@/lib/axios";
+import { getBrandMembershipRoute } from "@/lib/brandMembershipRoute.mjs";
 
 // =========================================================
 // SVG ICONS
@@ -93,6 +94,18 @@ export default function LoginForm() {
   const [selectedRole, setSelectedRole] = useState("creator");
   const [errorMsg, setErrorMsg] = useState(null);
 
+  const routeBrandAfterLogin = async () => {
+    const profileAction = await dispatch(getBrandProfile());
+    if (!getBrandProfile.fulfilled.match(profileAction)) {
+      throw new Error(profileAction.payload || "Unable to fetch your Brand profile. Please retry.");
+    }
+    const destination = await getBrandMembershipRoute({
+      profile: profileAction.payload?.data,
+      fetchMembershipStatus: () => axiosInstance.get("/subscriptions/status"),
+    });
+    router.replace(destination);
+  };
+
   const executeGoogleLogin = async (roleToUse) => {
     const role = roleToUse || selectedRole || "creator";
     if (isLoading || isGoogleLoading) return;
@@ -152,19 +165,9 @@ export default function LoginForm() {
           }
         } else if (assignedRole === "brand") {
           try {
-            const profileAction = await dispatch(getBrandProfile());
-            if (getBrandProfile.fulfilled.match(profileAction)) {
-              const profile = profileAction.payload?.data;
-              if (profile?.isOnboarded) {
-                router.push("/brand/dashboard");
-              } else {
-                router.push("/brand/onboarding");
-              }
-            } else {
-              router.push("/brand/onboarding");
-            }
-          } catch {
-            router.push("/brand/onboarding");
+            await routeBrandAfterLogin();
+          } catch (error) {
+            setErrorMsg(error.message || "Unable to verify your Brand membership. Please retry.");
           }
         } else if (assignedRole === "admin") {
           router.push("/admin/dashboard");
@@ -247,19 +250,9 @@ export default function LoginForm() {
           }
         } else if (role === "brand") {
           try {
-            const profileAction = await dispatch(getBrandProfile());
-            if (getBrandProfile.fulfilled.match(profileAction)) {
-              const profile = profileAction.payload?.data;
-              if (profile?.isOnboarded) {
-                router.push("/brand/dashboard");
-              } else {
-                router.push("/brand/onboarding");
-              }
-            } else {
-              router.push("/brand/onboarding");
-            }
-          } catch {
-            router.push("/brand/onboarding");
+            await routeBrandAfterLogin();
+          } catch (error) {
+            setErrorMsg(error.message || "Unable to verify your Brand membership. Please retry.");
           }
         } else if (role === "admin") {
           router.push("/admin/dashboard");

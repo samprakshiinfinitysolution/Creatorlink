@@ -26,13 +26,12 @@ function CreatorMembershipGate({ children }) {
 
   useEffect(() => {
     if (isExempt) {
-      setVerifiedPathname(pathname);
       setVerificationError(null);
       return;
     }
 
     let isMounted = true;
-    setVerifiedPathname(null);
+    setVerificationError(null);
     setVerificationError(null);
 
     axiosInstance
@@ -116,7 +115,7 @@ function CreatorMembershipGate({ children }) {
     );
   }
 
-  if (!isExempt && verifiedPathname !== pathname) {
+  if (!isExempt && !verifiedPathname) {
     return null;
   }
 

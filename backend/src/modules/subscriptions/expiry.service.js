@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 import Subscription from "./subscription.model.js";
 import Campaign from "../brand/campaigns/campaign.model.js";
 import { createNotificationService } from "../notifications/notification.service.js";
-import { expireCreatorSubscriptionCreditsService } from "./creatorCredit.service.js";
+import { expireCreatorSubscriptionCreditsService, grantCreatorSubscriptionCreditsService } from "./creatorCredit.service.js";
+import { grantBrandSubscriptionCreditsService } from "./brandCredit.service.js";
 
 /**
  * Synchronizes subscription expiration and pauses eligible published campaigns for a specific Brand.
@@ -16,8 +17,93 @@ import { expireCreatorSubscriptionCreditsService } from "./creatorCredit.service
  * @param {string|ObjectId} brandId - Brand user ID
  * @returns {Promise<{ isExpired: boolean, pausedCampaignsCount: number }>}
  */
+export const promoteNextQueuedSubscription = async (subscription, now = new Date()) => {
+    const queued = (subscription.queuedSubscriptions || [])
+        .filter((q) => q.status === "queued")
+        .sort((a, b) => new Date(a.scheduledStartDate) - new Date(b.scheduledStartDate));
+
+    if (queued.length === 0) {
+        return false;
+    }
+
+    const nextPlan = queued[0];
+    const isCreator = subscription.subscriberRole === "creator";
+    const isYearly = nextPlan.billingCycle === "yearly";
+
+    const session = await mongoose.startSession();
+    try {
+        await session.withTransaction(async () => {
+            const freshSub = await Subscription.findById(subscription._id).session(session);
+            if (!freshSub) return;
+
+            const targetQueued = (freshSub.queuedSubscriptions || []).find(
+                (q) => String(q._id) === String(nextPlan._id) && q.status === "queued"
+            );
+            if (!targetQueued) return;
+
+            freshSub.plan = targetQueued.plan;
+            freshSub.planSnapshot = targetQueued.planSnapshot;
+            freshSub.billingCycle = targetQueued.billingCycle;
+            freshSub.status = "active";
+            freshSub.isComplimentary = false;
+            freshSub.currentPeriodStart = targetQueued.scheduledStartDate;
+            freshSub.currentPeriodEnd = targetQueued.scheduledEndDate;
+            freshSub.razorpayOrderId = targetQueued.razorpayOrderId;
+            freshSub.razorpayPaymentId = targetQueued.razorpayPaymentId;
+            freshSub.cancelAtPeriodEnd = false;
+            freshSub.canceledAt = null;
+            freshSub.gracePeriodEnd = null;
+
+            targetQueued.status = "activated";
+            targetQueued.activatedAt = now;
+
+            if (!targetQueued.creditsGranted) {
+                if (isCreator) {
+                    const monthlyAppCredits = Number(targetQueued.planSnapshot?.monthlyApplicationCredits || 0);
+                    if (monthlyAppCredits > 0) {
+                        await grantCreatorSubscriptionCreditsService({
+                            creatorId: freshSub.subscriber,
+                            subscriptionId: freshSub._id,
+                            paymentId: targetQueued.paymentId,
+                            monthlyCredits: monthlyAppCredits,
+                            billingCycle: targetQueued.billingCycle,
+                            expiresAt: targetQueued.scheduledEndDate,
+                            idempotencyKey: `creator_sub_grant_${targetQueued.paymentId}`,
+                            session
+                        });
+                    }
+                } else {
+                    const monthlyBrandCredits = Number(
+                        targetQueued.planSnapshot?.monthlyCredits ||
+                        targetQueued.planSnapshot?.monthlyContactQuota ||
+                        0
+                    );
+                    if (monthlyBrandCredits > 0) {
+                        await grantBrandSubscriptionCreditsService({
+                            brandId: freshSub.brand,
+                            subscriptionId: freshSub._id,
+                            paymentId: targetQueued.paymentId,
+                            allocationType: isYearly ? "yearly" : "monthly",
+                            credits: isYearly ? monthlyBrandCredits * 12 : monthlyBrandCredits,
+                            expiresAt: targetQueued.scheduledEndDate,
+                            idempotencyKey: `brand_sub_grant_${targetQueued.paymentId}`,
+                            session
+                        });
+                    }
+                }
+                targetQueued.creditsGranted = true;
+            }
+
+            await freshSub.save({ session });
+        });
+        return true;
+    } finally {
+        await session.endSession();
+    }
+};
+
 export const syncBrandSubscriptionExpiry = async (brandId, currentDate = new Date()) => {
-    const subscription = await Subscription.findOne({ brand: brandId });
+    const subscription = await Subscription.findOne({ brand: brandId, subscriberRole: { $ne: "creator" }, "planSnapshot.targetRole": { $ne: "creator" } });
     if (!subscription) {
         return { isExpired: false, pausedCampaignsCount: 0 };
     }
@@ -42,10 +128,15 @@ export const syncBrandSubscriptionExpiry = async (brandId, currentDate = new Dat
         return { isExpired: false, pausedCampaignsCount: 0 };
     }
 
+    const promoted = await promoteNextQueuedSubscription(subscription, now);
+    if (promoted) {
+        return { isExpired: false, promoted: true, pausedCampaignsCount: 0 };
+    }
+
     let pausedCampaignsCount = 0;
 
-    // Transition subscription to 'expired' if currently in an active/trialing/past_due status
-    if (["trialing", "active", "past_due"].includes(subscription.status)) {
+    // Transition subscription to 'expired' if its entitlement period has ended
+    if (["trialing", "active", "past_due", "canceled"].includes(subscription.status)) {
         subscription.status = "expired";
         await subscription.save();
 
@@ -71,7 +162,7 @@ export const syncBrandSubscriptionExpiry = async (brandId, currentDate = new Dat
                 type: "subscription_expired",
                 title: isTrial ? "Free Trial Expired" : "Subscription Expired",
                 message: isTrial
-                    ? `Your 5-day free trial has expired. ${pausedCampaignsCount > 0 ? `${pausedCampaignsCount} published campaign(s) have been paused from receiving new applications.` : "Upgrade to a plan to continue launching campaigns and unlocking creators."} Existing collaborations remain active.`
+                    ? `Your ${subscription.planSnapshot?.durationDays ? `${subscription.planSnapshot.durationDays}-day` : "free"} free trial has expired. ${pausedCampaignsCount > 0 ? `${pausedCampaignsCount} published campaign(s) have been paused from receiving new applications.` : "Choose a paid plan to continue launching campaigns and unlocking creators."} Existing collaborations remain active.`
                     : `Your subscription billing cycle has expired. ${pausedCampaignsCount > 0 ? `${pausedCampaignsCount} published campaign(s) have been paused from receiving new applications.` : "Renew your plan to continue launching campaigns."} Existing collaborations remain active.`,
                 entityType: "subscription",
                 entityId: subscription._id,
@@ -146,6 +237,11 @@ export const syncCreatorSubscriptionExpiry = async (creatorId, currentDate = new
 
     if (!preliminaryExpired) {
         return { isExpired: false, expiredCredits: 0 };
+    }
+
+    const promoted = await promoteNextQueuedSubscription(subscription, now);
+    if (promoted) {
+        return { isExpired: false, promoted: true, expiredCredits: 0 };
     }
 
     let expiredCredits = 0;
@@ -247,7 +343,7 @@ export const syncCreatorSubscriptionExpiry = async (creatorId, currentDate = new
  */
 export const processSubscriptionExpirations = async (currentDate = new Date()) => {
     const now = currentDate instanceof Date ? currentDate : new Date(currentDate);
-    
+
     // Find active, trialing, past_due, or canceled subscriptions that have passed their expiration timestamp:
     // 1. Trialing subscriptions past trialEndDate (now >= trialEndDate)
     // 2. Active or canceled standard subscriptions past currentPeriodEnd (now >= currentPeriodEnd)

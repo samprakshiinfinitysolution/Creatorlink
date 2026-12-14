@@ -6,12 +6,14 @@ import {
     getCreatorCreditTransactions
 } from "../src/modules/subscriptions/subscription.controller.js";
 import SubscriptionPayment from "../src/modules/subscriptions/subscriptionPayment.model.js";
+import SubscriptionCheckoutAttempt from "../src/modules/subscriptions/subscriptionCheckoutAttempt.model.js";
 import CreditTransaction from "../src/modules/subscriptions/creditTransaction.model.js";
 
 test("getCreatorSubscriptionPayments scopes strictly to creatorId and subscriberRole='creator' with pagination", async () => {
     const creatorId = new mongoose.Types.ObjectId();
     const origFind = SubscriptionPayment.find;
     const origCount = SubscriptionPayment.countDocuments;
+    const origAttemptFind = SubscriptionCheckoutAttempt.find;
 
     let capturedFilter = null;
     let capturedSkip = null;
@@ -51,6 +53,9 @@ test("getCreatorSubscriptionPayments scopes strictly to creatorId and subscriber
         assert.deepEqual(filter, { subscriber: creatorId, subscriberRole: "creator" });
         return 6;
     };
+    SubscriptionCheckoutAttempt.find = (filter) => ({
+        sort: () => ({ lean: async () => [{ payment: filter.payment.$in[0], attemptId: "attempt_1", attemptNumber: 1, outcome: "user_closed" }] })
+    });
 
     try {
         const req = { user: { userId: creatorId }, query: { page: "2", limit: "5" } };
@@ -70,9 +75,11 @@ test("getCreatorSubscriptionPayments scopes strictly to creatorId and subscriber
         assert.equal(body.data.payments.length, 1);
         assert.equal(body.data.pagination.total, 6);
         assert.equal(body.data.pagination.totalPages, 2);
+        assert.equal(body.data.payments[0].checkoutAttempts[0].outcome, "user_closed");
     } finally {
         SubscriptionPayment.find = origFind;
         SubscriptionPayment.countDocuments = origCount;
+        SubscriptionCheckoutAttempt.find = origAttemptFind;
     }
 });
 

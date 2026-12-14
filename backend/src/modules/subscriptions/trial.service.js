@@ -1,145 +1,241 @@
 import mongoose from "mongoose";
 import Auth from "../auth/auth.model.js";
 import Subscription from "./subscription.model.js";
+import { grantBrandSubscriptionCreditsService, getBrandCreditBalanceService } from "./brandCredit.service.js";
 import SubscriptionPlan from "./plan.model.js";
+import SubscriptionPayment from "./subscriptionPayment.model.js";
+import BrandProfile from "../brand/profile/profile.model.js";
+import CreatorProfile from "../creator/profile/profile.model.js";
 import { evaluateTrialEligibility } from "./trialEligibility.service.js";
 import {
     grantCreatorSubscriptionCreditsService,
     expireCreatorSubscriptionCreditsService
 } from "./creatorCredit.service.js";
 import { getOrCreateCreatorTrialConfig } from "./creatorTrialConfig.model.js";
+import { getOrCreateBrandTrialConfig } from "./brandTrialConfig.model.js";
+import { reconcileBrandSubscriptionPaymentsService } from "./subscriptionPayment.service.js";
 import createApiError from "../../utils/ApiError.js";
 
-// Trial configuration constants
-const TRIAL_DURATION_DAYS = 5;
-const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
-const TRIAL_CONTACT_QUOTA_LIMIT = 5;
+export const isSubscriptionTrialAllowedForRoleService = async (role) => Boolean(await SubscriptionPlan.exists({
+    targetRole: role,
+    isActive: true,
+    trialAllowed: true
+}));
 
-/**
- * Creates an automatic 5-day trial subscription for a newly registered Brand.
- * In accordance with CreatorLink Phase 2 Step 2 requirements:
- * 1. Trial starts immediately upon successful Brand registration/verification.
- * 2. Backend UTC timestamps: trialStartDate = now, trialEndDate = now + 5 days.
- * 3. billingCycle = "trial", status = "trialing".
- * 4. Total contact unlock limit = exactly 5 unique Creators total (never resets by calendar month).
- * 5. Idempotent: Never resets on login, profile updates, or repeated calls.
- * 6. Brand cannot receive multiple active trials (enforced in code and database).
- * 7. Non-brand accounts (creators, admins) are rejected.
- * 
- * @param {Object} params
- * @param {string|mongoose.Types.ObjectId} params.brandId - Auth user ID of the Brand
- * @param {string} [params.email] - Brand email
- * @param {string} [params.name] - Brand contact name
- * @param {string} [params.companyName] - Company name if available
- * @param {string} [params.website] - Company website if available
- * @returns {Promise<{ subscription: Object, isNew: boolean }>}
- */
-export const createBrandTrialSubscriptionService = async ({
-    brandId,
-    email,
-    name,
-    companyName,
-    website
-}) => {
+/** Activates the configured one-time Brand trial after an explicit authenticated action. */
+export const createBrandTrialSubscriptionService = async ({ brandId, companyName, website }) => {
     if (!brandId) {
-        throw createApiError(400, "Brand ID is required to initialize trial");
+        throw createApiError(400, "Brand ID is required to activate a trial");
     }
-
-    // 1. Verify user exists and has role 'brand'
-    const brandUser = await Auth.findById(brandId).select("_id role email name isVerified");
+    const brandUser = await Auth.findById(brandId).select("_id role email name isVerified hasUsedBrandTrial");
     if (!brandUser) {
         throw createApiError(404, "Brand user not found");
     }
-
     if (brandUser.role !== "brand") {
         throw createApiError(400, `Trials can only be granted to brand accounts (role: ${brandUser.role})`);
     }
+    if (!(await isSubscriptionTrialAllowedForRoleService("brand"))) {
+        throw createApiError(403, "Brand free trials are disabled for all active Brand plans");
+    }
+    if (!brandUser.isVerified) {
+        throw createApiError(403, "Verify your Brand account before activating a free trial");
+    }
+    const brandProfile = await BrandProfile.findOne({ user: brandId }).select("isOnboarded companyName website");
+    if (!brandProfile?.isOnboarded) throw createApiError(403, "Complete Brand onboarding before activating a free trial");
 
-    // 2. Strict idempotency check: if any subscription already exists for this Brand, return it unmodified
-    const existingSubscription = await Subscription.findOne({ brand: brandId });
-    if (existingSubscription) {
-        return {
-            subscription: existingSubscription,
-            isNew: false
-        };
+    const checkoutReconciliation = await reconcileBrandSubscriptionPaymentsService(brandId);
+    if (checkoutReconciliation.openOrders > 0) {
+        throw createApiError(409, checkoutReconciliation.verificationUnavailable
+            ? "The pending Razorpay checkout could not be verified. Please retry after its status can be confirmed."
+            : "A Razorpay order is still open or processing. Complete or let it settle before activating a free trial.");
     }
 
-    // 3. Multi-signal eligibility check (does not reject genuine businesses; flags potential duplicates)
-    const eligibility = await evaluateTrialEligibility({
-        brandId,
-        email: email || brandUser.email,
-        companyName,
-        website
-    });
-
-    if (eligibility.isFlagged) {
-        console.warn(
-            `[Trial Eligibility Warning] Brand ${brandId} (${email || brandUser.email}) flagged for admin review. Signals: ${eligibility.matchedSignals.join("; ")}`
-        );
+    const config = await getOrCreateBrandTrialConfig();
+    const durationDays = Number(config.durationDays);
+    const credits = Number(config.credits);
+    const title = String(config.title || "").trim();
+    const description = String(config.description || "").trim();
+    const features = [config.feature1, config.feature2, config.feature3].map((feature) => String(feature || "").trim());
+    if (!config.isEnabled) throw createApiError(403, "Brand free trial is currently disabled by platform administration");
+    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 90 || !Number.isInteger(credits) || credits < 1 || credits > 100 || !title || !description || features.some((feature) => !feature)) {
+        throw createApiError(500, "Invalid Brand free trial configuration");
     }
 
-    // 4. Calculate exact UTC dates
-    const trialStartDate = new Date();
-    const trialEndDate = new Date(trialStartDate.getTime() + TRIAL_DURATION_MS);
-
-    // 5. Build trial subscription document with clean planSnapshot (price = 0, plan = null)
-    const trialData = {
-        brand: brandId,
-        plan: null,
-        planSnapshot: {
-            name: "Free Trial",
-            slug: "trial",
-            version: 1,
-            price: 0,
-            currency: "INR",
-            billingCycle: "trial",
-            monthlyContactQuota: TRIAL_CONTACT_QUOTA_LIMIT,
-            features: [
-                "5 Creator Contact Unlocks",
-                "Campaign Creation & Publishing",
-                "Workspace Collaborations"
-            ]
-        },
-        status: "trialing",
-        billingCycle: "trial",
-        isComplimentary: false,
-        trialStartDate,
-        trialEndDate,
-        currentPeriodStart: trialStartDate,
-        currentPeriodEnd: trialEndDate,
-        quotaState: {
-            trialQuotaLimit: TRIAL_CONTACT_QUOTA_LIMIT,
-            trialQuotaUsed: 0,
-            currentCalendarMonthKey: "",
-            monthlyQuotaLimit: 0,
-            monthlyQuotaUsed: 0
-        },
-        trialEligibility: {
-            isFlagged: eligibility.isFlagged,
-            flagReasons: eligibility.matchedSignals,
-            evaluatedAt: new Date()
-        }
-    };
-
+    let session;
     try {
-        const subscription = await Subscription.create(trialData);
-        return {
-            subscription,
-            isNew: true
-        };
-    } catch (error) {
-        // Handle concurrent registration race conditions gracefully via partial unique index
-        if (error.code === 11000) {
-            const existing = await Subscription.findOne({ brand: brandId });
-            if (existing) {
-                return {
-                    subscription: existing,
-                    isNew: false
-                };
+        session = await mongoose.startSession();
+        let activatedSubscription = null;
+        let isNew = false;
+        await session.withTransaction(async () => {
+            const now = new Date();
+            const claimedUser = await Auth.findOneAndUpdate(
+                { _id: brandId, role: "brand", hasUsedBrandTrial: { $ne: true } },
+                { $set: { hasUsedBrandTrial: true, brandTrialUsedAt: now } },
+                { new: true, session }
+            );
+            if (!claimedUser) {
+                const priorSub = await Subscription.findOne({ brand: brandId, subscriberRole: { $ne: "creator" }, "planSnapshot.targetRole": { $ne: "creator" } }).session(session);
+                const priorTrialEnd = priorSub?.trialEndDate ? new Date(priorSub.trialEndDate) : null;
+                if (
+                    priorSub?.billingCycle === "trial" &&
+                    priorSub.status === "trialing" &&
+                    priorTrialEnd &&
+                    !Number.isNaN(priorTrialEnd.getTime()) &&
+                    priorTrialEnd > now
+                ) {
+                    activatedSubscription = priorSub;
+                    return;
+                }
+                throw createApiError(409, "Brand free trial has already been used, expired, or this account is not eligible");
             }
+
+            const existingSub = await Subscription.findOne({ brand: brandId, subscriberRole: "brand" }).session(session);
+            if (existingSub) {
+                const isLegacyOrPriorTrial = existingSub.billingCycle === "trial" || existingSub.trialStartDate || existingSub.trialEndDate;
+                const isPaidOrRestricted = ["active", "past_due", "canceled", "suspended"].includes(existingSub.status) ||
+                    Boolean(existingSub.razorpayPaymentId || existingSub.isComplimentary);
+                const hasCapturedPayment = await SubscriptionPayment.exists({ subscription: existingSub._id, status: "captured" }).session(session);
+                const pendingPayment = await SubscriptionPayment.findOne({
+                    subscription: existingSub._id,
+                    subscriberRole: "brand",
+                    $or: [
+                        { status: "pending", checkoutResolution: { $nin: ["local_timeout", "creation_rejected"] } },
+                        { status: { $in: ["failed", "cancelled", "expired"] }, checkoutResolution: { $nin: ["local_timeout", "creation_rejected"] }, razorpayOrderStatus: { $in: ["created", "attempted"] } },
+                        { status: { $in: ["failed", "cancelled", "expired"] }, checkoutResolution: { $nin: ["local_timeout", "creation_rejected"] }, razorpayOrderStatus: { $exists: false } }
+                    ]
+                }).session(session);
+                if (isLegacyOrPriorTrial || isPaidOrRestricted || hasCapturedPayment || pendingPayment) {
+                    throw createApiError(409, "This Brand account is not eligible for a free trial");
+                }
+                if (existingSub.status !== "expired") {
+                    throw createApiError(409, "This Brand account already has a subscription record");
+                }
+            }
+
+            const eligibility = await evaluateTrialEligibility({ brandId, email: brandUser.email, companyName: companyName || brandProfile.companyName, website: website || brandProfile.website });
+            const trialEndDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+            const planSnapshot = {
+                name: title,
+                slug: "brand-trial",
+                version: 1,
+                price: 0,
+                currency: "INR",
+                billingCycle: "trial",
+                targetRole: "brand",
+                description,
+                durationDays,
+                monthlyCredits: credits,
+                monthlyApplicationCredits: 0,
+                features: [`${credits} Brand credits`, `${durationDays}-day free trial`, ...features]
+            };
+
+            let subscription = existingSub;
+            if (subscription) {
+                subscription.plan = null;
+                subscription.planSnapshot = planSnapshot;
+                subscription.status = "trialing";
+                subscription.billingCycle = "trial";
+                subscription.isComplimentary = false;
+                subscription.trialStartDate = now;
+                subscription.trialEndDate = trialEndDate;
+                subscription.currentPeriodStart = now;
+                subscription.currentPeriodEnd = trialEndDate;
+                subscription.cancelAtPeriodEnd = false;
+                subscription.canceledAt = null;
+                subscription.quotaState = {};
+                subscription.trialEligibility = { isFlagged: eligibility.isFlagged, flagReasons: eligibility.matchedSignals, evaluatedAt: now };
+                await subscription.save({ session });
+            } else {
+                [subscription] = await Subscription.create([{
+                    brand: brandId,
+                    subscriber: brandId,
+                    subscriberRole: "brand",
+                    plan: null,
+                    planSnapshot,
+                    status: "trialing",
+                    billingCycle: "trial",
+                    isComplimentary: false,
+                    trialStartDate: now,
+                    trialEndDate,
+                    currentPeriodStart: now,
+                    currentPeriodEnd: trialEndDate,
+                    quotaState: {},
+                    trialEligibility: { isFlagged: eligibility.isFlagged, flagReasons: eligibility.matchedSignals, evaluatedAt: now }
+                }], { session });
+            }
+
+            await grantBrandSubscriptionCreditsService({
+                brandId,
+                subscriptionId: subscription._id,
+                allocationType: "trial",
+                credits,
+                expiresAt: trialEndDate,
+                idempotencyKey: `brand_trial_grant_${brandId}`,
+                reason: `Brand ${durationDays}-day free trial initial credits`,
+                session
+            });
+            activatedSubscription = subscription;
+            isNew = true;
+        });
+        return { subscription: activatedSubscription, isNew };
+    } catch (error) {
+        const message = String(error?.message || "").toLowerCase();
+        if (error?.code === 20 || message.includes("transaction numbers are only allowed") || message.includes("replica set") || message.includes("mongoclient must be connected")) {
+            throw createApiError(503, "Brand free trial activation requires MongoDB transaction support and is currently unavailable");
         }
+        if (error?.code === 11000) throw createApiError(409, "Brand free trial has already been activated");
         throw error;
+    } finally {
+        if (session) await session.endSession();
     }
+};
+
+export const getBrandTrialAvailabilityService = async (brandId) => {
+    if (!brandId) throw createApiError(400, "Brand ID is required");
+    const [brandUser, profile, config, roleTrialAllowed] = await Promise.all([
+        Auth.findById(brandId).select("role isVerified hasUsedBrandTrial"),
+        BrandProfile.findOne({ user: brandId }).select("isOnboarded"),
+        getOrCreateBrandTrialConfig(),
+        isSubscriptionTrialAllowedForRoleService("brand")
+    ]);
+    if (!brandUser || brandUser.role !== "brand") throw createApiError(404, "Brand account not found");
+    const reconciliation = await reconcileBrandSubscriptionPaymentsService(brandId);
+    const subscription = await Subscription.findOne({ brand: brandId, subscriberRole: "brand" });
+    const currentTrialActive = Boolean(subscription?.billingCycle === "trial" && subscription.status === "trialing" && subscription.trialEndDate && new Date(subscription.trialEndDate) > new Date());
+    const [storedPendingPayment, capturedPayment] = subscription
+        ? await Promise.all([
+            SubscriptionPayment.exists({ subscription: subscription._id, status: "pending", checkoutResolution: { $nin: ["local_timeout", "creation_rejected"] } }),
+            SubscriptionPayment.exists({ subscription: subscription._id, status: "captured" })
+        ])
+        : [false, false];
+    const pendingPayment = Boolean(reconciliation.openOrders || storedPendingPayment);
+    const hasUsedTrial = Boolean(brandUser.hasUsedBrandTrial);
+    let reason = "";
+    if (!brandUser.isVerified) reason = "Verify your Brand account to activate the trial.";
+    else if (!profile?.isOnboarded) reason = "Complete Brand onboarding to activate the trial.";
+    else if ((!config.isEnabled || !roleTrialAllowed) && !currentTrialActive) reason = "Brand free trials are currently unavailable.";
+    else if (currentTrialActive) reason = "Your Brand free trial is active.";
+    else if (hasUsedTrial) reason = "Brand free trials are available once per lifetime.";
+    else if (reconciliation.verificationUnavailable) reason = "We could not verify the pending Razorpay checkout right now. Trial availability will refresh after the payment status can be confirmed.";
+    else if (pendingPayment) reason = "A Razorpay order is still open or processing. It can still complete or be retried, so the trial will remain unavailable until Razorpay confirms its final state.";
+    else if (capturedPayment) reason = "This account already has a verified paid subscription.";
+    else if (subscription && (subscription.status !== "expired" || subscription.isComplimentary || subscription.razorpayPaymentId)) reason = "This account already has or had a paid or complimentary subscription.";
+    return {
+        isEnabled: Boolean(config.isEnabled && roleTrialAllowed),
+        eligible: Boolean(config.isEnabled && roleTrialAllowed && brandUser.isVerified && profile?.isOnboarded && !hasUsedTrial && !pendingPayment && !capturedPayment && !currentTrialActive && (!subscription || (subscription.status === "expired" && !subscription.isComplimentary && !subscription.razorpayPaymentId))),
+        hasUsedBrandTrial: hasUsedTrial,
+        isTrialActive: currentTrialActive,
+        reason,
+        title: config.title,
+        description: config.description,
+        feature1: config.feature1,
+        feature2: config.feature2,
+        feature3: config.feature3,
+        durationDays: config.durationDays,
+        credits: config.credits,
+        price: 0,
+        currency: "INR"
+    };
 };
 
 /**
@@ -149,19 +245,7 @@ export const createBrandTrialSubscriptionService = async ({
  * @returns {Promise<Object>}
  */
 export const getBrandSubscriptionStatusService = async (brandId) => {
-    let subscription = await Subscription.findOne({ brand: brandId }).populate("plan");
-
-    if (!subscription) {
-        const brandUser = await Auth.findById(brandId).select("name email role");
-        if (brandUser && brandUser.role === "brand") {
-            const trialResult = await createBrandTrialSubscriptionService({
-                brandId: brandUser._id,
-                email: brandUser.email,
-                name: brandUser.name
-            });
-            subscription = trialResult?.subscription || (await Subscription.findOne({ brand: brandId }).populate("plan"));
-        }
-    }
+    const subscription = await Subscription.findOne({ brand: brandId, subscriberRole: { $ne: "creator" }, "planSnapshot.targetRole": { $ne: "creator" } }).populate("plan");
 
     if (!subscription) {
         return {
@@ -174,16 +258,12 @@ export const getBrandSubscriptionStatusService = async (brandId) => {
 
     const now = new Date();
     const isTrial = subscription.billingCycle === "trial";
-    const isExpired = isTrial
-        ? Boolean(subscription.trialEndDate && now >= subscription.trialEndDate)
-        : Boolean(subscription.currentPeriodEnd && now >= subscription.currentPeriodEnd);
-
-    const remainingQuota = isTrial
-        ? Math.max(0, (subscription.quotaState?.trialQuotaLimit || 0) - (subscription.quotaState?.trialQuotaUsed || 0))
-        : Math.max(0, (subscription.quotaState?.monthlyQuotaLimit || 0) - (subscription.quotaState?.monthlyQuotaUsed || 0));
+    const expiryDate = isTrial ? subscription.trialEndDate : subscription.currentPeriodEnd;
+    const isExpired = !expiryDate || now >= new Date(expiryDate);
 
     const isStatusActive = subscription.status === "trialing" || subscription.status === "active";
     const isActive = !isExpired && isStatusActive;
+    const wallet = await getBrandCreditBalanceService(brandId);
 
     return {
         hasSubscription: true,
@@ -196,7 +276,7 @@ export const getBrandSubscriptionStatusService = async (brandId) => {
         trialEndDate: subscription.trialEndDate,
         currentPeriodStart: subscription.currentPeriodStart,
         currentPeriodEnd: subscription.currentPeriodEnd,
-        remainingContactQuota: remainingQuota,
+        creditBalance: wallet?.currentBalance || 0,
         isTrialFlagged: Boolean(subscription.trialEligibility?.isFlagged),
         flagReasons: subscription.trialEligibility?.flagReasons || []
     };
@@ -211,7 +291,7 @@ export const getBrandSubscriptionStatusService = async (brandId) => {
  * @returns {Promise<void>}
  */
 export const reEvaluateBrandTrialEligibilityService = async (brandId, profileData = {}) => {
-    const subscription = await Subscription.findOne({ brand: brandId });
+    const subscription = await Subscription.findOne({ brand: brandId, subscriberRole: { $ne: "creator" }, "planSnapshot.targetRole": { $ne: "creator" } });
     if (!subscription) return;
 
     const brandUser = await Auth.findById(brandId).select("email");
@@ -244,6 +324,16 @@ export const createCreatorTrialSubscriptionService = async (creatorId) => {
     if (!creatorId || !mongoose.Types.ObjectId.isValid(creatorId)) {
         throw createApiError(400, "Valid creator ID is required to activate trial");
     }
+
+    const [creatorUser, creatorProfile, roleTrialAllowed] = await Promise.all([
+        Auth.findById(creatorId).select("role isVerified"),
+        CreatorProfile.findOne({ user: creatorId }).select("isOnboarded"),
+        isSubscriptionTrialAllowedForRoleService("creator")
+    ]);
+    if (!creatorUser || creatorUser.role !== "creator") throw createApiError(403, "Only Creator accounts can activate Creator trials");
+    if (!creatorUser.isVerified) throw createApiError(403, "Verify your Creator account before activating a free trial");
+    if (!creatorProfile?.isOnboarded) throw createApiError(403, "Complete Creator onboarding before activating a free trial");
+    if (!roleTrialAllowed) throw createApiError(403, "Creator free trials are disabled for all active Creator plans");
 
     const trialConfig = await getOrCreateCreatorTrialConfig();
     if (!trialConfig.isEnabled) {
@@ -328,7 +418,6 @@ export const createCreatorTrialSubscriptionService = async (creatorId) => {
             currency: "INR",
             billingCycle: "trial",
             targetRole: "creator",
-            monthlyContactQuota: 0,
             monthlyApplicationCredits: trialCredits,
             description: trialDescription,
             durationDays: trialDurationDays,
@@ -468,6 +557,7 @@ const isTransactionUnsupportedError = (error) => {
 
 export default {
     createBrandTrialSubscriptionService,
+    getBrandTrialAvailabilityService,
     createCreatorTrialSubscriptionService,
     getBrandSubscriptionStatusService,
     reEvaluateBrandTrialEligibilityService

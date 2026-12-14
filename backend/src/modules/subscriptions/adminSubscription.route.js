@@ -15,8 +15,14 @@ import {
     reinstateSubscriptionAdmin,
     cancelSubscriptionAdmin,
     adjustCreatorCreditsAdmin,
+    adjustBrandCreditsAdmin,
     getCreatorTrialConfigAdmin,
-    updateCreatorTrialConfigAdmin
+    updateCreatorTrialConfigAdmin,
+    getBrandTrialConfigAdmin,
+    updateBrandTrialConfigAdmin,
+    listSubscriptionPaymentReconciliationCases,
+    recordSubscriptionPaymentAdminReview,
+    getSubscriptionPaymentReviewHistory
 } from "./adminSubscription.controller.js";
 
 const router = express.Router();
@@ -47,8 +53,14 @@ router.post("/actions/suspend", suspendSubscriptionAdmin);
 router.post("/actions/reinstate", reinstateSubscriptionAdmin);
 router.post("/actions/cancel", cancelSubscriptionAdmin);
 router.post("/actions/adjust-credits", adjustCreatorCreditsAdmin);
+router.post("/actions/adjust-brand-credits", adjustBrandCreditsAdmin);
 router.get("/creator-trial-config", getCreatorTrialConfigAdmin);
 router.patch("/creator-trial-config", updateCreatorTrialConfigAdmin);
+router.get("/brand-trial-config", getBrandTrialConfigAdmin);
+router.patch("/brand-trial-config", updateBrandTrialConfigAdmin);
+router.get("/payments/reconciliation", listSubscriptionPaymentReconciliationCases);
+router.get("/payments/:paymentId/reconciliation-history", getSubscriptionPaymentReviewHistory);
+router.post("/payments/:paymentId/reconciliation-review", recordSubscriptionPaymentAdminReview);
 
 export default router;
 

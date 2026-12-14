@@ -38,8 +38,13 @@ const planSnapshotSchema = new mongoose.Schema(
             default: "brand"
         },
         monthlyContactQuota: {
+            // Deprecated historical snapshot data. Runtime entitlement comes from credit wallets.
             type: Number,
-            required: true,
+            default: undefined,
+            min: 0
+        },
+        monthlyCredits: {
+            type: Number,
             default: 0,
             min: 0
         },
@@ -80,32 +85,32 @@ const planSnapshotSchema = new mongoose.Schema(
 
 const quotaStateSchema = new mongoose.Schema(
     {
-        // Fixed quota for 5-day trial (exactly 5 unique creators, does not reset by month)
+        // Deprecated Brand quota fields retained for historical document compatibility.
         trialQuotaLimit: {
             type: Number,
-            default: 5,
+            default: undefined,
             min: 0
         },
         trialQuotaUsed: {
             type: Number,
-            default: 0,
+            default: undefined,
             min: 0
         },
 
-        // Rolling quota for paid plans (resets by UTC calendar month: "YYYY-MM")
+        // Deprecated Brand quota fields retained for historical document compatibility.
         currentCalendarMonthKey: {
             type: String,
             trim: true,
-            default: ""
+            default: undefined
         },
         monthlyQuotaLimit: {
             type: Number,
-            default: 0,
+            default: undefined,
             min: 0
         },
         monthlyQuotaUsed: {
             type: Number,
-            default: 0,
+            default: undefined,
             min: 0
         },
 
@@ -214,6 +219,14 @@ const subscriptionSchema = new mongoose.Schema(
             type: Date,
             default: null
         },
+        checkoutLockToken: {
+            type: String,
+            default: ""
+        },
+        checkoutLockExpiresAt: {
+            type: Date,
+            default: null
+        },
         razorpayPaymentId: {
             type: String,
             trim: true,
@@ -239,6 +252,70 @@ const subscriptionSchema = new mongoose.Schema(
                 type: Date,
                 default: null
             }
+        },
+        queuedSubscriptions: {
+            type: [
+                new mongoose.Schema(
+                    {
+                        plan: {
+                            type: mongoose.Schema.Types.ObjectId,
+                            ref: "SubscriptionPlan",
+                            required: true
+                        },
+                        planSnapshot: {
+                            type: mongoose.Schema.Types.Mixed,
+                            required: true
+                        },
+                        billingCycle: {
+                            type: String,
+                            enum: ["monthly", "yearly"],
+                            required: true
+                        },
+                        paymentId: {
+                            type: mongoose.Schema.Types.ObjectId,
+                            ref: "SubscriptionPayment",
+                            required: true
+                        },
+                        razorpayOrderId: {
+                            type: String,
+                            required: true,
+                            trim: true
+                        },
+                        razorpayPaymentId: {
+                            type: String,
+                            required: true,
+                            trim: true
+                        },
+                        scheduledStartDate: {
+                            type: Date,
+                            required: true
+                        },
+                        scheduledEndDate: {
+                            type: Date,
+                            required: true
+                        },
+                        status: {
+                            type: String,
+                            enum: ["queued", "activated", "canceled"],
+                            default: "queued"
+                        },
+                        creditsGranted: {
+                            type: Boolean,
+                            default: false
+                        },
+                        activatedAt: {
+                            type: Date,
+                            default: null
+                        },
+                        queuedAt: {
+                            type: Date,
+                            default: Date.now
+                        }
+                    },
+                    { _id: true }
+                )
+            ],
+            default: []
         }
     },
     {

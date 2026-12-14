@@ -102,8 +102,8 @@ async function runPhase1Tests() {
         if (!entA.hasEntitlement || !entA.canCreateCampaign || !entA.canPublishCampaign) {
             throw new Error(`Brand A should hold full entitlement! Got: ${JSON.stringify(entA)}`);
         }
-        if (entA.remainingContactQuota !== 5) {
-            throw new Error(`Expected 5 remaining unlocks, got ${entA.remainingContactQuota}`);
+        if (entA.creditBalance !== 5) {
+            throw new Error(`Expected 5 Brand credits, got ${entA.creditBalance}`);
         }
 
         const entB = await evaluateBrandEntitlement(brandB._id);
@@ -138,7 +138,7 @@ async function runPhase1Tests() {
                 price: 1999,
                 currency: "INR",
                 billingCycle: "monthly",
-                monthlyContactQuota: 25,
+                monthlyCredits: 25,
                 features: ["25 Unlocks"]
             },
             status: "past_due",

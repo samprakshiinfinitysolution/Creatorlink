@@ -1,8 +1,8 @@
 import Subscription from "./subscription.model.js";
 import SubscriptionPlan from "./plan.model.js";
-import Auth from "../auth/auth.model.js";
+import BrandProfile from "../brand/profile/profile.model.js";
 import CreatorCreditBalance from "./creatorCreditBalance.model.js";
-import { createBrandTrialSubscriptionService } from "./trial.service.js";
+import { getBrandCreditBalanceService } from "./brandCredit.service.js";
 import createApiError from "../../utils/ApiError.js";
 
 // Configurable Grace Period (default: 3 days in ms)
@@ -27,7 +27,7 @@ const PROTECTED_CAMPAIGN_CONTENT_FIELDS = new Set([
  * Evaluates live current server UTC timestamp against trialEndDate, currentPeriodEnd, and gracePeriodEnd.
  * 
  * Rules:
- * 1. Trial: status === "trialing" and now < trialEndDate
+ * 1. A valid one-time Brand trial, active paid plan, or active Admin complimentary subscription grants entitlement.
  * 2. Active Paid: status === "active" and now < currentPeriodEnd
  * 3. Past Due: access permitted ONLY within the configured grace period (now <= gracePeriodEnd)
  * 4. Cancel at Period End: access preserved until paid-through date (now < currentPeriodEnd)
@@ -42,19 +42,7 @@ export const evaluateBrandEntitlement = async (brandId) => {
         throw createApiError(400, "Brand ID is required for entitlement evaluation");
     }
 
-    let subscription = await Subscription.findOne({ brand: brandId }).populate("plan");
-
-    if (!subscription) {
-        const brandUser = await Auth.findById(brandId).select("name email role");
-        if (brandUser && brandUser.role === "brand") {
-            const trialResult = await createBrandTrialSubscriptionService({
-                brandId: brandUser._id,
-                email: brandUser.email,
-                name: brandUser.name
-            });
-            subscription = trialResult?.subscription || (await Subscription.findOne({ brand: brandId }).populate("plan"));
-        }
-    }
+    let subscription = await Subscription.findOne({ brand: brandId, subscriberRole: { $ne: "creator" }, "planSnapshot.targetRole": { $ne: "creator" } }).populate("plan");
 
     if (!subscription) {
         return {
@@ -78,11 +66,38 @@ export const evaluateBrandEntitlement = async (brandId) => {
             currentPeriodStart: null,
             currentPeriodEnd: null,
             gracePeriodEnd: null,
-            totalContactQuota: 0,
-            usedContactQuota: 0,
-            remainingContactQuota: 0,
+            creditBalance: 0,
             planSnapshot: null,
             subscription: null
+        };
+    }
+
+    const brandProfile = await BrandProfile.findOne({ user: brandId }).select("isOnboarded");
+    if (!brandProfile?.isOnboarded) {
+        return {
+            hasEntitlement: false,
+            status: subscription.status,
+            billingCycle: subscription.billingCycle,
+            isTrial: subscription.billingCycle === "trial",
+            isActive: false,
+            isPastDue: subscription.status === "past_due",
+            inGracePeriod: false,
+            isExpired: false,
+            isSuspended: subscription.status === "suspended",
+            isComplimentary: Boolean(subscription.isComplimentary),
+            canCreateCampaign: false,
+            canEditCampaign: false,
+            canPublishCampaign: false,
+            canUnlockCreator: false,
+            reason: "Complete Brand onboarding before accessing protected features.",
+            trialStartDate: subscription.trialStartDate || null,
+            trialEndDate: subscription.trialEndDate || null,
+            currentPeriodStart: subscription.currentPeriodStart || null,
+            currentPeriodEnd: subscription.currentPeriodEnd || null,
+            gracePeriodEnd: subscription.gracePeriodEnd || null,
+            creditBalance: 0,
+            planSnapshot: subscription.planSnapshot || null,
+            subscription
         };
     }
 
@@ -95,78 +110,73 @@ export const evaluateBrandEntitlement = async (brandId) => {
     let hasEntitlement = false;
     let reason = "";
 
-    // 1. Quota calculations
-    let totalContactQuota = 0;
-    let usedContactQuota = 0;
-    if (isTrial) {
-        totalContactQuota = subscription.quotaState?.trialQuotaLimit || 5;
-        usedContactQuota = subscription.quotaState?.trialQuotaUsed || 0;
-    } else {
-        totalContactQuota = subscription.quotaState?.monthlyQuotaLimit || subscription.planSnapshot?.monthlyContactQuota || 0;
-        usedContactQuota = subscription.quotaState?.monthlyQuotaUsed || 0;
-    }
-    const remainingContactQuota = Math.max(0, totalContactQuota - usedContactQuota);
-
-    // 2. Lifecycle Evaluation
+    // Subscription lifecycle is separate from wallet balance and credit usage.
     if (isSuspended) {
         hasEntitlement = false;
         reason = "Subscription is suspended by platform administration.";
     } else if (isTrial) {
-        isExpired = Boolean(subscription.trialEndDate && now >= subscription.trialEndDate);
-        if (isExpired) {
-            hasEntitlement = false;
-            reason = "Free trial has expired. Upgrade to an active plan to access premium features.";
-        } else if (subscription.status === "trialing") {
-            hasEntitlement = true;
-            reason = "Active 5-day trial entitlement.";
-        } else {
-            hasEntitlement = false;
-            reason = `Trial subscription status is ${subscription.status}.`;
-        }
+        isExpired = !subscription.trialEndDate || now >= new Date(subscription.trialEndDate);
+        hasEntitlement = subscription.status === "trialing" && !isExpired;
+        reason = hasEntitlement
+            ? "Active Brand free trial entitlement."
+            : "Brand free trial has expired or is no longer active. Choose a plan to continue.";
     } else {
         // Paid or complimentary plan
-        const periodEnd = subscription.currentPeriodEnd ? new Date(subscription.currentPeriodEnd) : null;
-        isExpired = Boolean(periodEnd && now >= periodEnd);
+        const periodEnd = subscription.currentPeriodEnd
+            ? new Date(subscription.currentPeriodEnd)
+            : null;
+
+        const hasValidPeriodEnd =
+            periodEnd && !Number.isNaN(periodEnd.getTime());
+
+        isExpired = !hasValidPeriodEnd || now >= periodEnd;
 
         if (subscription.status === "active") {
-            if (!isExpired) {
-                hasEntitlement = true;
-                reason = "Active subscription entitlement.";
-            } else {
-                hasEntitlement = false;
-                reason = "Subscription billing period has expired. Please renew your plan.";
-            }
-        } else if (subscription.status === "past_due") {
-            // Check Grace Period
-            const effectiveGraceEnd = subscription.gracePeriodEnd
-                ? new Date(subscription.gracePeriodEnd)
-                : periodEnd
-                    ? new Date(periodEnd.getTime() + GRACE_PERIOD_MS)
-                    : null;
+            hasEntitlement = !isExpired;
+            reason = hasEntitlement
+                ? "Active subscription entitlement."
+                : "Subscription billing period has expired. Please renew your plan.";
 
-            if (effectiveGraceEnd && now <= effectiveGraceEnd) {
-                inGracePeriod = true;
-                hasEntitlement = true; // Entitled during grace period
-                reason = `Subscription is past due, but active within grace period ending ${effectiveGraceEnd.toISOString()}.`;
-            } else {
-                inGracePeriod = false;
-                hasEntitlement = false;
-                reason = "Subscription grace period has expired. Please resolve payment to regain access.";
-            }
+        } else if (subscription.status === "past_due") {
+            const graceEnd = subscription.gracePeriodEnd
+                ? new Date(subscription.gracePeriodEnd)
+                : null;
+
+            const hasValidGraceEnd =
+                graceEnd && !Number.isNaN(graceEnd.getTime());
+
+            inGracePeriod = Boolean(
+                hasValidGraceEnd && now <= graceEnd
+            );
+
+            hasEntitlement = inGracePeriod;
+            isExpired = !inGracePeriod;
+
+            reason = hasEntitlement
+                ? "Subscription is past due but access is allowed during the grace period."
+                : "Subscription grace period has expired. Please resolve payment.";
+
         } else if (subscription.status === "canceled") {
-            // Cancel at period end: if still before periodEnd, brand maintains access
-            if (periodEnd && now < periodEnd) {
-                hasEntitlement = true;
-                reason = "Subscription canceled at period end, access active until end of billing cycle.";
-            } else {
-                hasEntitlement = false;
-                reason = "Subscription has been canceled and billing period has ended.";
-            }
+            hasEntitlement = Boolean(
+                subscription.cancelAtPeriodEnd === true &&
+                hasValidPeriodEnd &&
+                now < periodEnd
+            );
+
+            isExpired = !hasEntitlement;
+
+            reason = hasEntitlement
+                ? "Subscription canceled at period end. Access remains until the billing period ends."
+                : "Subscription has been canceled. Please choose a plan to continue.";
+
         } else {
             hasEntitlement = false;
-            reason = `Subscription status is ${subscription.status}.`;
+            reason = `Brand access is unavailable for subscription status: ${subscription.status}.`;
         }
     }
+
+    const wallet = await getBrandCreditBalanceService(brandId);
+    const creditBalance = wallet?.currentBalance || 0;
 
     return {
         hasEntitlement,
@@ -182,16 +192,14 @@ export const evaluateBrandEntitlement = async (brandId) => {
         canCreateCampaign: hasEntitlement,
         canEditCampaign: hasEntitlement,
         canPublishCampaign: hasEntitlement,
-        canUnlockCreator: hasEntitlement && remainingContactQuota > 0,
+        canUnlockCreator: hasEntitlement && creditBalance >= 1,
+        creditBalance,
         reason,
         trialStartDate: subscription.trialStartDate,
         trialEndDate: subscription.trialEndDate,
         currentPeriodStart: subscription.currentPeriodStart,
         currentPeriodEnd: subscription.currentPeriodEnd,
         gracePeriodEnd: subscription.gracePeriodEnd,
-        totalContactQuota,
-        usedContactQuota,
-        remainingContactQuota,
         planSnapshot: subscription.planSnapshot || null,
         subscription
     };
@@ -285,7 +293,7 @@ export const requireBrandSubscription = (actionName = "this action") => {
             if (!entitlement.hasEntitlement) {
                 return res.status(403).json({
                     success: false,
-                    message: `An active subscription or trial is required to ${actionName}. ${entitlement.reason}`,
+                    message: `An active paid or Admin complimentary Brand subscription is required to ${actionName}. ${entitlement.reason}`,
                     upgradeRequired: true,
                     entitlement
                 });

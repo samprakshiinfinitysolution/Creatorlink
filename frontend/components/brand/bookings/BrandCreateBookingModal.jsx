@@ -9,6 +9,7 @@ import {
   createBrandBooking,
   fetchBrandBookings,
 } from "@/redux/brand/bookings/bookings_slice";
+import CreditConfirmationModal from "@/components/common/CreditConfirmationModal";
 
 // =========================================================
 // FORMATTING HELPERS & ICONS
@@ -116,6 +117,17 @@ export default function BrandCreateBookingModal({
   // Validation & feedback states
   const [validationError, setValidationError] = useState("");
   const [apiError, setApiError] = useState("");
+  const [showCreditConfirm, setShowCreditConfirm] = useState(false);
+  const [brandCredits, setBrandCredits] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    axiosInstance.get("/subscriptions/brand/credits").then((res) => {
+      if (res.data?.success) {
+        setBrandCredits(res.data.data?.currentBalance ?? 0);
+      }
+    }).catch(() => { });
+  }, [isOpen]);
   const [successInfo, setSuccessInfo] = useState(null);
   const [subStatus, setSubStatus] = useState(null);
 
@@ -143,7 +155,7 @@ export default function BrandCreateBookingModal({
             setSubStatus(res.data.data);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [dispatch, isOpen]);
 
@@ -192,6 +204,12 @@ export default function BrandCreateBookingModal({
       return;
     }
 
+    setShowCreditConfirm(true);
+  };
+
+  const handleConfirmProposal = async () => {
+    setShowCreditConfirm(false);
+    const priceNum = Number(proposedPrice);
     const payload = {
       creatorId: creatorAuthUserId,
       serviceId: service._id,
@@ -499,6 +517,17 @@ export default function BrandCreateBookingModal({
           )}
         </div>
       </div>
+      <CreditConfirmationModal
+        isOpen={showCreditConfirm}
+        onClose={() => setShowCreditConfirm(false)}
+        onConfirm={handleConfirmProposal}
+        actionName="Send Booking Proposal"
+        description="Sending this booking proposal will use 1 credit."
+        creditCost={1}
+        availableCredits={brandCredits}
+        isSubmitting={submitting}
+        upgradeHref="/brand/subscription/plans"
+      />
     </div>
   );
 }

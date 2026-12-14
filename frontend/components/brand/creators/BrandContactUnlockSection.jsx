@@ -188,7 +188,7 @@ export default function BrandContactUnlockSection({ creatorId, creatorName }) {
 
   // State B: Locked
   const canUnlock = Boolean(statusData?.canUnlock);
-  const remainingQuota = statusData?.remainingQuota || 0;
+  const availableCredits = statusData?.creditBalance || 0;
 
   return (
     <div className="p-4 rounded-2xl bg-surface-muted/30 border border-border-theme space-y-3">
@@ -213,7 +213,7 @@ export default function BrandContactUnlockSection({ creatorId, creatorName }) {
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-foreground">Direct Contact Information</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-100 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300">
-                {remainingQuota} Unlocks Available
+                {availableCredits} Credits Available
               </span>
             </div>
             <p className="text-[11px] text-text-secondary mt-0.5">
@@ -222,7 +222,7 @@ export default function BrandContactUnlockSection({ creatorId, creatorName }) {
           </div>
         </div>
 
-        {canUnlock && remainingQuota > 0 ? (
+        {canUnlock && availableCredits > 0 ? (
           <button
             type="button"
             onClick={() => setShowConfirmModal(true)}
@@ -248,9 +248,9 @@ export default function BrandContactUnlockSection({ creatorId, creatorName }) {
               Unlock Contact for {creatorName || "this Creator"}?
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed">
-              This action will consume <strong className="text-foreground">1 contact unlock</strong> from your available quota
-              (<strong className="text-foreground">{remainingQuota} remaining</strong>).
-              Once unlocked, you will permanently retain access to this Creator's permitted contact channels.
+              This action will consume <strong className="text-foreground">1 Brand credit</strong> from your wallet
+              (<strong className="text-foreground">{availableCredits} available</strong>).
+              Once unlocked, you will permanently retain access to this Creator&apos;s permitted contact channels.
             </p>
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button

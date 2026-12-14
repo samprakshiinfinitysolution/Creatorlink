@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from "react-redux";
 import axiosInstance from "@/lib/axios";
 import { getServices } from "@/redux/creator/services/services_slice";
 import ServiceFormModal from "@/components/creator/services/ServiceFormModal";
+import CreditConfirmationModal from "@/components/common/CreditConfirmationModal";
 
 // =========================================================
 // SVG ICONS
@@ -105,6 +106,7 @@ export default function ApplyToCampaignModal({
   const [proposedPrice, setProposedPrice] = useState("");
   const [message, setMessage] = useState("");
   const [validationError, setValidationError] = useState(null);
+  const [showCreditConfirm, setShowCreditConfirm] = useState(false);
   const [isStepValidated, setIsStepValidated] = useState(false);
   const [isCreateServiceOpen, setIsCreateServiceOpen] = useState(false);
   const [successBannerMsg, setSuccessBannerMsg] = useState(null);
@@ -366,12 +368,16 @@ export default function ApplyToCampaignModal({
     }
 
     setIsStepValidated(true);
+    setShowCreditConfirm(true);
+  };
 
+  const handleConfirmApply = () => {
+    setShowCreditConfirm(false);
     // Preserve exact existing payload contract
     onContinue({
       campaignId,
       serviceId: selectedServiceId,
-      proposedPrice: parsedPrice,
+      proposedPrice: Number(proposedPrice),
       message: message.trim(),
     });
   };
@@ -830,6 +836,17 @@ export default function ApplyToCampaignModal({
         defaultPlatform={campaignPlatform || "instagram"}
         onSuccess={handleServiceCreated}
         zIndex="z-[70]"
+      />
+      <CreditConfirmationModal
+        isOpen={showCreditConfirm}
+        onClose={() => setShowCreditConfirm(false)}
+        onConfirm={handleConfirmApply}
+        actionName="Apply to Campaign"
+        description="Applying to this campaign will use 1 credit."
+        creditCost={1}
+        availableCredits={remainingCredits ?? 0}
+        isSubmitting={submitting}
+        upgradeHref="/creator/subscription/plans"
       />
     </div>
   );

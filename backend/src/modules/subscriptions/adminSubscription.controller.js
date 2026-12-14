@@ -12,11 +12,22 @@ import {
     extendTrialAdminService,
     suspendSubscriptionAdminService,
     reinstateSubscriptionAdminService,
-    cancelSubscriptionAdminService
+    cancelSubscriptionAdminService,
+    adjustCreatorCreditsAdminService,
+    adjustBrandCreditsAdminWrapperService,
+    getCreatorTrialConfigAdminService,
+    updateCreatorTrialConfigAdminService,
+    getBrandTrialConfigAdminService,
+    updateBrandTrialConfigAdminService
 } from "./adminSubscription.service.js";
+import {
+    listSubscriptionPaymentReconciliationCasesService,
+    recordSubscriptionPaymentAdminReviewService,
+    getSubscriptionPaymentReviewHistoryService
+} from "./subscriptionPaymentReconciliation.service.js";
 
 export const getAdminSubscriptionAnalytics = asyncHandler(async (req, res) => {
-    const data = await getAdminSubscriptionAnalyticsService();
+    const data = await getAdminSubscriptionAnalyticsService(req.query.subscriberRole || "brand");
     return sendResponse(res, 200, "Subscription analytics fetched successfully", data);
 });
 
@@ -43,7 +54,7 @@ export const togglePlanStatusAdmin = asyncHandler(async (req, res) => {
 });
 
 export const getAllPlansAdmin = asyncHandler(async (req, res) => {
-    const plans = await getAllPlansAdminService();
+    const plans = await getAllPlansAdminService(req.query.targetRole || null);
     return sendResponse(res, 200, "All subscription plans fetched successfully", plans);
 });
 
@@ -88,6 +99,55 @@ export const cancelSubscriptionAdmin = asyncHandler(async (req, res) => {
     return sendResponse(res, 200, "Subscription canceled successfully", sub);
 });
 
+export const adjustCreatorCreditsAdmin = asyncHandler(async (req, res) => {
+    const result = await adjustCreatorCreditsAdminService(req.user.userId || req.user._id, req.body);
+    return sendResponse(res, 200, "Creator credits adjusted successfully", result);
+});
+
+export const adjustBrandCreditsAdmin = asyncHandler(async (req, res) => {
+    const result = await adjustBrandCreditsAdminWrapperService(req.user.userId || req.user._id, req.body);
+    return sendResponse(res, 200, "Brand credits adjusted successfully", result);
+});
+
+export const getCreatorTrialConfigAdmin = asyncHandler(async (req, res) => {
+    const config = await getCreatorTrialConfigAdminService();
+    return sendResponse(res, 200, "Creator trial configuration retrieved successfully", config);
+});
+
+export const updateCreatorTrialConfigAdmin = asyncHandler(async (req, res) => {
+    const config = await updateCreatorTrialConfigAdminService(req.user.userId || req.user._id, req.body);
+    return sendResponse(res, 200, "Creator trial configuration updated successfully", config);
+});
+
+export const getBrandTrialConfigAdmin = asyncHandler(async (_req, res) => {
+    const config = await getBrandTrialConfigAdminService();
+    return sendResponse(res, 200, "Brand trial configuration retrieved successfully", config);
+});
+
+export const updateBrandTrialConfigAdmin = asyncHandler(async (req, res) => {
+    const config = await updateBrandTrialConfigAdminService(req.user.userId || req.user._id, req.body);
+    return sendResponse(res, 200, "Brand trial configuration updated successfully", config);
+});
+
+export const listSubscriptionPaymentReconciliationCases = asyncHandler(async (req, res) => {
+    const result = await listSubscriptionPaymentReconciliationCasesService(req.query);
+    return sendResponse(res, 200, "Subscription payment reconciliation cases fetched", result);
+});
+
+export const recordSubscriptionPaymentAdminReview = asyncHandler(async (req, res) => {
+    const result = await recordSubscriptionPaymentAdminReviewService(
+        req.user.userId || req.user._id,
+        req.params.paymentId,
+        req.body
+    );
+    return sendResponse(res, 201, "Payment review decision recorded; no financial action was performed", result);
+});
+
+export const getSubscriptionPaymentReviewHistory = asyncHandler(async (req, res) => {
+    const result = await getSubscriptionPaymentReviewHistoryService(req.params.paymentId);
+    return sendResponse(res, 200, "Subscription payment review history fetched", result);
+});
+
 export default {
     getAdminSubscriptionAnalytics,
     createSubscriptionPlanAdmin,
@@ -100,6 +160,10 @@ export default {
     extendTrialAdmin,
     suspendSubscriptionAdmin,
     reinstateSubscriptionAdmin,
-    cancelSubscriptionAdmin
+    cancelSubscriptionAdmin,
+    adjustCreatorCreditsAdmin,
+    listSubscriptionPaymentReconciliationCases,
+    recordSubscriptionPaymentAdminReview,
+    getSubscriptionPaymentReviewHistory
 };
 

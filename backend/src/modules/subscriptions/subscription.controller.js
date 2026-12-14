@@ -4,9 +4,21 @@ import createApiError from "../../utils/ApiError.js";
 import Subscription from "./subscription.model.js";
 import SubscriptionPlan from "./plan.model.js";
 import SubscriptionPayment from "./subscriptionPayment.model.js";
+import SubscriptionCheckoutAttempt from "./subscriptionCheckoutAttempt.model.js";
 import CreatorCreditBalance from "./creatorCreditBalance.model.js";
+import CreditTransaction from "./creditTransaction.model.js";
+import {
+    getBrandCreditBalanceService,
+    getBrandCreditTransactionsService
+} from "./brandCredit.service.js";
 import Auth from "../auth/auth.model.js";
-import { createBrandTrialSubscriptionService } from "./trial.service.js";
+import {
+    createCreatorTrialSubscriptionService,
+    createBrandTrialSubscriptionService,
+    getBrandTrialAvailabilityService,
+    isSubscriptionTrialAllowedForRoleService
+} from "./trial.service.js";
+import { getOrCreateCreatorTrialConfig } from "./creatorTrialConfig.model.js";
 import { evaluateBrandEntitlement } from "./entitlement.service.js";
 import { syncBrandSubscriptionExpiry, syncCreatorSubscriptionExpiry } from "./expiry.service.js";
 import {
@@ -14,6 +26,19 @@ import {
     unlockCreatorContactService,
     getBrandUnlockedCreatorsService
 } from "./contactUnlock.service.js";
+
+const attachCheckoutAttempts = async (payments) => {
+    const paymentIds = payments.map((payment) => payment._id);
+    if (!paymentIds.length) return payments;
+    const attempts = await SubscriptionCheckoutAttempt.find({ payment: { $in: paymentIds } }).sort({ attemptNumber: 1 }).lean();
+    const grouped = new Map();
+    for (const attempt of attempts) {
+        const key = String(attempt.payment);
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(attempt);
+    }
+    return payments.map((payment) => ({ ...payment, checkoutAttempts: grouped.get(String(payment._id)) || [] }));
+};
 
 /**
  * Returns the authenticated Brand's current subscription document.
@@ -25,18 +50,7 @@ export const getCurrentSubscription = asyncHandler(async (req, res) => {
     // Trigger proactive expiry evaluation and campaign pause sync
     await syncBrandSubscriptionExpiry(brandId);
 
-    let subscription = await Subscription.findOne({ brand: brandId }).populate("plan");
-    if (!subscription) {
-        const brandUser = await Auth.findById(brandId).select("name email role");
-        if (brandUser && brandUser.role === "brand") {
-            const trialResult = await createBrandTrialSubscriptionService({
-                brandId: brandUser._id,
-                email: brandUser.email,
-                name: brandUser.name
-            });
-            subscription = trialResult?.subscription || (await Subscription.findOne({ brand: brandId }).populate("plan"));
-        }
-    }
+    const subscription = await Subscription.findOne({ brand: brandId, subscriberRole: { $ne: "creator" }, "planSnapshot.targetRole": { $ne: "creator" } }).populate("plan");
 
     return sendResponse(
         res,
@@ -64,6 +78,18 @@ export const getSubscriptionStatus = asyncHandler(async (req, res) => {
         "Subscription entitlement status evaluated successfully",
         entitlement
     );
+});
+
+export const getBrandTrialConfig = asyncHandler(async (req, res) => {
+    const brandId = req.user.userId || req.user._id;
+    const availability = await getBrandTrialAvailabilityService(brandId);
+    return sendResponse(res, 200, "Brand trial configuration retrieved successfully", availability);
+});
+
+export const activateBrandTrial = asyncHandler(async (req, res) => {
+    const brandId = req.user.userId || req.user._id;
+    const result = await createBrandTrialSubscriptionService({ brandId });
+    return sendResponse(res, result.isNew ? 201 : 200, result.isNew ? "Brand free trial activated successfully" : "Brand free trial is already active", result);
 });
 
 /**
@@ -153,12 +179,14 @@ export const getCreatorCurrentSubscription = asyncHandler(async (req, res) => {
         ? {
             currentBalance: creditBalance.currentBalance ?? 0,
             lifetimeIssued: creditBalance.lifetimeIssued ?? 0,
-            lifetimeConsumed: creditBalance.lifetimeConsumed ?? 0
+            lifetimeConsumed: creditBalance.lifetimeConsumed ?? 0,
+            buckets: creditBalance.buckets || []
         }
         : {
             currentBalance: 0,
             lifetimeIssued: 0,
-            lifetimeConsumed: 0
+            lifetimeConsumed: 0,
+            buckets: []
         };
 
     return sendResponse(
@@ -170,13 +198,15 @@ export const getCreatorCurrentSubscription = asyncHandler(async (req, res) => {
 });
 
 /**
- * Returns contact unlock usage breakdown and quota remaining.
+ * Returns the Brand credit wallet balance and bucket usage.
  * GET /api/subscriptions/usage
  */
 export const getSubscriptionUsage = asyncHandler(async (req, res) => {
     const brandId = req.user.userId || req.user._id;
-
-    const entitlement = await evaluateBrandEntitlement(brandId);
+    const [entitlement, wallet] = await Promise.all([
+        evaluateBrandEntitlement(brandId),
+        getBrandCreditBalanceService(brandId)
+    ]);
 
     return sendResponse(
         res,
@@ -186,9 +216,11 @@ export const getSubscriptionUsage = asyncHandler(async (req, res) => {
             billingCycle: entitlement.billingCycle,
             isTrial: entitlement.isTrial,
             status: entitlement.status,
-            totalQuota: entitlement.totalContactQuota,
-            usedQuota: entitlement.usedContactQuota,
-            remainingQuota: entitlement.remainingContactQuota,
+            creditBalance: wallet?.currentBalance || 0,
+            lifetimeIssued: wallet?.lifetimeIssued || 0,
+            lifetimeConsumed: wallet?.lifetimeConsumed || 0,
+            lifetimeExpired: wallet?.lifetimeExpired || 0,
+            buckets: wallet?.buckets || [],
             canUnlockCreator: entitlement.canUnlockCreator,
             trialEndDate: entitlement.trialEndDate,
             currentPeriodEnd: entitlement.currentPeriodEnd
@@ -203,7 +235,7 @@ export const getSubscriptionUsage = asyncHandler(async (req, res) => {
 export const getSubscriptionHistory = asyncHandler(async (req, res) => {
     const brandId = req.user.userId || req.user._id;
 
-    const history = await Subscription.find({ brand: brandId })
+    const history = await Subscription.find({ brand: brandId, subscriberRole: { $ne: "creator" }, "planSnapshot.targetRole": { $ne: "creator" } })
         .populate("plan")
         .sort({ createdAt: -1 });
 
@@ -222,18 +254,7 @@ export const getSubscriptionHistory = asyncHandler(async (req, res) => {
 export const getSubscriptionBilling = asyncHandler(async (req, res) => {
     const brandId = req.user.userId || req.user._id;
 
-    let subscription = await Subscription.findOne({ brand: brandId }).populate("plan");
-    if (!subscription) {
-        const brandUser = await Auth.findById(brandId).select("name email role");
-        if (brandUser && brandUser.role === "brand") {
-            const trialResult = await createBrandTrialSubscriptionService({
-                brandId: brandUser._id,
-                email: brandUser.email,
-                name: brandUser.name
-            });
-            subscription = trialResult?.subscription || (await Subscription.findOne({ brand: brandId }).populate("plan"));
-        }
-    }
+    const subscription = await Subscription.findOne({ brand: brandId, subscriberRole: { $ne: "creator" }, "planSnapshot.targetRole": { $ne: "creator" } }).populate("plan");
 
     if (!subscription) {
         throw createApiError(404, "No subscription found for this brand");
@@ -275,15 +296,43 @@ export const getSubscriptionPayments = asyncHandler(async (req, res) => {
     const brandId = req.user.userId || req.user._id;
 
     const payments = await SubscriptionPayment.find({ brand: brandId })
-        .populate("plan")
-        .sort({ createdAt: -1 });
+        .populate("plan", "name slug targetRole")
+        .sort({ createdAt: -1 })
+        .lean();
 
+    const brandPayments = payments.filter((payment) =>
+        payment.subscriberRole === "brand" &&
+        (!payment.subscriber || payment.subscriber.toString() === brandId.toString()) &&
+        payment.plan?.targetRole !== "creator"
+    );
+
+    const paymentsWithAttempts = await attachCheckoutAttempts(brandPayments);
     return sendResponse(
         res,
         200,
         "Subscription payment history retrieved successfully",
-        payments
+        paymentsWithAttempts
     );
+});
+
+/** Returns the authenticated Brand's authoritative credit wallet. */
+export const getBrandCreditWallet = asyncHandler(async (req, res) => {
+    const brandId = req.user.userId || req.user._id;
+    const wallet = await getBrandCreditBalanceService(brandId);
+    return sendResponse(res, 200, "Brand credit wallet retrieved successfully", {
+        currentBalance: wallet.currentBalance || 0,
+        lifetimeIssued: wallet.lifetimeIssued || 0,
+        lifetimeConsumed: wallet.lifetimeConsumed || 0,
+        lifetimeExpired: wallet.lifetimeExpired || 0,
+        buckets: wallet.buckets || []
+    });
+});
+
+/** Returns the authenticated Brand's credit transaction ledger. */
+export const getBrandCreditTransactions = asyncHandler(async (req, res) => {
+    const brandId = req.user.userId || req.user._id;
+    const result = await getBrandCreditTransactionsService(brandId, req.query);
+    return sendResponse(res, 200, "Brand credit ledger retrieved successfully", result);
 });
 
 /**
@@ -347,9 +396,97 @@ export const getBrandUnlockedCreators = asyncHandler(async (req, res) => {
     );
 });
 
+export const getCreatorTrialConfig = asyncHandler(async (req, res) => {
+    const creatorId = req.user?.userId || req.user?._id;
+    const [config, authUser, roleTrialAllowed] = await Promise.all([
+        getOrCreateCreatorTrialConfig(),
+        creatorId ? Auth.findById(creatorId).select("hasUsedCreatorTrial").lean() : null,
+        isSubscriptionTrialAllowedForRoleService("creator")
+    ]);
+    return sendResponse(res, 200, "Creator trial configuration retrieved successfully", {
+        isEnabled: Boolean(config.isEnabled && roleTrialAllowed),
+        durationDays: config.durationDays,
+        credits: config.credits,
+        title: config.title,
+        description: config.description,
+        feature1: config.feature1,
+        feature2: config.feature2,
+        feature3: config.feature3,
+        hasUsedCreatorTrial: Boolean(authUser?.hasUsedCreatorTrial)
+    });
+});
+
+export const getCreatorSubscriptionPayments = asyncHandler(async (req, res) => {
+    const creatorId = req.user.userId || req.user._id;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const skip = (page - 1) * limit;
+
+    const filter = { subscriber: creatorId, subscriberRole: "creator" };
+    const [payments, total] = await Promise.all([
+        SubscriptionPayment.find(filter)
+            .populate("plan", "name slug targetRole")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean(),
+        SubscriptionPayment.countDocuments(filter)
+    ]);
+    const paymentsWithAttempts = await attachCheckoutAttempts(payments);
+
+    return sendResponse(res, 200, "Creator payment history retrieved successfully", {
+        payments: paymentsWithAttempts,
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.max(1, Math.ceil(total / limit))
+        }
+    });
+});
+
+export const getCreatorCreditTransactions = asyncHandler(async (req, res) => {
+    const creatorId = req.user.userId || req.user._id;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const skip = (page - 1) * limit;
+
+    const filter = { creator: creatorId };
+    const [transactions, total] = await Promise.all([
+        CreditTransaction.find(filter)
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean(),
+        CreditTransaction.countDocuments(filter)
+    ]);
+
+    return sendResponse(res, 200, "Creator credit ledger retrieved successfully", {
+        transactions,
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.max(1, Math.ceil(total / limit))
+        }
+    });
+});
+
+export const activateCreatorTrial = asyncHandler(async (req, res) => {
+    const creatorId = req.user.userId || req.user._id;
+    const { subscription, creditBalance } = await createCreatorTrialSubscriptionService(creatorId);
+
+    return sendResponse(res, 201, "Creator free trial activated successfully", {
+        subscription,
+        creditBalance
+    });
+});
+
 export default {
     getCurrentSubscription,
     getSubscriptionStatus,
+    getBrandTrialConfig,
+    activateBrandTrial,
     getAvailablePlans,
     getSubscriptionUsage,
     getSubscriptionHistory,
@@ -359,5 +496,9 @@ export default {
     unlockCreatorContact,
     getBrandUnlockedCreators,
     getCreatorAvailablePlans,
-    getCreatorCurrentSubscription
+    getCreatorCurrentSubscription,
+    getCreatorTrialConfig,
+    getCreatorSubscriptionPayments,
+    getCreatorCreditTransactions,
+    activateCreatorTrial
 };

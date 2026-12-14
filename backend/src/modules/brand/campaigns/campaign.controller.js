@@ -12,10 +12,16 @@ import {
 
 // Create a new campaign.
 const createCampaign = asyncHandler(async (req, res) => {
+    const rawKey =
+        req.headers["idempotency-key"] ||
+        req.headers["x-idempotency-key"] ||
+        req.body?.idempotencyKey;
+    const idempotencyKey = typeof rawKey === "string" ? rawKey.trim() : "";
 
     const campaign = await createCampaignService(
         req.user.userId,
-        req.body
+        req.body,
+        { idempotencyKey }
     );
 
     return sendResponse(

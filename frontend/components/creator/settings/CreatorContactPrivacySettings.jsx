@@ -255,7 +255,7 @@ export default function CreatorContactPrivacySettings() {
               Master Contact Sharing Consent
             </label>
             <p className="text-xs text-text-secondary leading-relaxed">
-              When enabled, eligible brands with an active paid plan or trial can spend a quota unlock to view your authorized channels below.
+              When enabled, eligible brands with an active paid plan or trial can spend a Brand credit to view your authorized channels below.
               You can revoke this at any time, immediately masking your details from all brands.
             </p>
           </div>

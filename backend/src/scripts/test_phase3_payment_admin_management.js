@@ -18,6 +18,7 @@ import Auth from "../modules/auth/auth.model.js";
 import Subscription from "../modules/subscriptions/subscription.model.js";
 import SubscriptionPlan from "../modules/subscriptions/plan.model.js";
 import SubscriptionPayment from "../modules/subscriptions/subscriptionPayment.model.js";
+import BrandCreditBalance from "../modules/subscriptions/brandCreditBalance.model.js";
 import AuditLog from "../modules/admin/audit/audit.model.js";
 import Notification from "../modules/notifications/notification.model.js";
 import {
@@ -106,7 +107,7 @@ async function runPhase3Tests() {
             priceMonthly: 1999,
             priceYearly: 19990,
             currency: "INR",
-            monthlyContactQuota: 25,
+            monthlyCredits: 25,
             features: ["25 Creator Contact Unlocks", "Campaign Publishing", "Analytics Dashboard"],
             trialAllowed: true
         });
@@ -198,11 +199,12 @@ async function runPhase3Tests() {
         if (activeSub.billingCycle !== "monthly") {
             throw new Error(`Expected billingCycle: 'monthly', got '${activeSub.billingCycle}'`);
         }
-        if (activeSub.planSnapshot.price !== 2499 || activeSub.planSnapshot.monthlyContactQuota !== 25) {
+        if (activeSub.planSnapshot.price !== 2499 || activeSub.planSnapshot.monthlyCredits !== 25) {
             throw new Error(`Invalid planSnapshot: ${JSON.stringify(activeSub.planSnapshot)}`);
         }
-        if (activeSub.quotaState.monthlyQuotaLimit !== 25 || activeSub.quotaState.monthlyQuotaUsed !== 0) {
-            throw new Error(`Invalid monthly quota state: ${JSON.stringify(activeSub.quotaState)}`);
+        const brandWallet = await BrandCreditBalance.findOne({ brand: brandUser._id });
+        if (brandWallet?.currentBalance !== 25) {
+            throw new Error(`Invalid Brand credit wallet balance: ${brandWallet?.currentBalance}`);
         }
 
         // Verify Idempotency: duplicate verify call must return alreadyVerified: true
@@ -217,7 +219,7 @@ async function runPhase3Tests() {
         }
 
         console.log("  ✔ Payment captured and subscription activated with immutable snapshot.");
-        console.log("  ✔ Monthly quota set to 25 unlocks. Idempotent re-verification verified.\n");
+        console.log("  ✔ Monthly Brand wallet granted 25 credits. Idempotent re-verification verified.\n");
 
         // --------------------------------------------------------------------------------
         // TEST 3: Admin Actions (Complimentary, Extend Trial, Suspend, Reinstate, Cancel)

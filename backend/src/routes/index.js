@@ -48,6 +48,7 @@ import adminSettingsRoutes from "../modules/admin/settings/settings.route.js";
 import adminReportsRoutes from "../modules/admin/reports/reports.route.js";
 import authenticateUser from "../middleware/auth.middleware.js";
 import authorizeRoles from "../middleware/role.middleware.js";
+import { requireBrandSubscription } from "../modules/subscriptions/entitlement.service.js";
 
 const router = Router();
 
@@ -82,15 +83,17 @@ router.use("/subscriptions", subscriptionRoutes);
 router.use("/brand/subscriptions", subscriptionRoutes);
 
 // Brand routes.
-router.use("/brand/dashboard", brandDashboardRoutes);
+// Profile/onboarding, subscription management, and notifications remain available without membership.
+// Campaign routes enforce field-level entitlements in their service so expired Brands can still close/pause work.
+router.use("/brand/dashboard", authenticateUser, authorizeRoles("brand"), requireBrandSubscription("access protected dashboard features"), brandDashboardRoutes);
 router.use("/brand/profile", brandProfileRoutes);
 router.use("/brand/campaigns", campaignRoutes);
-router.use("/brand/creators", brandCreatorsRouter);
-router.use("/brand/bookings", brandBookingRouter);
-router.use("/brand/workspace", brandWorkspaceRouter);
-router.use("/brand/messages", brandMessagesRouter);
-router.use("/brand/payments", brandPaymentRouter);
-router.use("/brand/reviews", brandReviewRouter);
+router.use("/brand/creators", authenticateUser, authorizeRoles("brand"), requireBrandSubscription("discover creators"), brandCreatorsRouter);
+router.use("/brand/bookings", authenticateUser, authorizeRoles("brand"), requireBrandSubscription("manage bookings"), brandBookingRouter);
+router.use("/brand/workspace", authenticateUser, authorizeRoles("brand"), requireBrandSubscription("access collaboration workspaces"), brandWorkspaceRouter);
+router.use("/brand/messages", authenticateUser, authorizeRoles("brand"), requireBrandSubscription("send and view collaboration messages"), brandMessagesRouter);
+router.use("/brand/payments", authenticateUser, authorizeRoles("brand"), requireBrandSubscription("manage collaboration payments"), brandPaymentRouter);
+router.use("/brand/reviews", authenticateUser, authorizeRoles("brand"), requireBrandSubscription("manage collaboration reviews"), brandReviewRouter);
 
 // Admin routes.
 router.use("/admin/auth", adminAuthRoutes);

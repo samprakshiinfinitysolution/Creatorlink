@@ -550,6 +550,31 @@ const fetchInstagramAccountProfile = async (instagramAccountId, accessToken, con
  * @param {Object} [context={}] - Context for error handling (creatorId, operation).
  * @returns {Promise<Object>} Normalized result with eligiblePosts, inspectedCount, pagesFetched.
  */
+const formatRecentMediaForStorage = (posts = [], limit = 12) => {
+    if (!Array.isArray(posts)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const p of posts) {
+        if (!p?.id || seen.has(p.id)) continue;
+        seen.add(p.id);
+        out.push({
+            mediaId: p.id,
+            mediaType: p.mediaType || "",
+            mediaProductType: p.mediaProductType || "",
+            isReel: Boolean(p.isReel || p.mediaProductType?.toUpperCase() === "REELS"),
+            caption: p.caption || "",
+            mediaUrl: p.mediaUrl || "",
+            thumbnailUrl: p.thumbnailUrl || "",
+            permalink: p.permalink || "",
+            timestamp: p.timestamp ? new Date(p.timestamp) : null,
+            likeCount: typeof p.likeCount === "number" ? p.likeCount : 0,
+            commentsCount: typeof p.commentsCount === "number" ? p.commentsCount : 0
+        });
+        if (out.length >= limit) break;
+    }
+    return out;
+};
+
 const fetchRecentInstagramMedia = async (instagramAccountId, accessToken, context = {}) => {
     if (!instagramAccountId || typeof instagramAccountId !== "string" || instagramAccountId.trim().length === 0) {
         throw new Error("Instagram account ID must be a non-empty string.");
@@ -566,6 +591,7 @@ const fetchRecentInstagramMedia = async (instagramAccountId, accessToken, contex
     const MAX_INSPECTED_MEDIA = 50;
 
     const eligiblePosts = [];
+    const recentMedia = [];
     let inspectedCount = 0;
     let currentCursor = null;
     let pagesFetched = 0;
@@ -576,7 +602,10 @@ const fetchRecentInstagramMedia = async (instagramAccountId, accessToken, contex
         inspectedCount < MAX_INSPECTED_MEDIA
     ) {
         const mediaUrl = new URL(`https://graph.facebook.com/v27.0/${encodeURIComponent(cleanAccountId)}/media`);
-        mediaUrl.searchParams.set("fields", "id,media_type,like_count,comments_count,timestamp");
+        mediaUrl.searchParams.set(
+            "fields",
+            "id,media_type,media_product_type,caption,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count"
+        );
         mediaUrl.searchParams.set("limit", String(BATCH_SIZE));
 
         if (currentCursor) {
@@ -673,17 +702,34 @@ const fetchRecentInstagramMedia = async (instagramAccountId, accessToken, contex
                 Number.isFinite(item.comments_count) &&
                 item.comments_count >= 0;
 
-            if (hasValidId && hasValidLikes && hasValidComments) {
-                eligiblePosts.push({
-                    id: item.id.trim(),
-                    mediaType: typeof item.media_type === "string" ? item.media_type.trim() : "",
-                    likeCount: Math.floor(item.like_count),
-                    commentsCount: Math.floor(item.comments_count),
+            if (hasValidId) {
+                const cleanId = item.id.trim();
+                const mediaType = typeof item.media_type === "string" ? item.media_type.trim() : "";
+                const mediaProductType = typeof item.media_product_type === "string" ? item.media_product_type.trim() : "";
+                const normalizedItem = {
+                    id: cleanId,
+                    mediaType,
+                    mediaProductType,
+                    isReel: mediaProductType.toUpperCase() === "REELS",
+                    caption: typeof item.caption === "string" ? item.caption.trim() : "",
+                    mediaUrl: typeof item.media_url === "string" ? item.media_url.trim() : "",
+                    thumbnailUrl: typeof item.thumbnail_url === "string" ? item.thumbnail_url.trim() : "",
+                    permalink: typeof item.permalink === "string" ? item.permalink.trim() : "",
+                    likeCount: hasValidLikes ? Math.floor(item.like_count) : 0,
+                    commentsCount: hasValidComments ? Math.floor(item.comments_count) : 0,
                     timestamp: item.timestamp || null
-                });
+                };
 
-                if (eligiblePosts.length >= TARGET_ELIGIBLE_POSTS) {
-                    break;
+                if (recentMedia.length < TARGET_ELIGIBLE_POSTS && !recentMedia.some((m) => m.id === cleanId)) {
+                    recentMedia.push(normalizedItem);
+                }
+
+                if (hasValidLikes && hasValidComments && !eligiblePosts.some((p) => p.id === cleanId)) {
+                    eligiblePosts.push(normalizedItem);
+
+                    if (eligiblePosts.length >= TARGET_ELIGIBLE_POSTS) {
+                        break;
+                    }
                 }
             }
         }
@@ -706,6 +752,7 @@ const fetchRecentInstagramMedia = async (instagramAccountId, accessToken, contex
     return {
         success: true,
         eligiblePosts: eligiblePosts.slice(0, TARGET_ELIGIBLE_POSTS),
+        recentMedia: recentMedia.slice(0, TARGET_ELIGIBLE_POSTS),
         inspectedCount,
         pagesFetched
     };
@@ -822,6 +869,7 @@ const persistInstagramConnection = async ({
     tokenData,
     profileData,
     engagementMetrics = null,
+    mediaData = null,
     origin = "settings",
     claimContext = null
 }) => {
@@ -1003,6 +1051,14 @@ const persistInstagramConnection = async ({
         igSetFields.engagementLastSyncedAt = null;
 
         profileSetFields.engagementRate = null;
+    }
+
+    if (mediaData && mediaData.success) {
+        igSetFields.recentMedia = formatRecentMediaForStorage(mediaData.recentMedia || mediaData.eligiblePosts || []);
+        igSetFields.lastMediaSyncAt = new Date();
+    } else if (hasAccountIdentityChanged) {
+        igSetFields.recentMedia = [];
+        igSetFields.lastMediaSyncAt = null;
     }
 
     // 6. Consistent multi-collection persistence with transaction fallback
@@ -1565,6 +1621,7 @@ const processInstagramOAuthCallback = async ({
         tokenData,
         profileData,
         engagementMetrics,
+        mediaData: mediaResult,
         origin
     });
 
@@ -1731,6 +1788,8 @@ const getConnectedInstagramAccount = async (creatorId) => {
             averageComments: typeof account.averageComments === "number" ? account.averageComments : null,
             engagementPostCount: typeof account.engagementPostCount === "number" ? account.engagementPostCount : 0,
             engagementLastSyncedAt: account.engagementLastSyncedAt || null,
+            recentMedia: Array.isArray(account.recentMedia) ? account.recentMedia : [],
+            lastMediaSyncAt: account.lastMediaSyncAt || null,
             needsProfileSync: Boolean(account.needsProfileSync),
             status: account.status || "CONNECTED",
             disconnectionReason: account.disconnectionReason || "",
@@ -1909,6 +1968,11 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
             profileUpdateFields.engagementRate = null;
         }
 
+        if (mediaResult && mediaResult.success) {
+            igUpdateFields.recentMedia = formatRecentMediaForStorage(mediaResult.recentMedia || mediaResult.eligiblePosts || []);
+            igUpdateFields.lastMediaSyncAt = new Date();
+        }
+
         // 5. Consistent multi-collection persistence with transaction fallback
         let session = null;
         let useTransaction = false;
@@ -2029,6 +2093,8 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
                     averageComments: updatedAccount.averageComments,
                     engagementPostCount: updatedAccount.engagementPostCount,
                     engagementLastSyncedAt: updatedAccount.engagementLastSyncedAt,
+                    recentMedia: Array.isArray(updatedAccount.recentMedia) ? updatedAccount.recentMedia : [],
+                    lastMediaSyncAt: updatedAccount.lastMediaSyncAt || null,
                     needsProfileSync: Boolean(updatedAccount.needsProfileSync),
                     syncVersion: updatedAccount.syncVersion,
                     status: updatedAccount.status,
@@ -2125,6 +2191,8 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
                             averageComments: updatedAccount.averageComments,
                             engagementPostCount: updatedAccount.engagementPostCount,
                             engagementLastSyncedAt: updatedAccount.engagementLastSyncedAt,
+                            recentMedia: Array.isArray(updatedAccount.recentMedia) ? updatedAccount.recentMedia : [],
+                            lastMediaSyncAt: updatedAccount.lastMediaSyncAt || null,
                             needsProfileSync: Boolean(updatedAccount.needsProfileSync),
                             syncVersion: updatedAccount.syncVersion,
                             status: updatedAccount.status,
@@ -2639,6 +2707,7 @@ const selectAndPersistInstagramAccount = async ({
             tokenData,
             profileData,
             engagementMetrics,
+            mediaData: mediaResult,
             origin,
             claimContext: {
                 nonceHash,

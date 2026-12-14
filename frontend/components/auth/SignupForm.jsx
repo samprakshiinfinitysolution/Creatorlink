@@ -9,6 +9,8 @@ import { getCreatorProfile } from "@/redux/creator/profile/profile_slice";
 import { getBrandProfile } from "@/redux/brand/profile/profile_slice";
 import { getGoogleClientId, resendVerificationOtp } from "@/redux/auth/auth_api";
 import { requestGoogleAuthCode } from "@/lib/googleAuth";
+import axiosInstance from "@/lib/axios";
+import { getBrandMembershipRoute } from "@/lib/brandMembershipRoute.mjs";
 
 // =========================================================
 // SVG ICONS
@@ -247,18 +249,16 @@ export default function SignupForm() {
         } else if (assignedRole === "brand") {
           try {
             const profileAction = await dispatch(getBrandProfile());
-            if (getBrandProfile.fulfilled.match(profileAction)) {
-              const profile = profileAction.payload?.data;
-              if (profile?.isOnboarded) {
-                router.push("/brand/dashboard");
-              } else {
-                router.push("/brand/onboarding");
-              }
-            } else {
-              router.push("/brand/onboarding");
+            if (!getBrandProfile.fulfilled.match(profileAction)) {
+              throw new Error(profileAction.payload || "Unable to fetch your Brand profile. Please retry.");
             }
-          } catch {
-            router.push("/brand/onboarding");
+            const destination = await getBrandMembershipRoute({
+              profile: profileAction.payload?.data,
+              fetchMembershipStatus: () => axiosInstance.get("/subscriptions/status"),
+            });
+            router.replace(destination);
+          } catch (error) {
+            setErrorMsg(error.message || "Unable to verify your Brand membership status. Please try again.");
           }
         } else if (assignedRole === "admin") {
           router.push("/admin/dashboard");

@@ -52,19 +52,16 @@ const subscriptionPlanSchema = new mongoose.Schema(
             maxlength: 3
         },
         monthlyContactQuota: {
+            // Deprecated historical plan field; new Brand entitlements use monthlyCredits.
+            type: Number,
+            // Deprecated historical field. Entitlements are granted only from monthlyCredits.
+            default: undefined,
+            min: 0,
+        },
+        monthlyCredits: {
             type: Number,
             default: 0,
-            min: 0,
-            validate: {
-                validator: function (val) {
-                    const role = this?.targetRole || "brand";
-                    if (role === "brand") {
-                        return typeof val === "number" && val >= 1;
-                    }
-                    return typeof val === "number" && val >= 0;
-                },
-                message: "monthlyContactQuota must be at least 1 for brand plans"
-            }
+            min: 0
         },
         monthlyApplicationCredits: {
             type: Number,

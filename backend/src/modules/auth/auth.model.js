@@ -105,7 +105,25 @@ const authSchema = new mongoose.Schema(
                     default: Date.now
                 }
             }
-        ]
+        ],
+
+        // Permanent one-time Creator free trial consumption tracking
+        hasUsedCreatorTrial: {
+            type: Boolean,
+            default: false
+        },
+        creatorTrialUsedAt: {
+            type: Date,
+            default: null
+        },
+        hasUsedBrandTrial: {
+            type: Boolean,
+            default: false
+        },
+        brandTrialUsedAt: {
+            type: Date,
+            default: null
+        }
     },
     {
         timestamps: true

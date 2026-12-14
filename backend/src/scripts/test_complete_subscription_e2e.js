@@ -19,6 +19,7 @@ import BrandProfile from "../modules/brand/profile/profile.model.js";
 import CreatorProfile from "../modules/creator/profile/profile.model.js";
 import SubscriptionPlan from "../modules/subscriptions/plan.model.js";
 import Subscription from "../modules/subscriptions/subscription.model.js";
+import BrandCreditBalance from "../modules/subscriptions/brandCreditBalance.model.js";
 import ContactUnlock from "../modules/subscriptions/contactUnlock.model.js";
 import SubscriptionPayment from "../modules/subscriptions/subscriptionPayment.model.js";
 import Campaign from "../modules/brand/campaigns/campaign.model.js";
@@ -102,7 +103,8 @@ async function runE2ETests() {
 
     console.log(`  ✓ Brand created: ${brandAuth.email} (ID: ${brandAuth._id})`);
     console.log(`  ✓ Trial created: status=${trialSub.status}, billingCycle=${trialSub.billingCycle}`);
-    console.log(`  ✓ Quota allocated: ${trialSub.quotaState.trialQuotaLimit} contacts`);
+    const trialWallet = await BrandCreditBalance.findOne({ brand: brandAuth._id });
+    if (!trialWallet) throw new Error("Brand trial wallet was not created");
 
     const fiveDaysMs = 5 * 24 * 60 * 60 * 1000;
     const duration = trialSub.trialEndDate.getTime() - trialSub.trialStartDate.getTime();
@@ -182,7 +184,7 @@ async function runE2ETests() {
     }
     console.log("  ✓ Creator updated consent with selective channels (WhatsApp + Email active, Phone disabled)");
 
-    // Brand unlocks Creator (First unlock: consumes 1 quota)
+    // Brand unlocks Creator (first unlock spends one Brand credit)
     const unlock1 = await unlockCreatorContactService({
       brandId: brandAuth._id,
       creatorId: creatorAuth._id,
@@ -199,25 +201,24 @@ async function runE2ETests() {
     if (unlock1.contactDetails.businessPhone !== null) {
       throw new Error("Disabled channel (businessPhone) was leaked!");
     }
-    console.log("  ✓ First unlock successful: consumed 1 quota; revealed WhatsApp & Email, masked Phone");
+    console.log("  ✓ First unlock successful: consumed 1 Brand credit; revealed WhatsApp & Email, masked Phone");
 
-    // Brand retrieves unlocked contact again (Repeat unlock must not consume additional quota)
-    const subBeforeRepeat = await Subscription.findById(trialSub._id);
-    const quotaUsedBefore = subBeforeRepeat.quotaState.trialQuotaUsed;
+    // Repeated contact access does not spend another Brand credit
+    const walletBeforeRepeat = await BrandCreditBalance.findOne({ brand: brandAuth._id });
 
     const repeatUnlock = await unlockCreatorContactService({
       brandId: brandAuth._id,
       creatorId: creatorAuth._id,
     });
-    const subAfterRepeat = await Subscription.findById(trialSub._id);
+    const walletAfterRepeat = await BrandCreditBalance.findOne({ brand: brandAuth._id });
 
     if (repeatUnlock.isNewUnlock || !repeatUnlock.alreadyUnlocked) {
       throw new Error("Repeat unlock should return alreadyUnlocked: true");
     }
-    if (subAfterRepeat.quotaState.trialQuotaUsed !== quotaUsedBefore) {
-      throw new Error("Repeat unlock consumed quota! Idempotency failed.");
+    if (walletAfterRepeat?.currentBalance !== walletBeforeRepeat?.currentBalance) {
+      throw new Error("Repeat unlock debited the Brand wallet! Idempotency failed.");
     }
-    console.log("  ✓ Idempotency verified: Repeat unlock consumed 0 quota");
+    console.log("  ✓ Idempotency verified: repeat unlock consumed 0 Brand credits");
 
     // Creator revokes consent -> Brand access must immediately reflect revocation
     await updateCreatorContactConsentService(creatorAuth._id, {
@@ -241,7 +242,7 @@ async function runE2ETests() {
     // -------------------------------------------------------------------------
     // STEP 3: QUOTA EXHAUSTION ENFORCEMENT
     // -------------------------------------------------------------------------
-    console.log("\n--> STEP 3: Testing Trial Quota Exhaustion (5 unique unlocks ceiling)");
+    console.log("\n--> STEP 3: Testing Trial Wallet Credit Exhaustion (5 unique unlocks ceiling)");
 
     // We already used 1 unlock. Create 4 more creators and unlock them.
     for (let i = 2; i <= 5; i++) {
@@ -269,8 +270,8 @@ async function runE2ETests() {
       });
     }
 
-    const subAtLimit = await Subscription.findById(trialSub._id);
-    console.log(`  ✓ 5 unique creators unlocked. Current quota used: ${subAtLimit.quotaState.trialQuotaUsed} / ${subAtLimit.quotaState.trialQuotaLimit}`);
+    const walletAtLimit = await BrandCreditBalance.findOne({ brand: brandAuth._id });
+    if (walletAtLimit?.currentBalance !== 0) throw new Error("Trial wallet should be exhausted after five unlocks.");
 
     // Attempt 6th unlock - MUST BE REJECTED
     const sixthAuth = await Auth.create({
@@ -291,20 +292,20 @@ async function runE2ETests() {
     });
     createdProfileIds.push(sixthProfile._id);
 
-    let quotaExceededError = null;
+    let insufficientCreditError = null;
     try {
       await unlockCreatorContactService({
         brandId: brandAuth._id,
         creatorId: sixthAuth._id,
       });
     } catch (err) {
-      quotaExceededError = err;
+      insufficientCreditError = err;
     }
 
-    if (!quotaExceededError || (quotaExceededError.statusCode !== 403 && quotaExceededError.status !== 403)) {
-      throw new Error(`Expected 403 QUOTA_EXCEEDED on 6th unlock, got: ${quotaExceededError?.message}`);
+    if (!insufficientCreditError || (insufficientCreditError.statusCode !== 403 && insufficientCreditError.status !== 403)) {
+      throw new Error(`Expected wallet exhaustion to block the 6th unlock, got: ${insufficientCreditError?.message}`);
     }
-    console.log(`  ✓ Quota Ceiling strictly enforced: 6th unlock rejected with: "${quotaExceededError.message}"`);
+    console.log("Wallet balance blocked the sixth unlock after credit exhaustion.");
 
     // -------------------------------------------------------------------------
     // STEP 4: CAMPAIGN ENTITLEMENT & EXPIRY GATING
@@ -401,7 +402,7 @@ async function runE2ETests() {
       priceMonthly: 4999,
       priceYearly: 49990,
       currency: "INR",
-      monthlyContactQuota: 50,
+      monthlyCredits: 50,
       features: ["50 Creator Contact Unlocks", "Campaign Publishing", "Analytics Dashboard"],
       trialAllowed: true,
     };
@@ -448,7 +449,8 @@ async function runE2ETests() {
       throw new Error(`Expected activated subscription status = active, got: ${verifyRes.subscription.status}`);
     }
     console.log(`  ✓ Payment verified and subscription activated! Status: ${verifyRes.subscription.status}`);
-    console.log(`  ✓ Monthly quota initialized to: ${verifyRes.subscription.quotaState.monthlyQuotaLimit} unlocks`);
+    const activatedWallet = await BrandCreditBalance.findOne({ brand: brandAuth._id });
+    if (activatedWallet?.currentBalance !== 50) throw new Error("Expected 50 Brand credits in wallet after activation.");
 
     // Brand now has active paid entitlement
     const paidEntitlement = await evaluateBrandEntitlement(brandAuth._id);

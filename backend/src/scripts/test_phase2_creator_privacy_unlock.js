@@ -11,6 +11,7 @@ dotenv.config();
 import Auth from "../modules/auth/auth.model.js";
 import CreatorProfile from "../modules/creator/profile/profile.model.js";
 import Subscription from "../modules/subscriptions/subscription.model.js";
+import BrandCreditBalance from "../modules/subscriptions/brandCreditBalance.model.js";
 import ContactUnlock from "../modules/subscriptions/contactUnlock.model.js";
 import {
     checkCreatorUnlockStatusService,
@@ -131,9 +132,9 @@ async function runPhase2Tests() {
         console.log("  ✔ Creator consent successfully updated with selective channel permissions.\n");
 
         // --------------------------------------------------------------------------------
-        // TEST 2: Brand First Unlock & Quota Consumption
+        // TEST 2: Brand First Unlock & Credit Consumption
         // --------------------------------------------------------------------------------
-        console.log("▶ TEST 2: First Creator Unlock (Consumes 1 Quota)");
+        console.log("▶ TEST 2: First Creator Unlock (Consumes 1 Brand Credit)");
         const unlock1 = await unlockCreatorContactService({
             brandId: brand._id,
             creatorId: c1.user._id
@@ -153,18 +154,18 @@ async function runPhase2Tests() {
             throw new Error("Disabled channel (businessPhone) was leaked!");
         }
 
-        // Verify quota consumed
-        const subAfter1 = await Subscription.findById(trial.subscription._id);
-        if (subAfter1.quotaState.trialQuotaUsed !== 1) {
-            throw new Error(`Expected trialQuotaUsed = 1, got ${subAfter1.quotaState.trialQuotaUsed}`);
+        // Verify one Brand credit was consumed from the trial wallet.
+        const walletAfter1 = await BrandCreditBalance.findOne({ brand: brand._id });
+        if (walletAfter1?.currentBalance !== 4) {
+            throw new Error(`Expected 4 Brand credits, got ${walletAfter1?.currentBalance}`);
         }
         console.log("  ✔ Creator 1 successfully unlocked. Permitted channels disclosed, disabled phone hidden.");
-        console.log(`  ✔ Quota consumed: 1 used, 4 remaining.\n`);
+        console.log(`  ✔ Brand credit consumed: 1 used, 4 remaining.\n`);
 
         // --------------------------------------------------------------------------------
-        // TEST 3: Permanent Unlock Rule (Repeated Unlock NEVER Consumes Quota)
+        // TEST 3: Permanent Unlock Rule (Repeated Unlock NEVER Consumes Credits)
         // --------------------------------------------------------------------------------
-        console.log("▶ TEST 3: Repeated Unlock of Creator 1 (Zero Quota Consumption)");
+        console.log("▶ TEST 3: Repeated Unlock of Creator 1 (Zero Credit Consumption)");
         const repeatUnlock = await unlockCreatorContactService({
             brandId: brand._id,
             creatorId: c1.user._id
@@ -174,12 +175,12 @@ async function runPhase2Tests() {
             throw new Error("Repeated unlock should return isNewUnlock: false, alreadyUnlocked: true");
         }
 
-        // Check subscription quota state
-        const subAfterRepeat = await Subscription.findById(trial.subscription._id);
-        if (subAfterRepeat.quotaState.trialQuotaUsed !== 1) {
-            throw new Error(`Repeated unlock incorrectly consumed quota! trialQuotaUsed = ${subAfterRepeat.quotaState.trialQuotaUsed}`);
+        // Check that the cached repeat did not debit the wallet again.
+        const walletAfterRepeat = await BrandCreditBalance.findOne({ brand: brand._id });
+        if (walletAfterRepeat?.currentBalance !== 4) {
+            throw new Error(`Repeated unlock incorrectly debited Brand credits! balance = ${walletAfterRepeat?.currentBalance}`);
         }
-        console.log("  ✔ Repeated unlock returned cached record. Quota remains strictly at 1 used.\n");
+        console.log("  ✔ Repeated unlock returned cached record. Wallet balance is unchanged.\n");
 
         // --------------------------------------------------------------------------------
         // TEST 4: Live Consent Revocation Override
@@ -211,9 +212,9 @@ async function runPhase2Tests() {
         await updateCreatorContactConsentService(c1.user._id, { isConsentGiven: true, allowWhatsApp: true });
 
         // --------------------------------------------------------------------------------
-        // TEST 5: Quota Exhaustion (Unlocking Creators 2, 3, 4, 5)
+        // TEST 5: Wallet Exhaustion (Unlocking Creators 2, 3, 4, 5)
         // --------------------------------------------------------------------------------
-        console.log("▶ TEST 5: Consuming Remaining Quota to Capacity (5 Unlocks Total)");
+        console.log("▶ TEST 5: Consuming Remaining Trial Wallet Credits (5 Unlocks Total)");
         for (let i = 1; i <= 4; i++) {
             const c = creators[i];
             await updateCreatorContactConsentService(c.user._id, { isConsentGiven: true, allowWhatsApp: true });
@@ -226,14 +227,14 @@ async function runPhase2Tests() {
             }
         }
 
-        const subFull = await Subscription.findById(trial.subscription._id);
-        if (subFull.quotaState.trialQuotaUsed !== 5) {
-            throw new Error(`Expected trialQuotaUsed = 5, got ${subFull.quotaState.trialQuotaUsed}`);
+        const walletFull = await BrandCreditBalance.findOne({ brand: brand._id });
+        if (walletFull?.currentBalance !== 0) {
+            throw new Error(`Expected exhausted wallet balance 0, got ${walletFull?.currentBalance}`);
         }
-        console.log("  ✔ Successfully unlocked 5 unique creators. Quota capacity (5/5) reached.\n");
+        console.log("  ✔ Successfully unlocked 5 unique creators. Trial wallet is exhausted.\n");
 
         // --------------------------------------------------------------------------------
-        // TEST 6: Sixth Creator Unlock Blocked by Quota Exhaustion
+        // TEST 6: Sixth Creator Unlock Blocked by Wallet Exhaustion
         // --------------------------------------------------------------------------------
         console.log("▶ TEST 6: Sixth Creator Unlock Strictly Blocked");
         const c6 = creators[5];
@@ -244,16 +245,16 @@ async function runPhase2Tests() {
                 creatorId: c6.user._id
             });
         } catch (err) {
-            if (err.statusCode === 403 && err.message.includes("quota exhausted")) {
+            if (err.statusCode === 403 && err.message.toLowerCase().includes("credit")) {
                 c6Blocked = true;
             } else {
                 throw err;
             }
         }
         if (!c6Blocked) {
-            throw new Error("Sixth creator unlock was unexpectedly permitted past quota limit!");
+            throw new Error("Sixth creator unlock was unexpectedly permitted with an exhausted wallet!");
         }
-        console.log("  ✔ Sixth creator unlock blocked with 403 (Quota Exhausted).\n");
+        console.log("  ✔ Sixth creator unlock blocked with 403 (wallet credit balance exhausted).\n");
 
         // --------------------------------------------------------------------------------
         // TEST 7: Unlocked Creators Roster Retrieval

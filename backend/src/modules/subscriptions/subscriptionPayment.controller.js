@@ -3,6 +3,7 @@ import sendResponse from "../../utils/response.js";
 import createApiError from "../../utils/ApiError.js";
 import {
     createSubscriptionOrderService,
+    recordSubscriptionCheckoutAttemptService,
     verifySubscriptionPaymentService,
     handleSubscriptionWebhookService
 } from "./subscriptionPayment.service.js";
@@ -13,7 +14,7 @@ import {
  */
 export const createSubscriptionOrder = asyncHandler(async (req, res) => {
     const userId = req.user.userId || req.user._id;
-    const { planId, billingCycle } = req.body;
+    const { planId, billingCycle, resumeOrderId } = req.body;
 
     if (!planId) {
         throw createApiError(400, "Plan ID is required");
@@ -26,7 +27,8 @@ export const createSubscriptionOrder = asyncHandler(async (req, res) => {
         userId,
         brandId: userId, // Preserve backward compatibility for callers/tests passing brandId
         planId,
-        billingCycle
+        billingCycle,
+        resumeOrderId
     });
 
     return sendResponse(
@@ -62,9 +64,26 @@ export const verifySubscriptionPayment = asyncHandler(async (req, res) => {
         200,
         result.alreadyVerified
             ? "Payment already verified and subscription is active"
-            : "Subscription payment verified and plan activated successfully",
+            : result.manualReviewRequired
+                ? "Payment is captured, but purchase terms require manual review. No subscription or credits were activated."
+                : "Subscription payment verified and plan activated successfully",
         result
     );
+});
+
+/** Records a browser-observed checkout lifecycle event; never marks a payment successful. */
+export const recordSubscriptionCheckoutAttempt = asyncHandler(async (req, res) => {
+    const userId = req.user.userId || req.user._id;
+    const result = await recordSubscriptionCheckoutAttemptService({
+        userId,
+        subscriberRole: req.user.role,
+        orderId: req.body.orderId,
+        attemptId: req.body.attemptId,
+        event: req.body.event,
+        failureCode: req.body.failureCode,
+        gatewayPaymentId: req.body.gatewayPaymentId
+    });
+    return sendResponse(res, 200, "Checkout attempt event recorded", result);
 });
 
 /**
@@ -90,6 +109,7 @@ export const handleSubscriptionWebhook = asyncHandler(async (req, res) => {
 
 export default {
     createSubscriptionOrder,
+    recordSubscriptionCheckoutAttempt,
     verifySubscriptionPayment,
     handleSubscriptionWebhook
 };

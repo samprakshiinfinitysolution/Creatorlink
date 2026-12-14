@@ -12,6 +12,8 @@ import {
     evaluateBrandEntitlement,
     validateCampaignUpdateEntitlement
 } from "../../subscriptions/entitlement.service.js";
+import { deductBrandCreditService } from "../../subscriptions/brandCredit.service.js";
+import BrandCreditTransaction from "../../subscriptions/brandCreditTransaction.model.js";
 
 import {
     getPagination,
@@ -27,7 +29,23 @@ import {
 
 
 // Create a new campaign for the authenticated brand.
-const createCampaignService = async (brandId, campaignData) => {
+const createCampaignService = async (brandId, campaignData, { idempotencyKey = "" } = {}) => {
+    const requestIdempotencyKey = idempotencyKey
+        ? `brand_campaign_req_${brandId}_${idempotencyKey}`
+        : "";
+
+    if (requestIdempotencyKey) {
+        const existingTx = await BrandCreditTransaction.findOne({
+            brand: brandId,
+            idempotencyKey: requestIdempotencyKey
+        });
+        if (existingTx) {
+            const existingCampaign = await Campaign.findById(existingTx.referenceId);
+            if (existingCampaign) {
+                return existingCampaign;
+            }
+        }
+    }
 
     // Enforce subscription entitlement: Brand must have an active trial or paid subscription
     const entitlement = await evaluateBrandEntitlement(brandId);
@@ -64,10 +82,40 @@ const createCampaignService = async (brandId, campaignData) => {
         campaignData.maxBudget = Number(campaignData.maxBudget);
     }
 
-    const campaign = await Campaign.create({
-        brand: brandId,
-        ...campaignData
-    });
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    let campaign;
+    try {
+        const [createdCampaign] = await Campaign.create(
+            [
+                {
+                    brand: brandId,
+                    ...campaignData
+                }
+            ],
+            { session }
+        );
+        campaign = createdCampaign;
+
+        await deductBrandCreditService({
+            brandId,
+            referenceType: "campaign",
+            referenceId: campaign._id,
+            type: "campaign_deduction",
+            reason: `Campaign creation: ${campaign.title || campaign._id}`,
+            idempotencyKey: requestIdempotencyKey || `brand_campaign_create_${campaign._id}`,
+            session
+        });
+
+        await session.commitTransaction();
+    } catch (error) {
+        if (session.inTransaction()) {
+            await session.abortTransaction();
+        }
+        throw error;
+    } finally {
+        await session.endSession();
+    }
 
     if (campaign.status === "published") {
         notifyAdminsSafe({

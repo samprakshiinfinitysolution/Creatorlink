@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import BrandCreditBalance from "./brandCreditBalance.model.js";
 import BrandCreditTransaction from "./brandCreditTransaction.model.js";
-import createApiError from "../../utils/apiError.js";
+import createApiError from "../../utils/ApiError.js";
 
 const getBrandCreditBalanceService = async (brandId, session = null) => {
     let query = BrandCreditBalance.findOne({ brand: brandId });

@@ -6,7 +6,7 @@ import axiosInstance from "@/lib/axios";
 import BrandSidebar from "@/components/brand/dashboard/BrandSidebar";
 import BrandHeader from "@/components/brand/dashboard/BrandHeader";
 
-const formatDate = (value) => value ? new Date(value).toLocaleDateString() : "—";
+const formatDate = (value) => value ? new Date(value).toLocaleDateString("en-GB") : "—";
 const money = (amount, currency = "INR") => `${currency} ${Number(amount || 0).toLocaleString()}`;
 function CrownIcon({ className = "w-4 h-4" }) {
   return (
@@ -104,7 +104,7 @@ export default function BrandSubscriptionDashboard() {
 
           {loading ? <div className="h-48 rounded-2xl bg-surface border border-border-theme animate-pulse" /> : (
             <>
-              <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 <article className="p-6 rounded-2xl bg-white dark:bg-surface border border-slate-100 dark:border-border-theme shadow-md shadow-slate-200/40">
                   <div className="flex items-center justify-between gap-3 pb-3">
                     <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 dark:bg-violet-950/30 text-black"><DashboardIcon name="layers" /></span><h2 className="text-base font-bold text-foreground">Current Subscription</h2></div>

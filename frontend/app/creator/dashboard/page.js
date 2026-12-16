@@ -8,6 +8,7 @@ import CreatorSidebar from "@/components/creator/dashboard/CreatorSidebar";
 import CreatorHeader from "@/components/creator/dashboard/CreatorHeader";
 import CreatorWelcomeBanner from "@/components/creator/dashboard/CreatorWelcomeBanner";
 import CreatorMetricsGrid from "@/components/creator/dashboard/CreatorMetricsGrid";
+import CreatorAnalyticsCharts from "@/components/creator/dashboard/CreatorAnalyticsCharts";
 import CreatorUpcomingDeadlines from "@/components/creator/dashboard/CreatorUpcomingDeadlines";
 import CreatorRecentCollaborations from "@/components/creator/dashboard/CreatorRecentCollaborations";
 import CreatorRecentReviews from "@/components/creator/dashboard/CreatorRecentReviews";
@@ -228,11 +229,14 @@ function CreatorDashboardContent() {
               {/* 2. 4 Core Aggregate Metric Cards */}
               <CreatorMetricsGrid metrics={metrics} />
 
+              {/* 2.5 Analytics & Pipeline Charts */}
+              <CreatorAnalyticsCharts metrics={metrics} recentWorkspaces={recentWorkspaces} />
+
               {/* 3. Production Workflow Pipeline & Quick Action Tools */}
               <CreatorQuickActions metrics={metrics} />
 
               {/* 4. 2-Column Section: Deadlines & Active Collaborations */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
                 <CreatorUpcomingDeadlines deadlines={upcomingDeadlines} />
                 <CreatorRecentCollaborations collaborations={recentWorkspaces} />
               </div>

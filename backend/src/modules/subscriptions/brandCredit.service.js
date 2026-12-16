@@ -90,6 +90,7 @@ const grantBrandSubscriptionCreditsService = async ({
     }
 
     const now = new Date();
+    await expireDueBrandCreditBucketsService({ brandId, now, session });
     const bucket = {
         subscriptionId,
         paymentId,

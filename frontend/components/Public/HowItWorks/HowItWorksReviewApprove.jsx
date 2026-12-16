@@ -12,11 +12,11 @@ export default function HowItWorksReviewApprove() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#FAF4F5] dark:bg-background/95 text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-[#FAF4F5] dark:bg-background/95 text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       {/* Ambient soft glow background lighting */}
       <div className="pointer-events-none absolute left-1/3 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.035] dark:bg-secondary/[0.015] blur-[170px]" />
 
-      <div className="mx-auto max-w-[1280px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* -------------------------------------------------------
               LEFT COLUMN: EYEBROW, HEADING, DESCRIPTION & POINTS

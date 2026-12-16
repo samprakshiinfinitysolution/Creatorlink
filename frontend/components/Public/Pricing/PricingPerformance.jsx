@@ -55,11 +55,11 @@ export default function PricingPerformance() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#18181B] text-white py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-[#18181B] text-white mt-12 sm:mt-16 lg:mt-20 py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 transition-colors duration-300">
       {/* Background ambient light */}
       <div className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 h-[600px] w-[800px] rounded-full bg-secondary/[0.04] blur-[200px]" />
 
-      <div className="mx-auto max-w-[1240px] relative z-10 text-center">
+      <div className="mx-auto max-w-none relative z-10 text-center">
         {/* =========================================================
             1. TOP INTRO CONTENT
         ========================================================= */}
@@ -68,11 +68,11 @@ export default function PricingPerformance() {
             PLATFORM VALUE
           </span>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-white leading-tight mb-4 text-center max-w-2xl mx-auto">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-white leading-tight mb-4 text-center max-w-none mx-auto">
             More Clarity. Better Collaboration Decisions.
           </h2>
 
-          <p className="text-sm sm:text-base text-slate-400 font-sans leading-relaxed text-center max-w-xl mx-auto mb-12 sm:mb-16">
+          <p className="text-sm sm:text-base text-slate-400 font-sans leading-relaxed text-center max-w-none mx-auto mb-8 sm:mb-10">
             CreatorLink brings important parts of the creator collaboration
             journey into one place, helping brands and creators stay aligned
             from discovery to completion.
@@ -82,7 +82,7 @@ export default function PricingPerformance() {
         {/* =========================================================
             2. 4 MEANINGFUL PLATFORM VALUE CARDS
         ========================================================= */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6 max-w-[1180px] mx-auto mb-12 text-left">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6 max-w-none mx-auto mb-12 text-left">
           {valueCards.map((card, idx) => (
             <ScrollReveal
               key={card.id}
@@ -113,7 +113,7 @@ export default function PricingPerformance() {
             3. ILLUSTRATIVE COLLABORATION JOURNEY
         ========================================================= */}
         <ScrollReveal direction="scale" delay={120}>
-          <div className="bg-white/[0.03] border border-white/10 rounded-[24px] sm:rounded-[32px] p-6 sm:p-8 lg:p-10 max-w-[1180px] mx-auto text-left shadow-2xl relative overflow-hidden">
+          <div className="bg-white/[0.03] border border-white/10 rounded-[24px] sm:rounded-[32px] p-6 sm:p-8 lg:p-10 max-w-none mx-auto text-left shadow-2xl relative overflow-hidden">
             <div className="mb-6">
               <span className="text-[10px] font-bold uppercase tracking-wider text-secondary block mb-1">
                 ILLUSTRATIVE STAGES

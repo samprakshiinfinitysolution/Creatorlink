@@ -471,7 +471,7 @@ export default function AdminCampaignsManager() {
 
                     {/* DEADLINE */}
                     <td className="px-5 py-3.5 text-text-secondary text-[11px]">
-                      {c.deadline ? new Date(c.deadline).toLocaleDateString() : "N/A"}
+                      {c.deadline ? new Date(c.deadline).toLocaleDateString("en-GB") : "N/A"}
                     </td>
 
                     {/* ACTIONS */}

@@ -6,16 +6,16 @@ import ScrollReveal from '@/components/theme/ScrollReveal';
 
 export default function AboutHorizon() {
   return (
-    <section className="relative py-20 lg:py-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
       {/* Background Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] sm:w-[600px] lg:w-[900px] h-[350px] sm:h-[600px] lg:h-[900px] bg-secondary/10 blur-[150px] rounded-full pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* ====================================================
             MAIN HORIZON / FINAL CTA CONTAINER
         ==================================================== */}
-        <div className="flex flex-col items-center text-center max-w-4xl mx-auto">
+        <div className="flex flex-col items-center text-center max-w-none mx-auto">
           
           <ScrollReveal direction="up" delay={0}>
             {/* Eyebrow Pill */}
@@ -30,7 +30,7 @@ export default function AboutHorizon() {
             </h2>
 
             {/* Supporting Paragraph */}
-            <p className="text-sm sm:text-base lg:text-lg font-sans text-text-secondary leading-relaxed max-w-2xl mb-8 sm:mb-10">
+            <p className="text-sm sm:text-base lg:text-lg font-sans text-text-secondary leading-relaxed max-w-3xl mx-auto text-center mb-8 sm:mb-10">
               Whether you&apos;re a creator ready to showcase your talent or a brand looking for fresh creative perspectives, CreatorLink is a place to start exploring new possibilities.
             </p>
 

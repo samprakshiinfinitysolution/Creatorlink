@@ -16,7 +16,7 @@ const Hero = () => {
                 "
             />
 
-            <div className="relative mx-auto max-w-7xl">
+            <div className="relative mx-auto max-w-none">
 
                 {/* Top Badge */}
                 <div className="flex justify-center">

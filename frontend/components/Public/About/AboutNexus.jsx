@@ -42,11 +42,11 @@ export default function AboutNexus() {
   ];
 
   return (
-    <section className="relative py-16 sm:py-20 lg:py-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
       {/* Background Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] sm:w-[500px] lg:w-[700px] h-[320px] sm:h-[500px] lg:h-[700px] bg-secondary/10 blur-[140px] rounded-full pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* ====================================================
             1. SECTION HEADER CONTENT

@@ -249,7 +249,7 @@ export default function CreatorMonetization() {
       {/* Background Soft Glow */}
       <div className="pointer-events-none absolute right-0 top-1/4 h-[400px] w-[400px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.03] blur-[140px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         {/* =========================================================
             DESKTOP TWO-COLUMN COMPOSITION (HIDDEN ON MOBILE)
         ========================================================= */}

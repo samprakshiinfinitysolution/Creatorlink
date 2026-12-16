@@ -13,6 +13,7 @@ import BrandRecentCampaigns from "@/components/brand/dashboard/BrandRecentCampai
 import BrandUpcomingDeadlines from "@/components/brand/dashboard/BrandUpcomingDeadlines";
 import DashboardSkeleton from "@/components/brand/dashboard/DashboardSkeleton";
 import { getBrandDashboardOverview } from "@/redux/brand/dashboard/dashboard_slice";
+import { fetchBrandWorkspaces } from "@/redux/brand/workspace/workspace_slice";
 import { getBrandProfile } from "@/redux/brand/profile/profile_slice";
 import { socket, registerSocketConsumer, unregisterSocketConsumer } from "@/lib/socket";
 
@@ -27,6 +28,9 @@ function BrandDashboardContent() {
 
   const { dashboard, error, loading } = useSelector(
     (state) => state.brandDashboard || {}
+  );
+  const { workspaces: brandWorkspaces } = useSelector(
+    (state) => state.brandWorkspace || {}
   );
   const { profile } = useSelector(
     (state) => state.brandProfile || {}
@@ -119,6 +123,7 @@ function BrandDashboardContent() {
     if (isOnboardedVerified && !hasFetchedDashboardRef.current) {
       hasFetchedDashboardRef.current = true;
       handleFetchDashboard();
+      dispatch(fetchBrandWorkspaces({ limit: 50 }));
     }
   }, [isOnboardedVerified, handleFetchDashboard]);
 
@@ -243,7 +248,7 @@ function BrandDashboardContent() {
                   )}
 
                   {/* 2. 4 Metric Cards */}
-                  <BrandMetricsGrid metrics={dashboard.metrics} />
+                  <BrandMetricsGrid metrics={dashboard.metrics} deadlines={dashboard.upcomingDeadlines} workspaces={brandWorkspaces} />
 
                   {/* 3. Campaign Analytics (Performance Line Chart + Status Donut Chart) */}
                   <BrandCampaignAnalytics

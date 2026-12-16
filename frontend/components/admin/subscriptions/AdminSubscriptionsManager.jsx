@@ -401,7 +401,7 @@ export default function AdminSubscriptionsManager() {
       const { targetId, rolePayload } = getSubscriberActionPayload(actionSub, roleScope);
       let idempotencyKey;
       if (actionType === "complimentary" || actionType === "adjust_credits") {
-        const requestSignature = JSON.stringify({ actionType, targetId, actionPlanId, actionExtraDays, actionCreditAmount, reason: actionReason.trim() });
+        const requestSignature = JSON.stringify({ actionType, targetId, actionPlanId, actionExtraDays, reason: actionReason.trim() });
         if (actionIdempotencyRef.current.signature !== requestSignature) {
           actionIdempotencyRef.current = {
             signature: requestSignature,
@@ -418,9 +418,15 @@ export default function AdminSubscriptionsManager() {
         });
         showSuccess(`Trial extended by ${actionExtraDays} days!`);
       } else if (actionType === "complimentary") {
+        const resolvedPlanId = actionPlanId || plans[0]?._id || "";
+        if (!resolvedPlanId) {
+          setError("Please select a membership plan first.");
+          setActionLoading(false);
+          return;
+        }
         await axiosInstance.post("/admin/subscriptions/actions/complimentary", {
           ...rolePayload,
-          planId: actionPlanId,
+          planId: resolvedPlanId,
           durationDays: Number(actionExtraDays) || 30,
           reason: actionReason.trim(),
           idempotencyKey,
@@ -497,7 +503,7 @@ export default function AdminSubscriptionsManager() {
         setSubscribers(res.data?.data?.subscribers || []);
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to execute administrative action");
+      setError(err?.response?.data?.message || err?.message || "Failed to execute administrative action");
     } finally {
       setActionLoading(false);
     }
@@ -1208,8 +1214,8 @@ export default function AdminSubscriptionsManager() {
                         </td>
                         <td className="py-3 px-4">
                           {s.billingCycle === "trial"
-                            ? new Date(s.trialEndDate).toLocaleDateString()
-                            : new Date(s.currentPeriodEnd).toLocaleDateString()}
+                            ? new Date(s.trialEndDate).toLocaleDateString("en-GB")
+                            : new Date(s.currentPeriodEnd).toLocaleDateString("en-GB")}
                         </td>
                         <td className="py-3 px-4 text-right">
                           <button
@@ -1597,7 +1603,7 @@ export default function AdminSubscriptionsManager() {
           {detailModalOpen && selectedSubDetail && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
               <div className="bg-surface border border-border-theme rounded-2xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-                <div className="flex items-start justify-between border-b border-border-theme pb-3">
+                <div className="sticky top-0 z-20 bg-surface pt-1 -mt-1 flex items-start justify-between border-b border-border-theme pb-3">
                   <div className="flex items-center gap-3">
                     <AdminAvatar
                       src={dossierAvatar}
@@ -1620,6 +1626,157 @@ export default function AdminSubscriptionsManager() {
                     ✕
                   </button>
                 </div>
+
+                {/* Privileged Action Buttons */}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionType("extend_trial");
+                      setActionSub(selectedSubDetail.subscription);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950 dark:text-purple-300 cursor-pointer"
+                  >
+                    Extend Trial
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionType("complimentary");
+                      setActionSub(selectedSubDetail.subscription);
+                      if (plans.length > 0) setActionPlanId(plans[0]._id);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300 cursor-pointer"
+                  >
+                    Grant Complimentary Plan
+                  </button>
+                  {selectedSubDetail.subscription.status === "suspended" ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionType("reinstate");
+                        setActionSub(selectedSubDetail.subscription);
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 cursor-pointer"
+                    >
+                      Reinstate Subscription
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionType("suspend");
+                        setActionSub(selectedSubDetail.subscription);
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-300 cursor-pointer"
+                    >
+                      Suspend Access
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionType("cancel");
+                      setActionSub(selectedSubDetail.subscription);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300 cursor-pointer"
+                  >
+                    Cancel Subscription
+                  </button>
+                </div>
+
+                {/* Audit Action Sub-Form */}
+                {actionType && (
+                  <div className="p-4 rounded-xl border border-border-theme bg-surface-muted/30 space-y-3 text-xs">
+                    <span className="font-bold text-foreground block uppercase tracking-wider">
+                      Execute {actionType.replace("_", " ")}
+                    </span>
+                    {actionType === "extend_trial" && (
+                      <div>
+                        <label className="block text-text-secondary mb-1">Additional Trial Days</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={30}
+                          value={actionExtraDays}
+                          onChange={(e) => setActionExtraDays(e.target.value)}
+                          className="px-3 py-1.5 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground text-xs w-32 focus:outline-hidden focus:border-secondary"
+                        />
+                      </div>
+                    )}
+                    {actionType === "complimentary" && (
+                      <div className="space-y-2">
+                        <div>
+                          <label className="block text-text-secondary mb-1">Select Membership Plan</label>
+                          <select
+                            value={actionPlanId}
+                            onChange={(e) => setActionPlanId(e.target.value)}
+                            className="w-full px-3 py-1.5 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground text-xs focus:outline-hidden focus:border-secondary"
+                          >
+                            {plans.length === 0 ? (
+                              <option value="">No plans loaded (open Plans tab first)</option>
+                            ) : (
+                              plans.map((p) => (
+                                <option key={p._id} value={p._id}>
+                                  {p.name} ({p.currency} {p.priceMonthly}/mo)
+                                </option>
+                              ))
+                            )}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-text-secondary mb-1">Duration (Days)</label>
+                          <input
+                            type="number"
+                            value={actionExtraDays}
+                            onChange={(e) => setActionExtraDays(e.target.value)}
+                            className="px-3 py-1.5 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground text-xs w-32 focus:outline-hidden focus:border-secondary"
+                          />
+                        </div>
+                      </div>
+                    )}
+                    <div>
+                      <label className="block text-text-secondary font-semibold mb-1">
+                        Mandatory Administrative Audit Reason *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={actionReason}
+                        onChange={(e) => setActionReason(e.target.value)}
+                        placeholder="State why this override is being applied..."
+                        className="w-full px-3 py-2 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground text-xs placeholder:text-text-secondary focus:outline-hidden focus:border-secondary"
+                      />
+                    </div>
+                    {error && (
+                      <div className="rounded-xl bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+                        {error}
+                      </div>
+                    )}
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionType(null);
+                          setError(null);
+                        }}
+                        className="px-3 py-1.5 rounded-xl border border-border-theme text-xs font-semibold hover:bg-surface-muted cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExecuteAction}
+                        disabled={actionLoading}
+                        className="px-4 py-1.5 rounded-xl bg-foreground text-background text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-xs"
+                      >
+                        {actionLoading ? "Executing..." : "Confirm & Save Audit Log"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Audit History Log */}
 
                 {isCreatorDossier && (
                   <div className="space-y-3">
@@ -1823,144 +1980,6 @@ export default function AdminSubscriptionsManager() {
                   </div>
                 )}
 
-                {/* Privileged Action Buttons */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActionType("extend_trial");
-                      setActionSub(selectedSubDetail.subscription);
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950 dark:text-purple-300 cursor-pointer"
-                  >
-                    Extend Trial
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActionType("complimentary");
-                      setActionSub(selectedSubDetail.subscription);
-                      if (plans.length > 0) setActionPlanId(plans[0]._id);
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300 cursor-pointer"
-                  >
-                    Grant Complimentary Plan
-                  </button>
-                  {selectedSubDetail.subscription.status === "suspended" ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActionType("reinstate");
-                        setActionSub(selectedSubDetail.subscription);
-                      }}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 cursor-pointer"
-                    >
-                      Reinstate Subscription
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActionType("suspend");
-                        setActionSub(selectedSubDetail.subscription);
-                      }}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-300 cursor-pointer"
-                    >
-                      Suspend Access
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActionType("cancel");
-                      setActionSub(selectedSubDetail.subscription);
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300 cursor-pointer"
-                  >
-                    Cancel Subscription
-                  </button>
-                </div>
-
-                {/* Audit Action Sub-Form */}
-                {actionType && (
-                  <div className="p-4 rounded-xl border border-border-theme bg-surface-muted/30 space-y-3 text-xs">
-                    <span className="font-bold text-foreground block uppercase tracking-wider">
-                      Execute {actionType.replace("_", " ")}
-                    </span>
-                    {actionType === "extend_trial" && (
-                      <div>
-                        <label className="block text-text-secondary mb-1">Additional Trial Days</label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={30}
-                          value={actionExtraDays}
-                          onChange={(e) => setActionExtraDays(e.target.value)}
-                          className="px-3 py-1.5 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground text-xs w-32 focus:outline-hidden focus:border-secondary"
-                        />
-                      </div>
-                    )}
-                    {actionType === "complimentary" && (
-                      <div className="space-y-2">
-                        <div>
-                          <label className="block text-text-secondary mb-1">Select Membership Plan</label>
-                          <select
-                            value={actionPlanId}
-                            onChange={(e) => setActionPlanId(e.target.value)}
-                            className="w-full px-3 py-1.5 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground text-xs focus:outline-hidden focus:border-secondary"
-                          >
-                            {plans.map((p) => (
-                              <option key={p._id} value={p._id}>
-                                {p.name} ({p.currency} {p.priceMonthly}/mo)
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-text-secondary mb-1">Duration (Days)</label>
-                          <input
-                            type="number"
-                            value={actionExtraDays}
-                            onChange={(e) => setActionExtraDays(e.target.value)}
-                            className="px-3 py-1.5 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground text-xs w-32 focus:outline-hidden focus:border-secondary"
-                          />
-                        </div>
-                      </div>
-                    )}
-                    <div>
-                      <label className="block text-text-secondary font-semibold mb-1">
-                        Mandatory Administrative Audit Reason *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={actionReason}
-                        onChange={(e) => setActionReason(e.target.value)}
-                        placeholder="State why this override is being applied..."
-                        className="w-full px-3 py-2 rounded-xl border border-border-theme bg-surface-muted/60 text-foreground text-xs placeholder:text-text-secondary focus:outline-hidden focus:border-secondary"
-                      />
-                    </div>
-                    <div className="flex justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setActionType(null)}
-                        className="px-3 py-1.5 rounded-xl border border-border-theme text-xs font-semibold hover:bg-surface-muted cursor-pointer"
-                      >
-                        Dismiss
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleExecuteAction}
-                        disabled={actionLoading}
-                        className="px-4 py-1.5 rounded-xl bg-foreground text-background text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-xs"
-                      >
-                        {actionLoading ? "Executing..." : "Confirm & Save Audit Log"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Audit History Log */}
                 <div className="space-y-2 pt-2 border-t border-border-theme text-xs">
                   <span className="font-bold text-foreground uppercase tracking-wider block">
                     Administrative Audit Trail

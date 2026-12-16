@@ -23,51 +23,54 @@ export default function CreatorDignity() {
   });
 
   return (
-    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground pt-4 sm:pt-5 lg:pt-6 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Background ambient glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[450px] w-[450px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.02] blur-[160px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
         
         {/* =========================================================
-            1. TOP CONTENT: CENTERED INTRO
+            1. LEFT CONTENT: INTRO + 4 FEATURE POINTS
         ========================================================= */}
-        <ScrollReveal direction="up" delay={0} className="text-center max-w-2xl mx-auto mb-10 sm:mb-14">
-          <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-            05 / AGREE ON THE DETAILS
-          </span>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-4">
-            Know the Plan Before You Start Creating.
-          </h2>
-          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed">
-            Before starting a collaboration, discuss the content requirements, deliverables, pricing, deadlines and usage expectations. Clear communication helps both sides work with confidence.
-          </p>
-        </ScrollReveal>
+        <div className="lg:col-span-5 space-y-6 text-left">
+          <ScrollReveal direction="up" delay={0} className="text-left">
+            <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
+              05 / AGREE ON THE DETAILS
+            </span>
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-4">
+              Know the Plan Before You Start Creating.
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed">
+              Before starting a collaboration, discuss the content requirements, deliverables, pricing, deadlines and usage expectations. Clear communication helps both sides work with confidence.
+            </p>
+          </ScrollReveal>
 
-        {/* 4 Feature Points Row */}
-        <ScrollReveal direction="up" delay={60} className="mb-10 sm:mb-12">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 max-w-5xl mx-auto">
-            {dealFeatures.map((feature, idx) => (
-              <div
-                key={idx}
-                className="bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3 shadow-2xs hover:-translate-y-0.5 transition-transform"
-              >
-                <div className="w-5 h-5 rounded-full bg-secondary/15 text-secondary flex items-center justify-center text-xs font-bold flex-shrink-0">
-                  ✓
+          {/* 4 Feature Points */}
+          <ScrollReveal direction="up" delay={60}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {dealFeatures.map((feature, idx) => (
+                <div
+                  key={idx}
+                  className="bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3 shadow-2xs hover:-translate-y-0.5 transition-transform"
+                >
+                  <div className="w-5 h-5 rounded-full bg-secondary/15 text-secondary flex items-center justify-center text-xs font-bold flex-shrink-0">
+                    ✓
+                  </div>
+                  <span className="text-xs sm:text-sm font-sans font-medium text-slate-800 dark:text-foreground text-left">
+                    {feature}
+                  </span>
                 </div>
-                <span className="text-xs sm:text-sm font-sans font-medium text-slate-800 dark:text-foreground text-left">
-                  {feature}
-                </span>
-              </div>
-            ))}
-          </div>
-        </ScrollReveal>
+              ))}
+            </div>
+          </ScrollReveal>
+        </div>
 
         {/* =========================================================
-            2. MAIN CLEAR TERMS CARD
+            2. RIGHT CONTENT: MAIN CLEAR TERMS CARD
         ========================================================= */}
-        <ScrollReveal direction="scale" delay={100} className="max-w-[880px] mx-auto">
+        <div className="lg:col-span-7">
+        <ScrollReveal direction="scale" delay={100} className="w-full">
           <div className="w-full bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 hover:border-secondary/60 rounded-[32px] sm:rounded-[36px] p-6 sm:p-10 shadow-sm hover:shadow-[0_12px_36px_-8px_rgba(255,79,135,0.18)] hover:-translate-y-1 hover:scale-[1.005] transition-all duration-300 relative text-left group">
             
             {/* Card Header */}
@@ -154,6 +157,7 @@ export default function CreatorDignity() {
 
           </div>
         </ScrollReveal>
+        </div>
 
       </div>
     </section>

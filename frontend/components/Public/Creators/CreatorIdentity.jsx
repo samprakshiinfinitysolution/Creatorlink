@@ -13,12 +13,12 @@ export default function CreatorIdentity() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground pt-0 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Background ambient glow */}
       <div className="pointer-events-none absolute right-1/4 top-1/2 -translate-y-1/2 h-[400px] w-[400px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.02] blur-[150px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         
         {/* =========================================================
             1. TOP AREA: EDITORIAL INTRO + CREATOR PROFILE PILL

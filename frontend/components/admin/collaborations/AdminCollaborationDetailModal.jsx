@@ -370,7 +370,7 @@ export default function AdminCollaborationDetailModal({
                 {workspace.revisions.map((rev, idx) => (
                   <div key={idx} className="p-3 bg-surface-muted/40 border border-border-theme rounded-xl text-xs">
                     <span className="text-[10px] text-text-secondary block mb-1">
-                      Revision requested on {new Date(rev.requestedAt).toLocaleDateString()}
+                      Revision requested on {new Date(rev.requestedAt).toLocaleDateString("en-GB")}
                     </span>
                     <p className="text-foreground">{rev.feedback}</p>
                   </div>

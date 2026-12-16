@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import ScrollReveal from "@/components/theme/ScrollReveal";
+import axiosInstance from "@/lib/axios";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5005/api";
@@ -29,13 +30,13 @@ export default function PricingPlans() {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch(`${API_BASE_URL}/subscriptions/plans`);
-      if (!res.ok) {
-        throw new Error(`Failed to load plans: HTTP ${res.status}`);
-      }
-      const data = await res.json();
-      const planList = Array.isArray(data?.data) ? data.data : [];
-      setPlans(planList);
+      const [brandRes, creatorRes] = await Promise.all([
+        axiosInstance.get("/subscriptions/plans?targetRole=brand"),
+        axiosInstance.get("/subscriptions/plans?targetRole=creator"),
+      ]);
+      const brandList = Array.isArray(brandRes.data?.data) ? brandRes.data.data : [];
+      const creatorList = Array.isArray(creatorRes.data?.data) ? creatorRes.data.data : [];
+      setPlans([...brandList, ...creatorList]);
     } catch (err) {
       console.error("Error fetching subscription plans:", err);
       setError("Unable to load the latest pricing plans at this moment.");
@@ -64,7 +65,7 @@ export default function PricingPlans() {
       {/* Background ambient lighting */}
       <div className="pointer-events-none absolute left-1/2 top-1/4 -translate-x-1/2 h-[550px] w-[800px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[180px]" />
 
-      <div className="w-full max-w-[1480px] mx-auto relative z-10 px-1 sm:px-2">
+      <div className="w-full max-w-none mx-auto relative z-10 px-2 sm:px-4">
         
         {/* =========================================================
             1. TOP HERO SECTION: PROMINENT, EQUALLY ALIGNED IMAGE & CONTENT
@@ -219,7 +220,7 @@ export default function PricingPlans() {
             </div>
 
             {/* Billing Toggle (Monthly / Yearly) */}
-            {audienceTab === "brands" && hasYearlyOption && (
+            {hasYearlyOption && (
               <div className="inline-flex items-center gap-3 bg-white/80 dark:bg-surface border border-slate-200/80 dark:border-white/10 px-4 py-2 rounded-full shadow-2xs self-start sm:self-auto">
                 <span
                   className={`text-xs sm:text-sm font-semibold font-sans ${
@@ -304,6 +305,38 @@ export default function PricingPlans() {
               {/* Dynamic Brand Pricing Cards Grid */}
               {!loading && !error && brandPlans.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch">
+                  {/* Brand Free Trial Card */}
+                  <div className="rounded-3xl bg-white dark:bg-surface border border-border-theme p-7 sm:p-8 shadow-xs flex flex-col justify-between">
+                    <div>
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                        FREE TRIAL
+                      </span>
+                      <h3 className="font-serif text-2xl font-bold text-foreground mt-4">Free Trial</h3>
+                      <p className="text-xs text-text-secondary mt-2 leading-relaxed">
+                        Try CreatorLink with Brand credits and campaign tools. Available once per lifetime.
+                      </p>
+                      <div className="mt-6 pb-6 border-b border-border-theme">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="font-serif text-4xl font-bold text-foreground">₹0</span>
+                          <span className="text-xs text-text-secondary">/ 5 days</span>
+                        </div>
+                        <p className="text-xs text-text-secondary mt-1">5 Brand credits · One-time offer</p>
+                      </div>
+                      <ul className="mt-6 space-y-2.5 text-xs text-text-secondary">
+                        <li className="flex items-center gap-2"><span className="text-emerald-500">✓</span> 5 Brand credits</li>
+                        <li className="flex items-center gap-2"><span className="text-emerald-500">✓</span> 5-day access</li>
+                        <li className="flex items-center gap-2"><span className="text-emerald-500">✓</span> Campaign creation and publishing</li>
+                        <li className="flex items-center gap-2"><span className="text-emerald-500">✓</span> One-time lifetime eligibility</li>
+                      </ul>
+                    </div>
+                    <Link
+                      href="/signup?role=brand"
+                      className="mt-8 w-full text-center block py-3.5 px-6 rounded-full bg-black text-white dark:bg-white dark:text-black font-semibold text-xs sm:text-sm hover:opacity-90 transition-all font-sans"
+                    >
+                      Start Free Trial
+                    </Link>
+                  </div>
+
                   {brandPlans.map((plan, idx) => {
                     const displayPrice =
                       isYearly && plan.priceYearly
@@ -432,7 +465,7 @@ export default function PricingPlans() {
               CREATOR PRICING (When For Creators tab is active)
           ======================================================= */}
           {audienceTab === "creators" && (
-            <ScrollReveal direction="scale" delay={60} className="max-w-4xl mx-auto">
+            <ScrollReveal direction="scale" delay={60} className="max-w-6xl mx-auto">
               {creatorPlans.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
                   {/* Standard Free To Join Card */}
@@ -490,8 +523,10 @@ export default function PricingPlans() {
                           {cPlan.description}
                         </p>
                         <div className="text-3xl sm:text-4xl font-serif font-black text-slate-900 dark:text-white mb-6">
-                          {formatINR(cPlan.priceMonthly)}
-                          <span className="text-xs sm:text-sm font-normal text-slate-500"> /month</span>
+                          {formatINR(isYearly && cPlan.priceYearly ? cPlan.priceYearly : cPlan.priceMonthly)}
+                          <span className="text-xs sm:text-sm font-normal text-slate-500">
+                            {isYearly && cPlan.priceYearly ? " /year" : " /month"}
+                          </span>
                         </div>
                         <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-sans mb-8">
                           {(cPlan.features || []).map((f, i) => (
@@ -506,7 +541,7 @@ export default function PricingPlans() {
                         href={`/signup?role=creator&plan=${encodeURIComponent(
                           cPlan.slug || cPlan.name
                         )}`}
-                        className="w-full text-center block py-3.5 px-6 rounded-full bg-secondary text-white font-semibold text-xs sm:text-sm hover:bg-slate-950 transition-all font-sans"
+                        className="w-full text-center block py-3.5 px-6 rounded-full bg-black text-white dark:bg-white dark:text-black font-semibold text-xs sm:text-sm hover:opacity-90 transition-all font-sans"
                       >
                         Choose Optional Upgrade
                       </Link>

@@ -48,12 +48,12 @@ export default function PricingCreatorDiscovery() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Background ambient light */}
       <div className="pointer-events-none absolute right-1/4 bottom-10 h-[500px] w-[500px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[180px]" />
 
-      <div className="mx-auto max-w-[1240px] relative z-10 text-center">
+      <div className="mx-auto max-w-none relative z-10 text-center">
         
         {/* =========================================================
             1. TOP INTRO CONTENT
@@ -63,11 +63,11 @@ export default function PricingCreatorDiscovery() {
             CREATOR DISCOVERY
           </span>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-tight mb-4 text-center max-w-2xl mx-auto">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-tight mb-4 text-center max-w-none mx-auto">
             Find creators who fit your campaign.
           </h2>
 
-          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed text-center max-w-xl mx-auto mb-10">
+          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed text-center max-w-none mx-auto mb-10">
             Filter millions of verified tastemakers by engagement velocity, aesthetic tags, and geographic impact.
           </p>
         </ScrollReveal>
@@ -76,7 +76,7 @@ export default function PricingCreatorDiscovery() {
             2. SEARCH & FILTER BAR
         ========================================================= */}
         <ScrollReveal direction="up" delay={80}>
-          <div className="bg-white dark:bg-surface border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 sm:px-6 sm:py-4 shadow-sm max-w-[1020px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 mb-12 text-left">
+          <div className="bg-white dark:bg-surface border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 sm:px-6 sm:py-4 shadow-sm max-w-none mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 mb-12 text-left">
             
             {/* Search Icon & Real Input */}
             <div className="flex items-center gap-3 flex-1 w-full min-w-0 md:min-w-[240px]">
@@ -122,7 +122,7 @@ export default function PricingCreatorDiscovery() {
         {/* =========================================================
             3. CREATOR GRID (3 EDITORIAL CARDS)
         ========================================================= */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 max-w-[1140px] mx-auto items-stretch text-left">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 max-w-none mx-auto items-stretch text-left">
           {creators.map((creator, idx) => (
             <ScrollReveal
               key={creator.id}

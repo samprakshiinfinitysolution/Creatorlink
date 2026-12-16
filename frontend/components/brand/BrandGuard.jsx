@@ -50,6 +50,7 @@ function BrandMembershipGate({ children }) {
         if (response?.data?.success !== true || typeof response.data.data?.hasEntitlement !== "boolean") {
           setVerification({ path: pathname, verified: false, error: "Unable to verify your Brand subscription. Please retry." });
         } else if (!response.data.data.hasEntitlement) {
+          setVerification({ path: pathname, verified: false, error: null });
           router.replace("/brand/subscription/plans?membershipRequired=true");
         } else {
           setVerification({ path: pathname, verified: true, error: null });
@@ -62,12 +63,17 @@ function BrandMembershipGate({ children }) {
     return () => { mounted = false; };
   }, [attempt, dispatch, exempt, pathname, router]);
 
-  const canRenderChildren = exempt || (verification.path === pathname && verification.verified);
+  const canRenderChildren = exempt || verification.verified;
   const error = verification.path === pathname ? verification.error : null;
 
   return (
     <>
       {canRenderChildren && children}
+      {!canRenderChildren && !error && (
+        <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
+          <div className="w-7 h-7 rounded-full border-2 border-secondary border-t-transparent animate-spin" />
+        </div>
+      )}
       {!canRenderChildren && error && (
         <div className="min-h-screen flex items-center justify-center p-6 bg-background text-foreground">
           <div className="max-w-md w-full p-6 rounded-2xl bg-surface border border-border-theme text-center space-y-4">

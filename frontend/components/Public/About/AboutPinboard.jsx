@@ -6,17 +6,17 @@ import ScrollReveal from '@/components/theme/ScrollReveal';
 
 export default function AboutPinboard() {
   return (
-    <section className="relative py-16 sm:py-20 lg:py-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
       {/* Ambient Background Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-secondary/10 blur-[150px] rounded-full pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        
+      <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+
         {/* ====================================================
             1. TOP HEADER CONTENT
         ==================================================== */}
         <ScrollReveal direction="up" delay={0}>
-          <div className="max-w-3xl mb-12 sm:mb-16 text-left">
+          <div className="max-w-none mx-auto mb-12 sm:mb-16 text-center">
             {/* Eyebrow Pill */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border-theme text-xs font-bold tracking-wider text-secondary uppercase mb-4 shadow-xs font-sans">
               <span className="text-secondary text-sm">✦</span>
@@ -24,13 +24,13 @@ export default function AboutPinboard() {
             </div>
 
             {/* Main Heading */}
-            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-5">
+            <h2 className="text-3xl sm:text-5xl lg:text-5xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-5">
               Different Perspectives. One Shared Goal.
             </h2>
 
             {/* Supporting Paragraph */}
-            <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-2xl">
-              Brands understand their vision and creators understand their audiences. CreatorLink brings these perspectives together so both sides can explore ideas and build collaborations with clear expectations.
+            <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-3xl mx-auto">
+              Brands understand their vision and creators understand their audiences. CreatorLink brings both sides together to explore ideas and build clear collaborations.
             </p>
           </div>
         </ScrollReveal>
@@ -40,7 +40,7 @@ export default function AboutPinboard() {
         ==================================================== */}
         <ScrollReveal direction="up" delay={100}>
           <div className="relative p-6 sm:p-8 lg:p-12 rounded-[32px] sm:rounded-[40px] bg-surface/70 border border-border-theme backdrop-blur-sm shadow-xl">
-            
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-stretch relative z-10">
 
               {/* LEFT CARD: THE BRAND PERSPECTIVE */}

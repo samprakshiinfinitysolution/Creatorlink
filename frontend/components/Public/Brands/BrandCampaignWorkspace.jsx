@@ -87,7 +87,7 @@ export default function BrandCampaignWorkspace() {
       {/* Subtle Background Glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[420px] w-[650px] rounded-full bg-secondary/[0.04] blur-[150px]" />
 
-      <div className="mx-auto max-w-[1240px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
           <span className="text-[11px] font-bold tracking-[0.25em] uppercase text-secondary block mb-3 font-sans opacity-0 animate-fade-1">

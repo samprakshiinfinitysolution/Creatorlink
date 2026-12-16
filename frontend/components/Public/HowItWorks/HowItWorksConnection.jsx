@@ -12,15 +12,15 @@ export default function HowItWorksConnection() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       {/* Ambient soft glow background */}
       <div className="pointer-events-none absolute right-1/4 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[160px]" />
 
-      <div className="mx-auto max-w-[1240px] relative z-10 text-center">
+      <div className="mx-auto max-w-none relative z-10 text-center">
         {/* -------------------------------------------------------
             SECTION HEADER: EYEBROW, HEADING, DESCRIPTION
         ------------------------------------------------------- */}
-        <ScrollReveal direction="up" delay={0} className="max-w-2xl mx-auto mb-12 sm:mb-16">
+        <ScrollReveal direction="up" delay={0} className="max-w-none mx-auto mb-12 sm:mb-16">
           <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-3 font-sans">
             03 · CONNECT
           </span>
@@ -29,7 +29,7 @@ export default function HowItWorksConnection() {
             Start a Conversation. Build a Connection.
           </h2>
 
-          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed">
+          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed max-w-3xl mx-auto">
             Once brands discover creators or creators find an opportunity, both sides can connect and discuss the details. Talk about the campaign, creative ideas, expectations and next steps before moving forward.
           </p>
         </ScrollReveal>
@@ -37,7 +37,7 @@ export default function HowItWorksConnection() {
         {/* -------------------------------------------------------
             MAIN CONNECTION CONTAINER
         ------------------------------------------------------- */}
-        <ScrollReveal direction="scale" delay={80} className="mx-auto max-w-[1100px]">
+        <ScrollReveal direction="scale" delay={80} className="mx-auto max-w-none">
           <div className="bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 rounded-[28px] sm:rounded-[36px] p-6 sm:p-10 lg:p-12 shadow-sm text-left">
             <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-6 lg:gap-8">
               {/* LEFT CARD — BRANDS */}

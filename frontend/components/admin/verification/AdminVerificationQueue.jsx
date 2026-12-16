@@ -530,11 +530,11 @@ export default function AdminVerificationQueue() {
                       {/* Registered Date */}
                       <td className="px-5 py-4 text-text-secondary">
                         <p className="font-medium text-foreground">
-                          {new Date(item.user?.createdAt || item.createdAt).toLocaleDateString()}
+                          {new Date(item.user?.createdAt || item.createdAt).toLocaleDateString("en-GB")}
                         </p>
                         {isResubmitted && latestResubmission && (
                           <p className="text-[10px] text-purple-600 dark:text-purple-400 font-medium">
-                            Re-sub: {new Date(latestResubmission).toLocaleDateString()}
+                            Re-sub: {new Date(latestResubmission).toLocaleDateString("en-GB")}
                           </p>
                         )}
                       </td>
@@ -549,7 +549,7 @@ export default function AdminVerificationQueue() {
                             </span>
                             {latestResubmission && (
                               <p className="text-[10px] text-text-secondary">
-                                {new Date(latestResubmission).toLocaleDateString()} {new Date(latestResubmission).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                {new Date(latestResubmission).toLocaleDateString("en-GB")} {new Date(latestResubmission).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                               </p>
                             )}
                           </div>
@@ -729,11 +729,11 @@ export default function AdminVerificationQueue() {
                     <div>
                       <span className="text-text-secondary text-[11px]">Registered: </span>
                       <span className="font-medium text-foreground">
-                        {new Date(item.user?.createdAt || item.createdAt).toLocaleDateString()}
+                        {new Date(item.user?.createdAt || item.createdAt).toLocaleDateString("en-GB")}
                       </span>
                       {isResubmitted && latestResubmission && (
                         <p className="text-[10px] text-purple-600 dark:text-purple-400 font-medium">
-                          Re-sub: {new Date(latestResubmission).toLocaleDateString()}
+                          Re-sub: {new Date(latestResubmission).toLocaleDateString("en-GB")}
                         </p>
                       )}
                     </div>

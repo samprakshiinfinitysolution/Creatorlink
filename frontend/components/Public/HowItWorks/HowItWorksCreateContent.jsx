@@ -17,7 +17,7 @@ export default function HowItWorksCreateContent() {
       {/* Ambient soft glow background lighting */}
       <div className="pointer-events-none absolute right-1/3 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[160px]" />
 
-      <div className="mx-auto max-w-[1280px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* -------------------------------------------------------
               LEFT COLUMN: EYEBROW, HEADING, DESCRIPTION & FORMAT LABELS

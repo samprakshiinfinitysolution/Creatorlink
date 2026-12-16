@@ -55,7 +55,7 @@ const FOOTER_COLUMNS = [
 export default function Footer() {
   return (
     <footer className="w-full bg-[#0a0a0a] text-white pt-14 sm:pt-16 md:pt-20 pb-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-t border-white/10 transition-colors duration-300">
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-none">
         {/* =========================================================
             MAIN FOOTER GRID (BRAND INFO LEFT, 4 COLUMNS RIGHT)
         ========================================================= */}

@@ -6,13 +6,13 @@ import ScrollReveal from '@/components/theme/ScrollReveal';
 
 export default function AboutSharedVision() {
   return (
-    <section className="relative py-16 sm:py-20 lg:py-28 bg-[#181716] dark:bg-background text-white overflow-hidden border-t border-white/10">
+    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 bg-[#181716] dark:bg-background text-white overflow-hidden border-t border-white/10">
       {/* Background Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] sm:w-[650px] lg:w-[900px] h-[400px] sm:h-[650px] lg:h-[900px] bg-secondary/10 blur-[160px] rounded-full pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12 items-center">
-          
+
           {/* LEFT CONTENT COLUMN */}
           <div className="md:col-span-7 flex flex-col items-start text-left">
             <ScrollReveal direction="up" delay={0}>
@@ -31,13 +31,12 @@ export default function AboutSharedVision() {
 
               {/* Description */}
               <p className="font-sans text-sm sm:text-base text-gray-300 leading-relaxed max-w-xl mb-6">
-                We envision a creator economy where discovering opportunities and building professional relationships feels more accessible. A space where brands value creativity and creators have more ways to showcase their work and connect with businesses.
-              </p>
+                We envision a creator economy where discovering opportunities and building relationships feels accessible. A space where brands value creativity and creators showcase their work and connect with businesses.                             </p>
 
               {/* Supporting Statement Pill */}
               <div className="p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm max-w-xl mb-4">
                 <p className="text-xs sm:text-sm font-sans font-medium text-pink-200 italic">
-                  &ldquo;We want every good idea to have the opportunity to find the right creative partner.&rdquo;
+                  &ldquo;We want every good idea to find the right creative partner.&rdquo;
                 </p>
               </div>
             </ScrollReveal>
@@ -46,7 +45,7 @@ export default function AboutSharedVision() {
           {/* RIGHT VISUAL COLUMN */}
           <div className="md:col-span-5 w-full">
             <ScrollReveal direction="scale" delay={100}>
-              <div className="relative rounded-[32px] overflow-hidden aspect-[4/5] border border-white/15 shadow-2xl bg-white/5">
+              <div className="relative rounded-[32px] overflow-hidden h-[300px] sm:h-[340px] lg:h-[360px] border border-white/15 shadow-2xl bg-white/5">
                 <Image
                   src="https://res.cloudinary.com/atr5osne/image/upload/v1792054717/creatorlink/public/editorial/ir7hxl0x2guq9j4yoxto.webp"
                   alt="Our Vision for Creator Collaborations"

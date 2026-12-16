@@ -62,7 +62,8 @@ function TicketIcon({ className = "w-4 h-4" }) {
 export default function CreatorPlansCheckout() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const membershipRequired = searchParams.get("membershipRequired") === "true";
+  const membershipRequired = searchParams.get("membershipRequired") === "true" || searchParams.get("onboarding") === "true";
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [retryTrigger, setRetryTrigger] = useState(0);
@@ -445,35 +446,6 @@ export default function CreatorPlansCheckout() {
             </Link>
           </div>
 
-          {membershipRequired && !currentSubscription && (
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#fff0f4] dark:bg-[#2a171f]/60 border border-[#FF2D6C]/40 flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <h2 className="text-sm font-bold text-[#FF2D6C]">
-                  Membership Activation Required
-                </h2>
-                <p className="text-xs sm:text-sm text-text-primary font-medium">
-                  Please activate your Creator membership to access Dashboard, Portfolio, Services, Campaigns and other Creator features.
-                </p>
-                <p className="text-xs text-text-secondary">
-                  Choose a membership plan or activate your free trial to unlock your Creator dashboard.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const params = new URLSearchParams(searchParams.toString());
-                  params.delete("membershipRequired");
-                  const qs = params.toString();
-                  router.replace(qs ? `/creator/subscription/plans?${qs}` : "/creator/subscription/plans", { scroll: false });
-                }}
-                className="text-xs text-text-secondary hover:text-foreground cursor-pointer shrink-0"
-                aria-label="Dismiss alert"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
           {/* Header Title */}
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="font-bold text-[10px] tracking-wider uppercase text-secondary">
@@ -515,6 +487,37 @@ export default function CreatorPlansCheckout() {
               </div>
             </div>
           </div>
+
+          {!currentSubscription && !bannerDismissed && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#fff0f4] dark:bg-[#2a171f]/60 border border-[#FF2D6C]/40 flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold text-[#FF2D6C]">
+                  Membership Activation Required
+                </h2>
+                <p className="text-xs sm:text-sm text-text-primary font-medium">
+                  Please activate your Creator membership to access Dashboard, Portfolio, Services, Campaigns and other Creator features.
+                </p>
+                <p className="text-xs text-text-secondary">
+                  Choose a membership plan or activate your free trial to unlock your Creator dashboard.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setBannerDismissed(true);
+                  const params = new URLSearchParams(searchParams.toString());
+                  params.delete("membershipRequired");
+                  const qs = params.toString();
+                  router.replace(qs ? `/creator/subscription/plans?${qs}` : "/creator/subscription/plans", { scroll: false });
+                }}
+                className="text-xs text-text-secondary hover:text-foreground cursor-pointer shrink-0"
+                aria-label="Dismiss alert"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
 
           {/* Error Banner when plans already exist */}
           {checkoutNotice && (

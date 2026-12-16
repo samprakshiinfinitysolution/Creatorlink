@@ -25,11 +25,11 @@ export default function AboutPerspectives() {
   ];
 
   return (
-    <section className="relative py-16 sm:py-20 lg:py-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
       {/* Background Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] sm:w-[600px] lg:w-[800px] h-[350px] sm:h-[600px] lg:h-[800px] bg-secondary/10 blur-[150px] rounded-full pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div className="max-w-none mx-auto px-2 sm:px-4 relative z-10">
         
         {/* ====================================================
             1. SECTION HEADER
@@ -43,12 +43,12 @@ export default function AboutPerspectives() {
             </div>
 
             {/* Main Heading */}
-            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-medium tracking-tight text-foreground max-w-3xl leading-[1.15] mb-5">
+            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-medium tracking-tight text-foreground max-w-none leading-[1.15] mb-5">
               Making Creator Collaborations More Accessible.
             </h2>
 
             {/* Description */}
-            <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-2xl">
+            <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-4xl mx-auto text-center">
               Our mission is to make it easier for brands and creators to find each other and work together. We want to create a space where creative talent can be discovered, brand ideas can find the right voices and collaboration opportunities can become easier to explore.
             </p>
           </div>
@@ -57,11 +57,11 @@ export default function AboutPerspectives() {
         {/* ====================================================
             2. MISSION SPLIT: IMAGE SHOWCASE & 4 SUPPORTING POINTS
         ==================================================== */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center max-w-6xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center max-w-none mx-auto">
           
           {/* Visual Showcase (5 Cols) */}
           <ScrollReveal direction="up" delay={60} className="lg:col-span-5 w-full">
-            <div className="relative rounded-3xl overflow-hidden aspect-[4/5] bg-surface-muted border border-border-theme shadow-xl">
+            <div className="relative rounded-3xl overflow-hidden h-[300px] sm:h-[340px] lg:h-[360px] bg-surface-muted border border-border-theme shadow-xl">
               <Image
                 src="https://res.cloudinary.com/atr5osne/image/upload/v1792054740/creatorlink/public/editorial/hwajtuk9gwkhujb9glj8.webp"
                 alt="CreatorLink Mission"

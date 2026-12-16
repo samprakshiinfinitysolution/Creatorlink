@@ -157,35 +157,86 @@ export default function CreatorMetricsGrid({ metrics }) {
         return (
           <div
             key={c.id}
-            className="relative bg-surface border border-border-theme hover:border-pink-200/90 dark:hover:border-pink-500/30 rounded-3xl p-5 sm:p-6 shadow-xs hover:shadow-sm transition-all duration-200 flex flex-col justify-between h-full group"
+            className="relative bg-surface border border-border-theme hover:border-pink-200/90 dark:hover:border-pink-500/30 rounded-2xl p-5 shadow-xs hover:shadow-sm transition-all duration-200 flex flex-col justify-between h-full group"
           >
-            {/* Top row: Card Title & Badge + Accent Icon */}
-            <div className="flex items-start justify-between gap-3 mb-4">
-              {/* Left spacer for symmetrical mobile centering */}
-              <div className="w-[42px] shrink-0 invisible sm:hidden" aria-hidden="true" />
-
-              <div className="space-y-1 min-w-0 flex-1 flex flex-col items-center sm:items-start text-center sm:text-left">
-                <h3 className="w-full font-sans font-semibold text-sm sm:text-base text-foreground tracking-tight break-words text-center sm:text-left">
-                  {c.title}
-                </h3>
-                <span
-                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold border uppercase tracking-wider ${c.badgeBg}`}
-                >
-                  {c.badge}
-                </span>
-              </div>
-              <div className={`p-2.5 rounded-2xl shrink-0 ${c.accentBg}`}>
-                <Icon />
-              </div>
+            {/* Top row: Clean Card Title */}
+            <div className="mb-3">
+              <h3 className="font-sans font-medium text-xs sm:text-sm text-text-secondary tracking-tight">
+                {c.title}
+              </h3>
             </div>
 
             {/* Bottom block: Prominent Metric Value & Supporting Text (Centered on Mobile, Left-aligned on Desktop) */}
             <div className="space-y-1.5 mt-auto pt-2 flex flex-col items-center sm:items-start text-center sm:text-left">
-              <div
-                className="w-full font-sans font-bold text-2xl sm:text-3xl lg:text-[26px] xl:text-3xl text-foreground tracking-tight tabular-nums break-words group-hover:text-secondary transition-colors text-center sm:text-left"
-                title={c.value}
-              >
-                {c.value}
+              <div className="w-full flex items-center justify-between gap-3">
+                <div
+                  className="font-sans font-bold text-2xl sm:text-3xl lg:text-[26px] xl:text-3xl text-foreground tracking-tight tabular-nums break-words group-hover:text-secondary transition-colors text-center sm:text-left"
+                  title={c.value}
+                >
+                  {c.id === "client-reputation" && typeof c.value === "string" && c.value.includes("★") ? (
+                    <>
+                      {c.value.replace("★", "").trim()}{" "}
+                      <span className="text-amber-400">★</span>
+                    </>
+                  ) : (
+                    c.value
+                  )}
+                </div>
+
+                {/* Right-aligned Mini Visual per Card */}
+                {c.id === "paid-earnings" && (
+                  <svg viewBox="0 0 64 24" className="w-14 h-6 shrink-0 text-emerald-500">
+                    <path
+                      d="M2 20 L14 14 L26 17 L40 8 L52 12 L62 4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+                {c.id === "pending-payments" && (
+                  <svg viewBox="0 0 48 24" className="w-12 h-6 shrink-0">
+                    <rect x="0" y="2" width="48" height="3" rx="1.5" fill="currentColor" className="text-surface-muted" />
+                    <rect x="0" y="2" width="24" height="3" rx="1.5" fill="#F59E0B" />
+                    <rect x="0" y="8" width="48" height="3" rx="1.5" fill="currentColor" className="text-surface-muted" />
+                    <rect x="0" y="8" width="38" height="3" rx="1.5" fill="#FBBF24" />
+                    <rect x="0" y="14" width="48" height="3" rx="1.5" fill="currentColor" className="text-surface-muted" />
+                    <rect x="0" y="14" width="32" height="3" rx="1.5" fill="#F59E0B" />
+                    <rect x="0" y="20" width="48" height="3" rx="1.5" fill="currentColor" className="text-surface-muted" />
+                    <rect x="0" y="20" width="20" height="3" rx="1.5" fill="#FBBF24" />
+                  </svg>
+                )}
+                {c.id === "active-collaborations" && (
+                  <div className="relative w-10 h-10 shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
+                      <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="3.5" className="text-surface-muted" />
+                      <circle
+                        cx="18"
+                        cy="18"
+                        r="14"
+                        fill="none"
+                        stroke="#EC4899"
+                        strokeWidth="3.5"
+                        strokeDasharray={`${
+                          activeWorkspaces + completedWorkspaces > 0
+                            ? Math.round((activeWorkspaces / (activeWorkspaces + completedWorkspaces)) * 88)
+                            : 0
+                        } 88`}
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span className="absolute text-[9px] font-bold text-foreground tabular-nums">
+                      {activeWorkspaces}/{activeWorkspaces + completedWorkspaces}
+                    </span>
+                  </div>
+                )}
+                {c.id === "client-reputation" && (
+                  <div className="flex items-center gap-0.5 text-amber-400 shrink-0 text-xs">
+                    {"★★★★★"}
+                  </div>
+                )}
               </div>
               <p className="w-full text-xs text-text-secondary font-sans font-medium leading-relaxed break-words text-center sm:text-left">
                 {c.subtitle}

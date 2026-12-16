@@ -206,7 +206,7 @@ export default function CreatorDiscovery() {
   return (
     <section
       id="creator-discovery"
-      className="relative bg-background px-3.5 py-8 min-[400px]:px-4 sm:px-6 md:px-8 lg:px-10 lg:py-20 text-foreground"
+      className="relative bg-background px-3.5 pt-4 pb-8 min-[400px]:px-4 sm:px-6 md:px-8 lg:px-10 lg:pt-8 lg:pb-20 text-foreground"
     >
       {/* ================= AMBIENT PINK GLOW ================= */}
       <div
@@ -222,7 +222,7 @@ export default function CreatorDiscovery() {
       <div
         ref={containerRef}
         className="
-          relative mx-auto w-full max-w-[1360px]
+          relative mx-auto w-full max-w-none
           rounded-[22px] min-[400px]:rounded-[26px] sm:rounded-[28px]
           border border-border-theme bg-surface
           p-4 min-[400px]:p-5 sm:p-8 lg:p-11
@@ -236,11 +236,11 @@ export default function CreatorDiscovery() {
           direction="up"
           className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end sm:gap-5"
         >
-          <div className="max-w-[760px]">
+          <div className="max-w-none">
             <h2
               className="
                 text-[22px] leading-[1.12] tracking-[-0.035em] text-foreground
-                min-[360px]:text-[25px] min-[420px]:text-[30px] sm:text-[36px] lg:text-[42px] xl:text-[46px]
+                min-[360px]:text-[25px] min-[420px]:text-[30px] sm:text-[36px] lg:text-[42px] xl:text-[46px] xl:whitespace-nowrap
               "
               style={{ fontFamily: "var(--font-playfair), serif" }}
             >

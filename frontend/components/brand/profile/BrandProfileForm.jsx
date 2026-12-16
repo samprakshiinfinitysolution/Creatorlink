@@ -10,6 +10,8 @@ import {
   createBrandProfile,
   updateBrandProfile,
 } from "@/redux/brand/profile/profile_slice";
+import { getBrandDashboardOverview } from "@/redux/brand/dashboard/dashboard_slice";
+import { fetchBrandReviews } from "@/redux/brand/reviews/reviews_slice";
 import { uploadSingleImageApi } from "@/lib/upload";
 import ProfileVerificationStatusCard from "@/components/common/ProfileVerificationStatusCard";
 
@@ -381,7 +383,9 @@ export default function BrandProfileForm() {
     },
   });
 
-  // Fetch brand profile on mount
+  // Fetch brand profile, dashboard stats & reviews on mount
+  const { dashboard } = useSelector((state) => state.brandDashboard || {});
+  const { reviews: brandReviews } = useSelector((state) => state.brandReviews || {});
   useEffect(() => {
     let isMounted = true;
     dispatch(getBrandProfile()).finally(() => {
@@ -389,10 +393,28 @@ export default function BrandProfileForm() {
         setInitialFetchDone(true);
       }
     });
+    if (!dashboard) {
+      dispatch(getBrandDashboardOverview({ recentLimit: 1, deadlinesLimit: 1, timeframe: "6m" }));
+    }
+    if (!Array.isArray(brandReviews) || brandReviews.length === 0) {
+      dispatch(fetchBrandReviews({ limit: 50 }));
+    }
     return () => {
       isMounted = false;
     };
-  }, [dispatch]);
+  }, [dispatch, dashboard, brandReviews]);
+
+  const brandRatingDisplay = React.useMemo(() => {
+    if (profile?.averageRating > 0) return Number(profile.averageRating).toFixed(1);
+    if (Array.isArray(brandReviews) && brandReviews.length > 0) {
+      const rated = brandReviews.filter((r) => typeof r?.rating === "number" && r.rating > 0);
+      if (rated.length > 0) {
+        const sum = rated.reduce((acc, r) => acc + r.rating, 0);
+        return (sum / rated.length).toFixed(1);
+      }
+    }
+    return "—";
+  }, [profile, brandReviews]);
 
   // Sync form data whenever profile in Redux updates, unless the user is actively editing
   useEffect(() => {
@@ -1016,7 +1038,7 @@ export default function BrandProfileForm() {
                   <div className="flex items-center justify-around sm:justify-end gap-6 sm:gap-8 shrink-0 pt-4 lg:pt-0 border-t lg:border-t-0 border-border-theme/60">
                     <div className="text-center sm:text-left">
                       <span className="block text-[22px] sm:text-[24px] font-semibold font-sans text-slate-900 dark:text-foreground leading-none">
-                        12
+                        {dashboard?.metrics?.campaigns?.active ?? 0}
                       </span>
                       <span className="block text-[10px] sm:text-[11px] text-text-secondary mt-1.5 font-sans leading-tight">
                         Active<br className="hidden sm:inline" /> Campaigns
@@ -1025,16 +1047,16 @@ export default function BrandProfileForm() {
                     <div className="h-10 w-px bg-border-theme" />
                     <div className="text-center sm:text-left">
                       <span className="block text-[22px] sm:text-[24px] font-semibold font-sans text-slate-900 dark:text-foreground leading-none">
-                        48K
+                        {(dashboard?.metrics?.collaborations?.active ?? 0) + (dashboard?.metrics?.collaborations?.completed ?? 0)}
                       </span>
                       <span className="block text-[10px] sm:text-[11px] text-text-secondary mt-1.5 font-sans leading-tight">
-                        Total<br className="hidden sm:inline" /> Reach
+                        Total<br className="hidden sm:inline" /> Collaborations
                       </span>
                     </div>
                     <div className="h-10 w-px bg-border-theme" />
                     <div className="text-center sm:text-left">
                       <span className="block text-[22px] sm:text-[24px] font-semibold font-sans text-slate-900 dark:text-foreground leading-none">
-                        4.8
+                        {brandRatingDisplay}
                       </span>
                       <span className="block text-[10px] sm:text-[11px] text-text-secondary mt-1.5 font-sans leading-tight">
                         Brand<br className="hidden sm:inline" /> Rating
@@ -1313,7 +1335,9 @@ export default function BrandProfileForm() {
                     <div className="grid grid-cols-2 gap-4 font-sans">
                       <div>
                         <span className="block text-[17px] font-semibold text-slate-900 dark:text-foreground leading-tight">
-                          50+
+                          {dashboard?.metrics?.collaborations?.uniqueCreators ??
+                            dashboard?.metrics?.collaborations?.hiredCreators ??
+                            ((dashboard?.metrics?.collaborations?.active ?? 0) + (dashboard?.metrics?.collaborations?.completed ?? 0))}
                         </span>
                         <span className="block text-[10px] text-text-secondary mt-0.5 leading-snug">
                           Creators Collaborated
@@ -1321,26 +1345,26 @@ export default function BrandProfileForm() {
                       </div>
                       <div>
                         <span className="block text-[17px] font-semibold text-slate-900 dark:text-foreground leading-tight">
-                          8
+                          {dashboard?.metrics?.campaigns?.statusBreakdown?.completed ?? 0}
                         </span>
                         <span className="block text-[10px] text-text-secondary mt-0.5 leading-snug">
-                          Countries Reached
+                          Completed Campaigns
                         </span>
                       </div>
                       <div>
                         <span className="block text-[17px] font-semibold text-slate-900 dark:text-foreground leading-tight">
-                          120K+
+                          {dashboard?.metrics?.campaigns?.total ?? 0}
                         </span>
                         <span className="block text-[10px] text-text-secondary mt-0.5 leading-snug">
-                          Total Engagement
+                          Total Campaigns
                         </span>
                       </div>
                       <div>
                         <span className="block text-[17px] font-semibold text-slate-900 dark:text-foreground leading-tight">
-                          4.8
+                          {brandRatingDisplay}
                         </span>
                         <span className="block text-[10px] text-text-secondary mt-0.5 leading-snug">
-                          Avg. Campaign Rating
+                          Avg. Brand Rating
                         </span>
                       </div>
                     </div>

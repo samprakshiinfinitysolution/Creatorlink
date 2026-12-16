@@ -180,26 +180,6 @@ export default function CreatorWelcomeBanner({ user, creator, profile, metrics }
           </Link>
 
           {/* Actionable Indicator Chips */}
-          {proposalsReceived > 0 && (
-            <Link
-              href="/creator/campaigns"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
-            >
-              <span>{proposalsReceived} brand proposal{proposalsReceived > 1 ? "s" : ""}</span>
-              <ArrowUpRightIcon />
-            </Link>
-          )}
-
-          {submittedWorkspaces > 0 && (
-            <Link
-              href="/creator/workspace"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-purple-500/10 text-purple-500 border border-purple-500/20 hover:bg-purple-500/20 transition-colors"
-            >
-              <span>{submittedWorkspaces} under review</span>
-              <ArrowUpRightIcon />
-            </Link>
-          )}
-
           {revisionsRequested > 0 && (
             <Link
               href="/creator/workspace"

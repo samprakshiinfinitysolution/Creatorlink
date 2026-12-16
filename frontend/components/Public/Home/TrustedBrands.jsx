@@ -32,7 +32,7 @@ export default function TrustedBrands() {
       {/* Background Soft Pink Center Glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[300px] w-[500px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.03] blur-[120px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto w-full max-w-none relative z-10">
         {/* =========================================================
             DESKTOP LAYOUT (6 BRANDS - VISIBLE ON MD+)
         ========================================================= */}
@@ -41,7 +41,7 @@ export default function TrustedBrands() {
             TRUSTED BY LEADING BRANDS & AGENCIES
           </span>
 
-          <div className="flex items-center justify-between lg:justify-center gap-8 lg:gap-14 xl:gap-20 max-w-[1240px] mx-auto">
+          <div className="flex items-center justify-between w-full gap-6 sm:gap-10 max-w-none mx-auto">
             {DESKTOP_BRANDS.map((brand) => (
               <span
                 key={brand}

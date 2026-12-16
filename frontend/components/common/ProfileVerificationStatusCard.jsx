@@ -224,7 +224,7 @@ export default function ProfileVerificationStatusCard({
           </p>
           {reviewedAt && (
             <p className="text-[11px] text-text-secondary">
-              Verified on {new Date(reviewedAt).toLocaleDateString()} by {reviewerName}.
+              Verified on {new Date(reviewedAt).toLocaleDateString("en-GB")} by {reviewerName}.
             </p>
           )}
           {reason && (
@@ -251,7 +251,7 @@ export default function ProfileVerificationStatusCard({
               </span>
             ) : reviewedAt ? (
               <span className="text-[11px] font-medium text-foreground">
-                Queued on {new Date(reviewedAt).toLocaleDateString()}
+                Queued on {new Date(reviewedAt).toLocaleDateString("en-GB")}
               </span>
             ) : null}
           </div>

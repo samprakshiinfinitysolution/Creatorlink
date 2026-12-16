@@ -43,17 +43,17 @@ const WORKFLOW_STEPS = [
 
 export default function AboutWorkflow() {
   return (
-    <section className="relative py-16 sm:py-20 lg:py-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
       {/* Background Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-secondary/10 blur-[150px] rounded-full pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* ====================================================
             1. HEADER CONTENT
         ==================================================== */}
         <ScrollReveal direction="up" delay={0}>
-          <div className="max-w-3xl mb-12 sm:mb-16 text-left">
+          <div className="max-w-none mx-auto mb-12 sm:mb-16 text-center">
             {/* Eyebrow Pill */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border-theme text-xs font-bold tracking-wider text-secondary uppercase mb-4 shadow-xs font-sans">
               <span className="text-secondary text-sm">✦</span>
@@ -61,12 +61,12 @@ export default function AboutWorkflow() {
             </div>
 
             {/* Main Heading */}
-            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-5">
+            <h2 className="text-3xl sm:text-5xl lg:text-5xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-5">
               From First Discovery to Meaningful Collaboration.
             </h2>
 
             {/* Supporting Paragraph */}
-            <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-2xl">
+            <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-4xl mx-auto">
               CreatorLink brings the important stages of a creator-brand collaboration together in a simple journey. Discover the right people, connect, align on expectations and create together.
             </p>
           </div>

@@ -26,43 +26,23 @@ function formatCurrency(amount, currency = "INR") {
   }
 }
 
-// =========================================================
-// SVG ICONS MATCHING THE REFERENCE SCREENSHOT
-// =========================================================
-function MegaphoneIcon({ className = "w-6 h-6" }) {
+function MegaphoneIcon({ className = "w-7 h-7" }) {
   return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
     </svg>
   );
 }
 
-function PlayCircleIcon({ className = "w-6 h-6" }) {
+function ClapperboardIcon({ className = "w-7 h-7" }) {
   return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <circle cx="12" cy="12" r="9" strokeLinecap="round" strokeLinejoin="round" />
-      <polygon points="10,8.5 16,12 10,15.5" fill="currentColor" stroke="none" />
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 8h16M4 8v10a2 2 0 002 2h12a2 2 0 002-2V8M4 8l2.5-4h4l-2.5 4m4 0l2.5-4h4l-2.5 4M10.5 12.2l4 2.3-4 2.3v-4.6z" />
     </svg>
   );
 }
 
-function RupeeIcon({ className = "w-5 h-5" }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M17.5 4.5H6.5v2h3.2c1.7 0 3 .8 3.5 2.1H6.5v2h6.7c-.5 1.5-1.9 2.5-3.7 2.5H6.5v2.2L13.8 21h2.8l-7.5-6.2c2.4-.2 4.4-1.6 5.1-3.9h3.3v-2h-3c-.2-.7-.6-1.4-1.2-2h4.2v-2.4z" />
-    </svg>
-  );
-}
-
-function UserIcon({ className = "w-6 h-6" }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-    </svg>
-  );
-}
-
-export default function BrandMetricsGrid({ metrics }) {
+export default function BrandMetricsGrid({ metrics, deadlines = [], workspaces = [] }) {
   const totalCampaigns = metrics?.campaigns?.total ?? 0;
   const draftCampaigns = metrics?.campaigns?.statusBreakdown?.draft ?? 0;
   const completedCampaigns = metrics?.campaigns?.statusBreakdown?.completed ?? 0;
@@ -86,64 +66,177 @@ export default function BrandMetricsGrid({ metrics }) {
     metrics?.hiredCreators?.uniqueCount ??
     (activeWorkspaces + completedWorkspaces);
 
-  const cards = [
-    {
-      title: "TOTAL CAMPAIGNS",
-      value: totalCampaigns.toString(),
-      subtitle: `${draftCampaigns} draft · ${completedCampaigns} completed`,
-      icon: MegaphoneIcon,
-    },
-    {
-      title: "ACTIVE CAMPAIGNS",
-      value: activeCampaigns.toString(),
-      subtitle: `${inProgressCampaigns} in progress · ${publishedCampaigns} published`,
-      icon: PlayCircleIcon,
-    },
-    {
-      title: "TOTAL SPENT",
-      value: formatCurrency(totalSpending, spendingCurrency),
-      subtitle: `${paidCount} paid${outstandingEst > 0 ? ` · Est. ${formatCurrency(outstandingEst, pendingCurrency)} pending` : ""}`,
-      icon: RupeeIcon,
-    },
-    {
-      title: "HIRED CREATORS",
-      value: hiredCreatorsCount.toString(),
-      subtitle: `${activeWorkspaces} Active Collaborations · ${completedWorkspaces} Completed Collaborations`,
-      icon: UserIcon,
-    },
+  const rawAvatars = metrics?.hiredCreators?.avatars || metrics?.collaborations?.creatorAvatars || [];
+  const extractedCreators = [];
+  const seenCreators = new Set();
+  const addCreator = (c) => {
+    if (!c) return;
+    const key = String(c._id || c.id || c.name || "");
+    if (key && !seenCreators.has(key)) {
+      seenCreators.add(key);
+      extractedCreators.push({
+        name: c.name || c.fullName || "Creator",
+        avatar: c.profilePictureUrl || c.avatar || c.profileImage || "",
+      });
+    }
+  };
+  if (Array.isArray(workspaces)) {
+    for (const w of workspaces) addCreator(w?.creator);
+  }
+  if (Array.isArray(deadlines)) {
+    for (const d of deadlines) addCreator(d?.creator);
+  }
+  const creatorAvatars = rawAvatars.length > 0 ? rawAvatars : extractedCreators;
+  const visibleAvatarCount = Math.min(3, creatorAvatars.length);
+  const extraCreators = Math.max(0, hiredCreatorsCount - visibleAvatarCount);
+  const avatarColors = [
+    "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
+    "bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300",
+    "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
-      {cards.map((c) => {
-        const Icon = c.icon;
-        return (
-          <div
-            key={c.title}
-            className="bg-white dark:bg-surface border border-border-theme rounded-xl p-3.5 sm:p-4 shadow-xs hover:shadow-md hover:border-secondary/40 transition-all duration-200 flex items-start sm:items-center gap-3 sm:gap-3.5 h-full"
-          >
-            {/* Left Icon Container */}
-            <div className="w-10 h-10 sm:w-11 sm:h-11 lg:w-12 lg:h-12 rounded-xl bg-[#fff0f4]/50 dark:bg-[#2a171f]/50 text-black dark:text-white flex items-center justify-center shrink-0 transition-transform duration-200 hover:scale-105 mt-0.5 sm:mt-0">
-              <Icon className="w-5 h-5 sm:w-5.5 sm:h-5.5" />
-            </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+      {/* 1. Total Campaigns */}
+      <div className="bg-white dark:bg-surface border border-border-theme rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-4">
+        <p className="text-xs sm:text-sm font-medium text-text-secondary">
+          Total Campaigns
+        </p>
 
-            {/* Metric Content */}
-            <div className="flex-1 min-w-0 flex flex-col items-start justify-center text-left">
-              <span className="text-[10px] sm:text-[10.5px] font-semibold text-slate-400 dark:text-neutral-400 tracking-wider uppercase font-sans break-words w-full">
-                {c.title}
-              </span>
-              <span className="text-xl sm:text-2xl lg:text-[24px] font-semibold text-slate-900 dark:text-foreground font-sans tracking-tight block mt-0.5 leading-tight break-words w-full">
-                {c.value}
-              </span>
-              {c.subtitle && (
-                <span className="text-[10.5px] sm:text-[11px] text-text-secondary mt-1 block font-medium w-full break-words whitespace-normal leading-normal">
-                  {c.subtitle}
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-3xl font-bold text-foreground tracking-tight tabular-nums leading-none">
+            {totalCampaigns}
+          </p>
+          <MegaphoneIcon className="w-7 h-7 text-pink-500 shrink-0" />
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-xs text-foreground/80">
+            {draftCampaigns} draft · {completedCampaigns} completed
+          </p>
+          <p className="text-[11px] text-text-secondary">
+            {publishedCampaigns + inProgressCampaigns} published briefs live
+          </p>
+        </div>
+      </div>
+
+      {/* 2. Active Campaigns */}
+      <div className="bg-white dark:bg-surface border border-border-theme rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-4">
+        <p className="text-xs sm:text-sm font-medium text-text-secondary">
+          Active Campaigns
+        </p>
+
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-3xl font-bold text-foreground tracking-tight tabular-nums leading-none">
+            {activeCampaigns}
+          </p>
+          <ClapperboardIcon className="w-7 h-7 text-violet-500 shrink-0" />
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-xs text-foreground/80">
+            {inProgressCampaigns} in progress · {publishedCampaigns} published
+          </p>
+          <p className="text-[11px] text-text-secondary">
+            {activeWorkspaces} active collaborations total
+          </p>
+        </div>
+      </div>
+
+      {/* 3. Total Spent */}
+      <div className="bg-white dark:bg-surface border border-border-theme rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-4">
+        <p className="text-xs sm:text-sm font-medium text-text-secondary">
+          Total Spent
+        </p>
+
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight tabular-nums leading-none">
+            {formatCurrency(totalSpending, spendingCurrency)}
+          </p>
+          <div className="relative w-16 h-9 shrink-0 flex items-center justify-end">
+            <svg className="w-16 h-8" viewBox="0 0 64 32" fill="none">
+              <defs>
+                <linearGradient id="spendGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#ec4899" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#ec4899" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M2 27 C12 22, 18 15, 28 18 C38 21, 44 10, 62 5 L62 32 L2 32 Z"
+                fill="url(#spendGrad)"
+              />
+              <path
+                d="M2 27 C12 22, 18 15, 28 18 C38 21, 44 10, 62 5"
+                stroke="#ec4899"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="absolute -top-0.5 right-0.5 w-4 h-4 rounded-full bg-pink-50 dark:bg-pink-950/60 border border-pink-200 dark:border-pink-800/60 text-pink-600 dark:text-pink-400 text-[9px] font-bold flex items-center justify-center">
+              ₹
+            </span>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-xs text-foreground/80">
+            {paidCount} paid{outstandingEst > 0 ? ` · Est. ${formatCurrency(outstandingEst, pendingCurrency)} pending` : ""}
+          </p>
+          <p className="text-[11px] text-text-secondary">
+            Disbursed upon milestones
+          </p>
+        </div>
+      </div>
+
+      {/* 4. Hired Creators */}
+      <div className="bg-white dark:bg-surface border border-border-theme rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-4">
+        <p className="text-xs sm:text-sm font-medium text-text-secondary">
+          Hired Creators
+        </p>
+
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-3xl font-bold text-foreground tracking-tight tabular-nums leading-none">
+            {hiredCreatorsCount}
+          </p>
+          {hiredCreatorsCount > 0 && (
+            <div className="flex items-center -space-x-2 shrink-0">
+              {Array.from({ length: visibleAvatarCount }).map((_, idx) => {
+                const avatarUrl = creatorAvatars[idx]?.avatar || creatorAvatars[idx]?.profilePictureUrl || creatorAvatars[idx];
+                const label = creatorAvatars[idx]?.name?.[0]?.toUpperCase() || `C${idx + 1}`;
+                return typeof avatarUrl === "string" && avatarUrl.startsWith("http") ? (
+                  <img
+                    key={idx}
+                    src={avatarUrl}
+                    alt="Creator"
+                    className="w-7 h-7 rounded-full object-cover ring-2 ring-white dark:ring-surface"
+                  />
+                ) : (
+                  <span
+                    key={idx}
+                    className={`w-7 h-7 rounded-full ring-2 ring-white dark:ring-surface flex items-center justify-center text-[10px] font-bold ${avatarColors[idx % avatarColors.length]}`}
+                  >
+                    {label}
+                  </span>
+                );
+              })}
+              {extraCreators > 0 && (
+                <span className="w-7 h-7 rounded-full ring-2 ring-white dark:ring-surface bg-surface-muted text-foreground flex items-center justify-center text-[10px] font-bold">
+                  +{extraCreators}
                 </span>
               )}
             </div>
-          </div>
-        );
-      })}
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-xs text-foreground/80">
+            {activeWorkspaces} Active Collaborations · {completedWorkspaces} Completed
+          </p>
+          <p className="text-[11px] text-text-secondary">
+            Top creators engaged
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

@@ -11,7 +11,7 @@ export default function HowItWorksHero() {
       {/* Ambient background lighting */}
       <div className="pointer-events-none absolute left-1/4 top-1/3 -translate-y-1/2 h-[550px] w-[750px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.02] blur-[180px]" />
 
-      <div className="mx-auto max-w-[1320px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
           {/* -------------------------------------------------------
               LEFT COLUMN: EYEBROW, HEADING, DESCRIPTION, CTAS & SUPPORTING

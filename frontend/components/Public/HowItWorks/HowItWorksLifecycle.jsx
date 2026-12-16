@@ -48,17 +48,17 @@ export default function HowItWorksLifecycle() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#18181B] text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-white/10 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-[#18181B] text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-white/10 transition-colors duration-300">
       
       {/* Ambient soft glow background lighting */}
       <div className="pointer-events-none absolute right-1/4 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.05] blur-[170px]" />
 
-      <div className="mx-auto max-w-[1360px] relative z-10 text-center">
+      <div className="mx-auto max-w-none relative z-10 text-center">
         
         {/* -------------------------------------------------------
             SECTION HEADER: EYEBROW, HEADING, DESCRIPTION
         ------------------------------------------------------- */}
-        <ScrollReveal direction="up" delay={0} className="max-w-3xl mx-auto mb-12 sm:mb-16">
+        <ScrollReveal direction="up" delay={0} className="max-w-none mx-auto mb-12 sm:mb-16">
           {/* Eyebrow */}
           <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-4 font-sans text-center">
             THE CREATORLINK JOURNEY
@@ -70,7 +70,7 @@ export default function HowItWorksLifecycle() {
           </h2>
 
           {/* Description */}
-          <p className="text-sm sm:text-base text-slate-400 font-sans leading-relaxed max-w-xl mx-auto text-center">
+          <p className="text-sm sm:text-base text-slate-400 font-sans leading-relaxed max-w-none mx-auto text-center">
             From discovering the right creator to completing a campaign, CreatorLink brings the collaboration journey together.
           </p>
         </ScrollReveal>

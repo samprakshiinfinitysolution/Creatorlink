@@ -28,17 +28,17 @@ export default function HowItWorksGrow() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#FAF4F5] dark:bg-background/95 text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-[#FAF4F5] dark:bg-background/95 text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Ambient soft glow background lighting */}
       <div className="pointer-events-none absolute left-1/3 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.035] dark:bg-secondary/[0.015] blur-[170px]" />
 
-      <div className="mx-auto max-w-[1280px] relative z-10 text-center">
+      <div className="mx-auto max-w-none relative z-10 text-center">
         
         {/* -------------------------------------------------------
             SECTION HEADER: EYEBROW, HEADING, DESCRIPTION
         ------------------------------------------------------- */}
-        <ScrollReveal direction="up" delay={0} className="max-w-3xl mx-auto mb-12 sm:mb-16">
+        <ScrollReveal direction="up" delay={0} className="max-w-none mx-auto mb-12 sm:mb-16">
           {/* Eyebrow */}
           <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-4 font-sans text-center">
             09 · GROW TOGETHER
@@ -59,7 +59,7 @@ export default function HowItWorksGrow() {
         {/* -------------------------------------------------------
             MAIN CARD: KEEP CREATING. KEEP GROWING.
         ------------------------------------------------------- */}
-        <ScrollReveal direction="scale" delay={80} className="max-w-[920px] mx-auto">
+        <ScrollReveal direction="scale" delay={80} className="max-w-none mx-auto">
           <div className="w-full bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 rounded-[28px] sm:rounded-[36px] p-6 sm:p-10 lg:p-12 shadow-sm hover:-translate-y-[4px] hover:scale-[1.005] hover:border-secondary/40 hover:shadow-[0_16px_36px_-8px_rgba(255,79,135,0.18)] transition-all duration-300 ease-out cursor-default text-left">
             
             {/* Header Row */}

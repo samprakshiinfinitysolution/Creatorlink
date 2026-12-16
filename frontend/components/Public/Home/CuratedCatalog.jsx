@@ -301,11 +301,11 @@ export default function CuratedCatalog() {
   }, []);
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground transition-colors duration-300 py-10 md:py-20 px-4 sm:px-6 lg:px-12 border-t border-border-theme">
+    <section className="relative overflow-hidden bg-background text-foreground transition-colors duration-300 pt-6 pb-10 md:pt-8 md:pb-20 px-4 sm:px-6 lg:px-12 border-t border-border-theme">
       {/* Ambient Glow */}
       <div className="pointer-events-none absolute right-0 top-1/4 h-[350px] w-[350px] rounded-full bg-secondary/[0.05] dark:bg-secondary/[0.03] blur-[120px]" />
 
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-none">
         {/* =========================================================
             MOBILE HEADER (< 768px)
         ========================================================= */}
@@ -330,11 +330,11 @@ export default function CuratedCatalog() {
             DESKTOP HEADER (>= 768px)
         ========================================================= */}
         <ScrollReveal direction="up" className="hidden md:flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-          <div className="max-w-xl">
+          <div className="max-w-none">
             <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-2">
               FEATURED CREATORS
             </span>
-            <h2 className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-foreground leading-[1.15]">
+            <h2 className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-foreground leading-[1.15] xl:whitespace-nowrap">
               Your next collaboration is here.
             </h2>
           </div>

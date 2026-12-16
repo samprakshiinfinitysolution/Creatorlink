@@ -135,7 +135,7 @@ export default function CreatorDiscovery() {
         }
       `}</style>
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         
         {/* =========================================================
             HEADER & CATEGORY FILTERS

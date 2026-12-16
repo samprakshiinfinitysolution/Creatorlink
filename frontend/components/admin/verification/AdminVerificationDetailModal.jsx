@@ -273,7 +273,7 @@ export default function AdminVerificationDetailModal({
                     {role}
                   </span>
                   <span className="text-[11px] text-text-secondary">
-                    Registered: {new Date(user?.createdAt || createdAt).toLocaleDateString()}
+                    Registered: {new Date(user?.createdAt || createdAt).toLocaleDateString("en-GB")}
                   </span>
                 </div>
               </div>

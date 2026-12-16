@@ -32,17 +32,17 @@ const COMMUNITY_CARDS = [
 
 export default function AboutImpact() {
   return (
-    <section className="relative py-16 sm:py-20 lg:py-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
       {/* Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-secondary/10 blur-[150px] rounded-full pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div className="max-w-none mx-auto px-2 sm:px-4 relative z-10">
         
         {/* ====================================================
             1. SECTION HEADER
         ==================================================== */}
         <ScrollReveal direction="up" delay={0}>
-          <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-14 sm:mb-18">
+          <div className="flex flex-col items-center text-center max-w-none mx-auto mb-14 sm:mb-18">
             {/* Eyebrow Pill */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border-theme text-xs font-bold tracking-wider text-secondary uppercase mb-4 shadow-xs font-sans">
               <span className="text-secondary text-sm">✦</span>
@@ -55,7 +55,7 @@ export default function AboutImpact() {
             </h2>
 
             {/* Supporting Paragraph */}
-            <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-2xl">
+            <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-4xl mx-auto text-center">
               Every creator brings a different perspective, and every brand has a different story. CreatorLink is designed to bring those differences together and create opportunities for people to work towards shared goals.
             </p>
           </div>
@@ -64,7 +64,7 @@ export default function AboutImpact() {
         {/* ====================================================
             2. THREE COMMUNITY CARDS
         ==================================================== */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch max-w-6xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch max-w-none mx-auto">
           {COMMUNITY_CARDS.map((card, idx) => (
             <ScrollReveal
               key={card.id}

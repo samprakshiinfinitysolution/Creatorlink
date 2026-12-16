@@ -9,10 +9,10 @@ import ScrollReveal from "@/components/theme/ScrollReveal";
 // =========================================================
 export default function CollaborationCTA() {
   return (
-    <section className="relative bg-background text-foreground py-14 sm:py-16 md:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
-      <div className="mx-auto max-w-[1440px]">
+    <section className="relative bg-background text-foreground pt-4 sm:pt-6 md:pt-8 lg:pt-8 pb-14 sm:pb-16 md:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+      <div className="mx-auto max-w-none">
         {/* Outer Dark CTA Box Container */}
-        <ScrollReveal direction="scale" delay={100} className="relative overflow-hidden bg-primary dark:bg-[#161616] text-white rounded-[28px] sm:rounded-[36px] lg:rounded-[40px] p-8 sm:p-12 md:p-16 lg:p-20 shadow-2xl border border-white/10">
+        <ScrollReveal direction="scale" delay={100} className="relative overflow-hidden bg-primary dark:bg-[#161616] text-white rounded-[28px] sm:rounded-[36px] lg:rounded-[40px] pt-6 sm:pt-8 md:pt-10 lg:pt-12 pb-8 sm:pb-12 md:pb-16 lg:pb-20 px-8 sm:px-12 md:px-16 lg:px-20 shadow-2xl border border-white/10">
           {/* Subtle Ambient Pink/Burgundy Gradient Glow (Right Side) */}
           <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-1/2 bg-gradient-to-l from-secondary/25 via-secondary/[0.08] to-transparent blur-[70px] opacity-70" />
 
@@ -20,14 +20,14 @@ export default function CollaborationCTA() {
           <div className="pointer-events-none absolute left-1/4 -top-20 h-[250px] w-[250px] rounded-full bg-secondary/[0.05] blur-[90px]" />
 
           {/* Centered CTA Content */}
-          <div className="relative z-10 max-w-3xl mx-auto text-center flex flex-col items-center">
+          <div className="relative z-10 max-w-none mx-auto text-center flex flex-col items-center">
             {/* Eyebrow */}
             <span className="text-[11px] font-bold tracking-[0.25em] uppercase text-secondary block mb-4">
               ONE PLATFORM. ENDLESS COLLABORATIONS.
             </span>
 
             {/* Heading */}
-            <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-[52px] font-serif font-medium tracking-tight text-white leading-[1.15] mb-5">
+            <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-[52px] font-serif font-medium tracking-tight text-white leading-[1.15] mb-5 xl:whitespace-nowrap">
               Your next great collaboration starts here.
             </h2>
 

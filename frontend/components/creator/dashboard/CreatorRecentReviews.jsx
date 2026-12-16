@@ -156,7 +156,7 @@ export default function CreatorRecentReviews({ reviews }) {
             return (
               <div
                 key={reviewId || idx}
-                className="p-5 rounded-2xl border border-border-theme/80 bg-surface hover:bg-surface-muted/40 hover:border-pink-200 dark:hover:border-pink-500/30 transition-all flex flex-col justify-between space-y-3.5 shadow-2xs"
+                className="p-4 sm:p-5 rounded-2xl border border-border-theme/70 border-l-2 border-l-pink-400/70 bg-surface-muted/25 hover:bg-surface-muted/45 hover:border-pink-200 dark:hover:border-pink-500/30 transition-all flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">

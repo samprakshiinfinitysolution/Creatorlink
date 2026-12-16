@@ -33,17 +33,17 @@ export default function HowItWorksMosaic() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground py-6 sm:py-8 lg:py-10 px-2 sm:px-4 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Ambient soft glow background lighting */}
       <div className="pointer-events-none absolute right-1/4 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[160px]" />
 
-      <div className="mx-auto max-w-[1280px] relative z-10 text-center">
+      <div className="mx-auto max-w-none relative z-10 text-center">
         
         {/* -------------------------------------------------------
             SECTION HEADER: EYEBROW, HEADING, DESCRIPTION
         ------------------------------------------------------- */}
-        <ScrollReveal direction="up" delay={0} className="max-w-xl mx-auto mb-10 sm:mb-14">
+        <ScrollReveal direction="up" delay={0} className="max-w-none mx-auto mb-10 sm:mb-14">
           {/* Eyebrow */}
           <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-3 font-sans text-center">
             THE CREATORLINK COMMUNITY
@@ -55,7 +55,7 @@ export default function HowItWorksMosaic() {
           </h2>
 
           {/* Description */}
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-text-secondary font-sans leading-relaxed max-w-lg mx-auto text-center">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-text-secondary font-sans leading-relaxed max-w-none mx-auto text-center">
             Great collaborations happen when creativity, clear communication and shared expectations come together.
           </p>
         </ScrollReveal>
@@ -64,7 +64,7 @@ export default function HowItWorksMosaic() {
         {/* -------------------------------------------------------
             3 PILLAR CARDS GRID
         ------------------------------------------------------- */}
-        <div className="max-w-[1100px] mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+        <div className="max-w-none mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
           {cards.map((card, idx) => (
             <ScrollReveal
               key={card.id}

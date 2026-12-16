@@ -68,11 +68,11 @@ const MOBILE_TESTIMONIALS = [
 // =========================================================
 export default function SalonTestimonials() {
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-14 sm:py-16 md:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground pt-4 sm:pt-8 md:pt-10 lg:pt-12 pb-14 sm:pb-16 md:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       {/* Background Soft Pink Center Glow */}
       <div className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2 h-[320px] w-[600px] rounded-full bg-secondary/[0.08] dark:bg-secondary/[0.04] blur-[120px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         {/* =========================================================
             HEADER: EYEBROW & HEADING
         ========================================================= */}

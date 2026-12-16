@@ -83,11 +83,11 @@ export default function AboutPinboardWall() {
   const gridCards = CARDS_DATA.slice(1);
 
   return (
-    <section className="relative py-16 sm:py-20 lg:py-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
       {/* Ambient Background Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] sm:w-[600px] lg:w-[900px] h-[350px] sm:h-[600px] lg:h-[900px] bg-secondary/10 blur-[150px] rounded-full pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* ====================================================
             1. SECTION HEADER CONTENT
@@ -102,7 +102,7 @@ export default function AboutPinboardWall() {
               </div>
 
               {/* Main Heading */}
-              <h2 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-4">
+              <h2 className="text-3xl sm:text-4xl lg:text-4xl xl:text-5xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-4 xl:whitespace-nowrap">
                 Built Around Clarity, Creativity and Connection.
               </h2>
 

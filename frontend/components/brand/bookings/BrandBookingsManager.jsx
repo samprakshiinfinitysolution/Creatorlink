@@ -474,7 +474,7 @@ export default function BrandBookingsManager() {
 
             {/* Booking List Table (Desktop / Tablet / Mobile Responsive) */}
             {(!loading || rawBookings.length > 0) && !error && bookings.length > 0 && (
-              <div className="overflow-x-auto no-scrollbar">
+              <div className="overflow-x-auto custom-scrollbar">
                 <table className="w-full text-left text-xs border-collapse min-w-[950px]">
                   <thead>
                     <tr className="border-b border-border-theme bg-surface-muted/40 text-text-secondary uppercase tracking-wider text-[10px] font-semibold">

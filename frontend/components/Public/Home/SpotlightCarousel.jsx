@@ -116,11 +116,11 @@ export default function SpotlightCarousel() {
   const related = collabData.relatedCollaborations || [];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground transition-colors duration-300 py-12 md:py-20 px-4 sm:px-6 lg:px-10 xl:px-12 border-t border-border-theme">
+    <section className="relative overflow-hidden bg-background text-foreground transition-colors duration-300 pt-6 md:pt-8 pb-12 md:pb-20 px-4 sm:px-6 lg:px-10 xl:px-12 border-t border-border-theme">
       {/* Ambient background aura */}
       <div className="pointer-events-none absolute left-1/2 top-1/4 -translate-x-1/2 h-[350px] w-[600px] rounded-full bg-secondary/[0.035] dark:bg-secondary/[0.02] blur-[140px]" />
 
-      <div className="mx-auto max-w-[1380px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         {/* =========================================================
             SECTION HEADER
         ========================================================= */}
@@ -315,118 +315,6 @@ export default function SpotlightCarousel() {
                   />
                 </div>
               </div>
-            </div>
-          </ScrollReveal>
-        )}
-
-        {/* =========================================================
-            2. SIMILAR CATEGORY COLLABORATIONS (RELATED CARDS GRID)
-        ========================================================= */}
-        {related.length > 0 && (
-          <ScrollReveal direction="up" delay={200}>
-            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block font-sans">
-                  SIMILAR CATEGORY COLLABORATIONS
-                </span>
-                <h3 className="text-lg sm:text-xl font-serif font-bold text-foreground mt-0.5">
-                  Recent Brand ↔ Creator Partnerships
-                </h3>
-              </div>
-              <span className="text-xs text-text-secondary">
-                {related.length} Verified Partnerships
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-              {related.map((item) => (
-                <div
-                  key={item.id}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-border-theme bg-surface p-5 shadow-xs hover:border-secondary/50 hover:shadow-[0_12px_30px_rgba(255,79,135,0.12)] transition-all duration-300"
-                >
-                  <div>
-                    {/* Header: Category + Status */}
-                    <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-border-theme">
-                      <span className="truncate rounded-md bg-secondary/[0.08] px-2.5 py-1 text-[10.5px] font-semibold text-primary dark:text-foreground">
-                        {item.creator?.category || item.brand?.category || "Collaboration"}
-                      </span>
-                      <StatusBadge status={item.status} />
-                    </div>
-
-                    {/* Collaboration Title */}
-                    <h4 className="mt-3.5 text-sm sm:text-base font-serif font-bold text-foreground group-hover:text-secondary transition-colors line-clamp-2">
-                      {item.title}
-                    </h4>
-
-                    {/* Brand ↔ Creator Row */}
-                    <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-background/50 border border-border-theme/70 p-3">
-                      {/* Left: Brand */}
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <EntityAvatar
-                          image={item.brand?.logo}
-                          name={item.brand?.name}
-                          size="sm"
-                          isBrand={true}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-bold text-foreground">
-                            {item.brand?.name || "Brand"}
-                          </p>
-                          <p className="text-[9.5px] text-text-secondary uppercase tracking-wider">
-                            Brand
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Center Arrow */}
-                      <span className="text-secondary text-xs font-bold shrink-0 px-1">
-                        ↔
-                      </span>
-
-                      {/* Right: Creator */}
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1 justify-end text-right">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-bold text-foreground">
-                            {item.creator?.name || "Creator"}
-                          </p>
-                          <p className="truncate text-[9.5px] text-text-secondary">
-                            {item.creator?.handle}
-                          </p>
-                        </div>
-                        <EntityAvatar
-                          image={item.creator?.profileImage}
-                          name={item.creator?.name}
-                          size="sm"
-                          isBrand={false}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card Footer: Amount & Deliverables count */}
-                  <div className="mt-4 pt-3 border-t border-border-theme flex items-center justify-between text-xs">
-                    <div>
-                      <span className="text-[10px] text-text-secondary uppercase tracking-wider block">
-                        Deal Value
-                      </span>
-                      <span className="font-bold text-foreground text-xs sm:text-sm">
-                        {formatAmount(item.amount, item.currency)}
-                      </span>
-                    </div>
-
-                    <div className="text-right">
-                      <span className="text-[10px] text-text-secondary uppercase tracking-wider block">
-                        Scope
-                      </span>
-                      <span className="text-xs font-medium text-secondary-dark dark:text-secondary">
-                        {Array.isArray(item.deliverables) && item.deliverables.length > 0
-                          ? `${item.deliverables.length} Deliverable${item.deliverables.length > 1 ? "s" : ""}`
-                          : "Custom Scope"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
             </div>
           </ScrollReveal>
         )}

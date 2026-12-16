@@ -1257,7 +1257,7 @@ export default function BrandCreatorDetailModal({
                                                 {(() => {
                                                   const pubDate = vid.publishedAt ? new Date(vid.publishedAt) : null;
                                                   return pubDate && !Number.isNaN(pubDate.getTime()) ? (
-                                                    <span>{pubDate.toLocaleDateString()}</span>
+                                                    <span>{pubDate.toLocaleDateString("en-GB")}</span>
                                                   ) : null;
                                                 })()}
                                               </div>

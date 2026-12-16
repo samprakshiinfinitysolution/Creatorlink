@@ -509,7 +509,7 @@ export default function AdminCollaborationsManager() {
                     {/* DEADLINE */}
                     <td className="px-5 py-3.5 text-text-secondary text-[11px]">
                       <span className={collab.isOverdue ? "text-rose-600 dark:text-rose-400 font-semibold" : ""}>
-                        {collab.deadline ? new Date(collab.deadline).toLocaleDateString() : "N/A"}
+                        {collab.deadline ? new Date(collab.deadline).toLocaleDateString("en-GB") : "N/A"}
                       </span>
                     </td>
 

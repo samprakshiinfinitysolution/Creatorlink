@@ -192,17 +192,15 @@ export default function CreatorUpcomingDeadlines({ deadlines = [] }) {
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="relative space-y-3">
           {safeDeadlines.map((item, idx) => {
             const normalizedSourceType =
               typeof item.sourceType === "string"
                 ? item.sourceType.trim().toLowerCase()
                 : "";
-            const sourceBadge = getSourceBadge(item.sourceType);
             const remaining = getTimeRemaining(item.deadline);
             const itemId = item.id || item._id;
             const targetLink = getSourceLink(item.sourceType, itemId);
-            const price = item.agreedPrice ?? item.budget ?? item.compensation;
             const title =
               (typeof item.title === "string" && item.title.trim()) ||
               (typeof item.campaign?.title === "string" && item.campaign.title.trim()) ||
@@ -213,86 +211,53 @@ export default function CreatorUpcomingDeadlines({ deadlines = [] }) {
                 : normalizedSourceType === "campaign_application"
                 ? "Campaign Pitch"
                 : "Milestone Deliverable");
-            const brandName = item.brandName || item.brand?.name || "";
-            const platform = formatCampaignPlatforms(item.platform || item.campaign?.platform, "");
-            const deliverablesCount = item.deliverablesCount;
+            const brandName = item.brandName || item.brand?.name || "Brand Partner";
 
-            // Subtle urgency pill
-            let urgencyClass = "bg-transparent text-text-secondary border border-border-theme/60";
-            if (remaining?.type === "today" || remaining?.type === "past_due") {
-              urgencyClass = "bg-transparent text-rose-600 dark:text-rose-400 border border-rose-500/30 font-semibold";
-            } else if (remaining?.type === "tomorrow" || remaining?.type === "urgent") {
-              urgencyClass = "bg-transparent text-amber-600 dark:text-amber-400 border border-amber-500/30 font-semibold";
-            }
+            const dt = item.deadline ? new Date(item.deadline) : null;
+            const monthLabel = dt && !isNaN(dt.getTime()) ? dt.toLocaleDateString("en-US", { month: "short" }) : "—";
+            const dayLabel = dt && !isNaN(dt.getTime()) ? dt.getDate() : "—";
 
-            const coverImage =
-              item.coverImage ||
-              item.campaign?.coverImage ||
-              item.thumbnail ||
-              item.image ||
-              "";
+            const dotColor =
+              remaining?.type === "today" || remaining?.type === "past_due"
+                ? "bg-pink-500"
+                : remaining?.type === "tomorrow" || remaining?.type === "urgent"
+                  ? "bg-amber-400"
+                  : "bg-emerald-500";
+
+            const pillClass =
+              remaining?.type === "today" || remaining?.type === "past_due"
+                ? "bg-pink-500/10 text-pink-600 dark:text-pink-400"
+                : remaining?.type === "tomorrow" || remaining?.type === "urgent"
+                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
 
             return (
               <Link
                 key={itemId || idx}
                 href={targetLink}
-                className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border border-border-theme/60 bg-surface hover:bg-surface-muted/40 hover:border-pink-200/80 dark:hover:border-pink-500/30 transition-all duration-200"
+                className="group flex items-center justify-between gap-3 py-2 px-2 rounded-xl hover:bg-surface-muted/40 transition-colors"
               >
-                <div className="flex items-start gap-3 min-w-0 flex-1">
-                  <DeliverableCoverBadge
-                    title={title}
-                    coverImage={coverImage}
-                    fallbackText="DL"
-                  />
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold border ${sourceBadge.color}`}
-                      >
-                        {sourceBadge.label}
-                      </span>
-                      {remaining && (
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-sans border ${urgencyClass}`}
-                        >
-                          {remaining.type === "today" && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-                          )}
-                          <span>{remaining.label}</span>
-                        </span>
-                      )}
-                      {typeof deliverablesCount === "number" && deliverablesCount > 0 && (
-                        <span className="text-[10px] text-text-secondary font-sans font-medium">
-                          · {deliverablesCount} deliverable{deliverablesCount === 1 ? "" : "s"}
-                        </span>
-                      )}
-                    </div>
-                    <h4
-                      className="font-sans font-semibold text-xs sm:text-sm text-foreground line-clamp-2 break-words group-hover:text-secondary transition-colors leading-snug"
-                      title={title}
-                    >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-9 text-center shrink-0">
+                    <div className="text-[10px] font-sans text-text-secondary leading-none">{monthLabel}</div>
+                    <div className="text-sm font-bold text-foreground leading-tight mt-0.5 tabular-nums">{dayLabel}</div>
+                  </div>
+                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotColor}`} />
+                  <div className="min-w-0 flex-1">
+                    <h4 className="font-sans font-semibold text-xs sm:text-sm text-foreground truncate group-hover:text-secondary transition-colors">
                       {title}
                     </h4>
-                    <p className="text-[11px] text-text-secondary font-sans flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words">
-                      {brandName ? <span className="font-medium text-foreground">{brandName}</span> : ""}
-                      {brandName && (platform || item.deadline) ? " · " : ""}
-                      {platform ? `${platform} · ` : ""}
-                      Due {formatDate(item.deadline)}
+                    <p className="text-[11px] text-text-secondary font-sans truncate">
+                      {brandName}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border-theme/40 pl-0 sm:pl-3">
-                  {price !== undefined && price !== null && (
-                    <span className="font-sans font-semibold text-xs sm:text-sm text-foreground tabular-nums">
-                      {formatCurrency(price, item.currency || "INR")}
-                    </span>
-                  )}
-                  <span className="text-[11px] font-sans font-medium text-secondary inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform mt-0.5">
-                    <span>View milestone</span>
-                    <ArrowRightIcon className="w-3 h-3" />
+                {remaining?.label && (
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-sans font-semibold shrink-0 ${pillClass}`}>
+                    {remaining.label}
                   </span>
-                </div>
+                )}
               </Link>
             );
           })}

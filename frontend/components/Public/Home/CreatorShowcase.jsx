@@ -176,7 +176,7 @@ export default function CreatorShowcase() {
         bg-background
         px-3.5
         pb-4
-        pt-8
+        pt-4
         text-foreground
 
         min-[380px]:px-5
@@ -184,7 +184,7 @@ export default function CreatorShowcase() {
         sm:px-6
 
         lg:px-10
-        lg:pt-10
+        lg:pt-5
       "
     >
       <style>{`

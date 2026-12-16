@@ -942,6 +942,26 @@ export const extendTrialAdminService = async (adminId, { brandId, creatorId, sub
         }
     });
 
+    try {
+        const recipient = subscription.brand || subscription.creator;
+        const isCreator = subscription.subscriberRole === "creator" || Boolean(subscription.creator && !subscription.brand);
+        if (recipient) {
+            await createNotificationService({
+                recipient,
+                sender: adminId,
+                type: "subscription_activated",
+                title: "Trial Period Extended",
+                message: `Your trial has been extended by ${extraDays} day(s) until ${new Date(subscription.trialEndDate).toLocaleDateString()}. (Reason: ${reason.trim()})`,
+                entityType: "subscription",
+                entityId: subscription._id,
+                destination: isCreator ? "/creator/subscription" : "/brand/subscription",
+                idempotencyKey: `admin_extend_trial_${subscription._id}_${Date.now()}`
+            });
+        }
+    } catch (notifErr) {
+        console.error("Failed to notify subscriber of trial extension:", notifErr);
+    }
+
     return subscription;
 };
 
@@ -1018,6 +1038,26 @@ export const reinstateSubscriptionAdminService = async (adminId, { brandId, crea
         previousState,
         newState: { status: subscription.status }
     });
+
+    try {
+        const recipient = subscription.brand || subscription.creator;
+        const isCreator = subscription.subscriberRole === "creator" || Boolean(subscription.creator && !subscription.brand);
+        if (recipient) {
+            await createNotificationService({
+                recipient,
+                sender: adminId,
+                type: "subscription_activated",
+                title: "Subscription Reinstated",
+                message: `Your subscription access has been reinstated by administration. (Reason: ${reason.trim()})`,
+                entityType: "subscription",
+                entityId: subscription._id,
+                destination: isCreator ? "/creator/subscription" : "/brand/subscription",
+                idempotencyKey: `admin_reinstate_${subscription._id}_${Date.now()}`
+            });
+        }
+    } catch (notifErr) {
+        console.error("Failed to notify subscriber of reinstatement:", notifErr);
+    }
 
     return subscription;
 };

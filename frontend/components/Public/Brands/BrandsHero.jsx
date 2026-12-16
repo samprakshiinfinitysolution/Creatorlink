@@ -7,7 +7,7 @@ import ScrollReveal from "@/components/theme/ScrollReveal";
 
 export default function BrandsHero() {
   return (
-    <section className="relative overflow-hidden bg-background text-foreground pt-20 pb-16 sm:pt-28 sm:pb-24 lg:pt-36 lg:pb-32 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground pt-20 pb-8 sm:pt-28 sm:pb-12 lg:pt-36 lg:pb-14 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       {/* CSS Keyframes for Hero Animations */}
       <style jsx global>{`
         @keyframes floatCard1 {
@@ -62,7 +62,7 @@ export default function BrandsHero() {
       <div className="pointer-events-none absolute left-1/4 top-1/3 -translate-x-1/2 -translate-y-1/2 h-[450px] w-[450px] rounded-full bg-secondary/[0.06] dark:bg-secondary/[0.04] blur-[140px]" />
       <div className="pointer-events-none absolute right-1/4 bottom-1/4 translate-x-1/3 h-[400px] w-[400px] rounded-full bg-tertiary/[0.05] dark:bg-tertiary/[0.03] blur-[150px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
           {/* =========================================================
               LEFT COLUMN: EDITORIAL CONTENT

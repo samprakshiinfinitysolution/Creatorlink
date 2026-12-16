@@ -486,7 +486,7 @@ export default function CreatorSubscriptionDashboard() {
             <>
               {/* SUBSCRIPTION AND APPLICATION CREDIT SUMMARY */}
               {!error && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                   <section className="rounded-3xl bg-white dark:bg-surface border border-slate-100 dark:border-border-theme p-6 sm:p-8 shadow-md shadow-slate-200/40">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-4"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-50 dark:bg-violet-950/30 text-black"><LayersIcon className="h-7 w-7" /></span><h2 className="text-lg sm:text-xl font-bold text-foreground">Current Subscription</h2></div>
@@ -559,7 +559,7 @@ export default function CreatorSubscriptionDashboard() {
                     <div key={q._id || q.paymentId} className="p-4 rounded-2xl bg-slate-50 dark:bg-surface-muted border border-slate-200 dark:border-border-theme flex items-center justify-between gap-4">
                       <div className="space-y-1">
                         <p className="text-sm font-bold text-foreground">{q.planSnapshot?.name || "Queued Plan"}</p>
-                        <p className="text-xs text-text-secondary capitalize">{q.billingCycle} • {new Date(q.scheduledStartDate).toLocaleDateString()} – {new Date(q.scheduledEndDate).toLocaleDateString()}</p>
+                        <p className="text-xs text-text-secondary capitalize">{q.billingCycle} • {new Date(q.scheduledStartDate).toLocaleDateString("en-GB")} – {new Date(q.scheduledEndDate).toLocaleDateString("en-GB")}</p>
                       </div>
                       <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 capitalize">{q.status}</span>
                     </div>

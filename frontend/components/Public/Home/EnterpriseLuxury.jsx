@@ -58,21 +58,21 @@ export default function EnterpriseLuxury() {
   const { eyebrow, title, description, metrics, cta } = ENTERPRISE_DATA;
 
   return (
-    <section className="relative overflow-hidden bg-background md:bg-black text-foreground md:text-white py-6 md:py-24 px-0 md:px-6 lg:px-10 xl:px-12 border-t border-border-theme/40 md:border-zinc-800/80 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background md:bg-black text-foreground md:text-white pt-6 pb-6 md:pt-10 md:pb-24 px-0 md:px-6 lg:px-10 xl:px-12 border-t border-border-theme/40 md:border-zinc-800/80 transition-colors duration-300">
       {/* Background Subtle Pink Ambient Glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[450px] w-[450px] rounded-full bg-secondary/[0.05] blur-[150px] hidden md:block" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         {/* =========================================================
             DESKTOP LAYOUT (VISIBLE ON MD+)
         ========================================================= */}
         <div className="hidden md:block">
           {/* HEADER AREA */}
-          <ScrollReveal direction="up" className="mb-10 max-w-3xl">
+          <ScrollReveal direction="up" className="mb-10 max-w-none">
             <span className="text-xs font-bold tracking-[0.2em] uppercase text-secondary block mb-3">
               {eyebrow}
             </span>
-            <h2 className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-white mb-4">
+            <h2 className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-white mb-4 xl:whitespace-nowrap">
               {title}
             </h2>
             <p className="text-base text-zinc-400 leading-relaxed max-w-2xl">

@@ -322,7 +322,7 @@ export default function Hero() {
       {/* ================================================================= */}
       {/* 1. TOP HERO SECTION: LIVE MOVING PACKET COLLABORATION ARENA       */}
       {/* ================================================================= */}
-      <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 pt-2 sm:pt-3 pb-2 relative z-10">
+      <div className="w-full max-w-none mx-auto px-3 sm:px-6 pt-2 sm:pt-3 pb-2 relative z-10">
 
         {/* Top Pill Indicator with Live Stage Status */}
         <div className="flex justify-center mb-4 sm:mb-6">

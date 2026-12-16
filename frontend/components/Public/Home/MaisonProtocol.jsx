@@ -203,7 +203,7 @@ export default function MaisonProtocol() {
   return (
     <section
       ref={sectionRef}
-      className="relative overflow-hidden bg-background text-foreground transition-colors duration-300 py-12 md:py-24 px-4 sm:px-6 lg:px-10 xl:px-12 border-t border-border-theme"
+      className="relative overflow-hidden bg-background text-foreground transition-colors duration-300 pt-6 md:pt-8 pb-12 md:pb-24 px-4 sm:px-6 lg:px-10 xl:px-12 border-t border-border-theme"
     >
       <style>{`
         @keyframes progressLightSweep {
@@ -233,7 +233,7 @@ export default function MaisonProtocol() {
       {/* Background Soft Glow */}
       <div className="pointer-events-none absolute left-0 top-1/3 h-[380px] w-[380px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.03] blur-[130px]" />
 
-      <div className="mx-auto max-w-[1440px]">
+      <div className="mx-auto max-w-none">
         {/* =========================================================
             TWO COLUMN EDITORIAL LAYOUT (DESKTOP) / STACKED (MOBILE)
         ========================================================= */}

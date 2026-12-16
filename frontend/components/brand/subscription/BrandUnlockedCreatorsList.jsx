@@ -238,7 +238,7 @@ export default function BrandUnlockedCreatorsList() {
                     </div>
 
                     <div className="pt-3 border-t border-border-theme flex items-center justify-between text-[11px] text-text-secondary">
-                      <span>Unlocked {new Date(item.unlockedAt).toLocaleDateString()}</span>
+                      <span>Unlocked {new Date(item.unlockedAt).toLocaleDateString("en-GB")}</span>
                       <span className="capitalize">{item.quotaPeriodKey} Cycle</span>
                     </div>
                   </div>

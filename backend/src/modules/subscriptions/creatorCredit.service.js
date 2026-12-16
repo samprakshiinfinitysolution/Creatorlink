@@ -68,8 +68,9 @@ export const grantCreatorSubscriptionCreditsService = async ({
             };
         }
 
-        // 1. Atomically update or initialize CreatorCreditBalance + push plan-wise credit bucket
+        // 1. Expire any due credit buckets before granting new credits
         const now = new Date();
+        await expireDueCreatorCreditBucketsService(now);
         const updatedBalance = await CreatorCreditBalance.findOneAndUpdate(
             { creator: creatorId },
             {

@@ -164,17 +164,24 @@ export default function CreatorRecentCollaborations({ collaborations = [] }) {
           </div>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {safeCollaborations.map((collab, idx) => {
-            const badge = getWorkspaceStatusBadge(collab.status);
             const brandName = collab.brand?.name || "Brand Partner";
-            const serviceTitle = collab.service?.title || collab.category || "Custom Deliverable";
-            const deliverables = collab.deliverablesCount ?? 0;
+            const serviceTitle = collab.title || collab.campaign?.title || collab.service?.title || collab.category || "Collaboration";
             const targetId = collab.id || collab._id;
             const workspaceHref = targetId ? `/creator/workspace/${targetId}` : "/creator/workspace";
-            const price = collab.compensation ?? collab.agreedPrice;
+            const price = collab.compensation ?? collab.agreedPrice ?? collab.agreedAmount ?? 0;
 
-            // Restrained brand initial fallback
+            const statusNorm = String(collab.status || "").trim().toLowerCase();
+            const progressPct =
+              statusNorm === "completed"
+                ? 100
+                : statusNorm === "submitted"
+                  ? 75
+                  : statusNorm === "revision_requested"
+                    ? 55
+                    : 35;
+
             const brandInitial = brandName.charAt(0).toUpperCase() || "B";
             const coverImage =
               collab.coverImage ||
@@ -187,54 +194,39 @@ export default function CreatorRecentCollaborations({ collaborations = [] }) {
               <Link
                 key={targetId || idx}
                 href={workspaceHref}
-                className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border border-border-theme/60 bg-surface hover:bg-surface-muted/40 hover:border-pink-200/80 dark:hover:border-pink-500/30 transition-all duration-200"
+                className="group flex items-center justify-between gap-3 sm:gap-4 py-2 px-2 rounded-xl hover:bg-surface-muted/40 transition-colors"
               >
-                <div className="flex items-start gap-3 min-w-0 flex-1">
-                  {/* Campaign Cover Badge with graceful fallback */}
+                <div className="flex items-center gap-3 min-w-0 w-44 sm:w-52 shrink-0">
                   <WorkspaceCoverBadge
-                    title={collab.title || collab.campaign?.title || serviceTitle}
+                    title={serviceTitle}
                     coverImage={coverImage}
                     fallbackText={brandInitial}
                   />
-
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold border ${badge.color}`}
-                      >
-                        {badge.label}
-                      </span>
-                      {deliverables > 0 && (
-                        <span className="text-[10px] text-text-secondary font-sans font-medium">
-                          · {deliverables} deliverable{deliverables === 1 ? "" : "s"}
-                        </span>
-                      )}
-                    </div>
-                    <h4
-                      className="font-sans font-semibold text-xs sm:text-sm text-foreground line-clamp-2 break-words group-hover:text-secondary transition-colors leading-snug"
-                      title={collab.title || serviceTitle}
-                    >
-                      {collab.title || serviceTitle}
+                  <div className="min-w-0 flex-1">
+                    <h4 className="font-sans font-semibold text-xs sm:text-sm text-foreground truncate group-hover:text-secondary transition-colors">
+                      {brandName}
                     </h4>
-                    <div className="text-[11px] text-text-secondary font-sans flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words">
-                      <span className="font-medium text-foreground">{brandName}</span>
-                      {collab.platform && <span>· {formatCampaignPlatforms(collab.platform)}</span>}
-                      {collab.deadline && <span>· Due {formatDate(collab.deadline)}</span>}
-                    </div>
+                    <p className="text-[11px] text-text-secondary font-sans truncate">
+                      {serviceTitle}
+                    </p>
                   </div>
                 </div>
 
-                <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border-theme/40 pl-0 sm:pl-3">
-                  {price !== undefined && price !== null && (
-                    <span className="font-sans font-semibold text-xs sm:text-sm text-foreground tabular-nums">
-                      {formatCurrency(price, collab.currency || "INR")}
-                    </span>
-                  )}
-                  <span className="text-[11px] font-sans font-medium text-black dark:text-white inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform mt-0.5">
-                    <span>Open workspace</span>
-                    <ArrowRightIcon className="w-3 h-3" />
+                <div className="flex-1 hidden sm:flex items-center gap-3 min-w-0">
+                  <div className="h-2 flex-1 rounded-full bg-surface-muted overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-foreground transition-all duration-500"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-sans font-semibold text-foreground tabular-nums w-9 text-right">
+                    {progressPct}%
                   </span>
                 </div>
+
+                <span className="px-2.5 py-1 rounded-lg border border-border-theme bg-surface-muted/40 text-xs font-sans font-semibold text-foreground tabular-nums shrink-0">
+                  {formatCurrency(price, collab.currency || "INR")}
+                </span>
               </Link>
             );
           })}

@@ -76,19 +76,19 @@ const MOBILE_CARDS = [
 // =========================================================
 export default function ProtocolArchitecture() {
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-14 sm:py-16 md:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground pt-0 pb-14 sm:pb-16 md:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       {/* Background Soft Pink Glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[350px] w-[700px] rounded-full bg-secondary/[0.06] dark:bg-secondary/[0.03] blur-[130px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         {/* =========================================================
             DESKTOP HEADER (VISIBLE ON MD+)
         ========================================================= */}
-        <ScrollReveal direction="up" className="hidden md:block text-center max-w-3xl mx-auto mb-12 lg:mb-16">
+        <ScrollReveal direction="up" className="hidden md:block text-center max-w-none mx-auto mb-12 lg:mb-16">
           <span className="text-[11px] font-bold tracking-[0.25em] uppercase text-secondary block mb-3">
             HOW IT WORKS
           </span>
-          <h2 className="text-3xl md:text-4xl lg:text-[40px] font-serif font-medium tracking-tight text-foreground leading-[1.2]">
+          <h2 className="text-3xl md:text-4xl lg:text-[40px] font-serif font-medium tracking-tight text-foreground leading-[1.2] xl:whitespace-nowrap">
             Simple, transparent collaboration in four steps.
           </h2>
         </ScrollReveal>

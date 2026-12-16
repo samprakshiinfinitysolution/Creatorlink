@@ -210,7 +210,7 @@ export default function AdminReportsManager() {
       </div>
 
       {/* 3. Distribution Analytics: Categories & Status */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Category Breakdown */}
         <div className="p-6 sm:p-8 rounded-3xl bg-surface border border-border-theme shadow-xs space-y-5">
           <div className="flex items-center justify-between">
@@ -279,7 +279,7 @@ export default function AdminReportsManager() {
       </div>
 
       {/* 4. Top Performers Leaderboards */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Top Creators */}
         <div className="p-6 sm:p-8 rounded-3xl bg-surface border border-border-theme shadow-xs space-y-4">
           <div className="flex items-center gap-2">

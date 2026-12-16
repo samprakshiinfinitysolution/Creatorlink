@@ -103,13 +103,27 @@ function YouTubeIcon({ className = "w-4 h-4" }) {
 function PlatformIcon({ platform, className = "w-4 h-4" }) {
   const norm = typeof platform === "string" ? platform.toLowerCase() : "";
   if (norm.includes("youtube")) {
-    return <YouTubeIcon className={`${className} text-black dark:text-white`} />;
+    return <YouTubeIcon className={`${className} text-red-500`} />;
   }
   if (norm.includes("instagram")) {
-    return <InstagramIcon className={`${className} text-black dark:text-white`} />;
+    return <InstagramIcon className={`${className} text-pink-500`} />;
+  }
+  if (norm.includes("facebook")) {
+    return (
+      <svg className={`${className} text-blue-600 dark:text-blue-400`} viewBox="0 0 24 24" fill="currentColor">
+        <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.7V4.9c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3V11H7.5v3h2.6v8h3.4z" />
+      </svg>
+    );
+  }
+  if (norm.includes("tiktok")) {
+    return (
+      <svg className={`${className} text-cyan-500`} viewBox="0 0 24 24" fill="currentColor">
+        <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.78 1.52V6.74a4.85 4.85 0 01-1.01-.05z" />
+      </svg>
+    );
   }
   return (
-    <svg className={`${className} text-black dark:text-white`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+    <svg className={`${className} text-emerald-600 dark:text-emerald-400`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-.778.099-1.533.284-2.253" />
     </svg>
   );

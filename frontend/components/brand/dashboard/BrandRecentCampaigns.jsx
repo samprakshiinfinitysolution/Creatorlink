@@ -326,145 +326,118 @@ export default function BrandRecentCampaigns({ campaigns = [] }) {
           </div>
         </div>
       ) : (
-        <div className="overflow-x-auto custom-scrollbar -mx-4 px-4 sm:-mx-6 sm:px-6 min-h-[160px]">
-          <table className="w-full text-left text-xs border-collapse min-w-[960px]">
-            <thead>
-              <tr className="border-b border-border-theme bg-surface-muted/40 text-text-secondary uppercase tracking-wider text-[10px] font-semibold">
-                <th className="py-3.5 px-5 min-w-[220px]">Campaign</th>
-                <th className="py-3.5 px-4 min-w-[120px]">Platform</th>
-                <th className="py-3.5 px-4 min-w-[110px]">Category</th>
-                <th className="py-3.5 px-4 min-w-[100px]">Budget</th>
-                <th className="py-3.5 px-4 min-w-[90px]">Creators</th>
-                <th className="py-3.5 px-4 min-w-[110px]">Status</th>
-                <th className="py-3.5 px-4 min-w-[120px]">Deadline</th>
-                <th className="py-3.5 px-5 text-right min-w-[90px]">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-theme">
-              {safeCampaigns.map((c, idx) => {
-                const campaignId = c._id || c.id;
-                const badge = getStatusBadge(c.status);
-                const platformList = normalizeCampaignPlatforms(c.platform);
-                const reqCreators =
-                  typeof c.requiredCreators === "number"
+        <div className="overflow-x-auto custom-scrollbar">
+          <div className="min-w-[820px] divide-y divide-border-theme">
+          {safeCampaigns.map((c, idx) => {
+            const campaignId = c._id || c.id;
+            const badge = getStatusBadge(c.status);
+            const platformList = normalizeCampaignPlatforms(c.platform);
+            const reqCreators =
+              typeof c.requiredCreators === "number"
+                ? c.requiredCreators
+                : Array.isArray(c.requiredCreators)
+                  ? c.requiredCreators.length
+                  : c.requiredCreators !== undefined && c.requiredCreators !== null
                     ? c.requiredCreators
-                    : Array.isArray(c.requiredCreators)
-                      ? c.requiredCreators.length
-                      : c.requiredCreators !== undefined && c.requiredCreators !== null
-                        ? c.requiredCreators
-                        : "—";
+                    : "—";
+            const visiblePlatforms = platformList.slice(0, 2);
+            const extraPlatforms = platformList.length - visiblePlatforms.length;
 
-                return (
-                  <tr
-                    key={campaignId || idx}
-                    className="hover:bg-surface-muted/30 transition-colors"
-                  >
-                    {/* Campaign Info (Avatar + Title + Category Subtitle) */}
-                    <td className="py-4 px-5">
-                      <div className="flex items-center gap-3">
-                        <CampaignAvatar title={c.title} coverImage={c.coverImage || c.image || c.thumbnail} />
-                        <div className="min-w-0">
-                          <Link
-                            href="/brand/campaigns"
-                            className="font-semibold text-foreground text-[13px] font-sans hover:text-secondary transition-colors text-left line-clamp-2 break-words max-w-[360px] block"
-                            title={c.title}
+            const statusNorm = String(c.status || "").trim().toLowerCase();
+            const statusStyle =
+              statusNorm === "published" || statusNorm === "active"
+                ? { pill: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", dot: "bg-emerald-500" }
+                : statusNorm === "paused"
+                  ? { pill: "bg-amber-500/10 text-amber-600 dark:text-amber-400", dot: "bg-amber-500" }
+                  : statusNorm === "draft"
+                    ? { pill: "bg-sky-500/10 text-sky-600 dark:text-sky-400", dot: "bg-sky-500" }
+                    : { pill: "bg-slate-500/10 text-slate-600 dark:text-slate-400", dot: "bg-slate-500" };
+
+            return (
+              <div
+                key={campaignId || idx}
+                className="py-3.5 px-2 sm:px-3 grid grid-cols-12 items-center gap-4 hover:bg-surface-muted/30 rounded-xl transition-colors"
+              >
+                {/* Left (3 cols): Avatar + Title + Category Pill */}
+                <div className="col-span-3 flex items-center gap-3 min-w-0">
+                  <CampaignAvatar title={c.title} coverImage={c.coverImage || c.image || c.thumbnail} />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <Link
+                      href="/brand/campaigns"
+                      className="font-semibold text-foreground text-sm font-sans hover:text-secondary transition-colors truncate block"
+                      title={c.title}
+                    >
+                      {c.title}
+                    </Link>
+                    <span className="inline-block px-2 py-0.5 rounded-full bg-secondary/10 text-secondary text-[10px] font-medium truncate max-w-full">
+                      {c.category || "General"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Platforms (2 cols) */}
+                <div className="col-span-2 flex items-center gap-1.5">
+                  {visiblePlatforms.length > 0 ? (
+                    <>
+                      {visiblePlatforms.map((plat) => {
+                        const info = getPlatformBadge(plat);
+                        const PlatIcon = info.icon;
+                        return (
+                          <span
+                            key={plat}
+                            title={plat}
+                            className="w-7 h-7 rounded-full bg-surface-muted/80 border border-border-theme flex items-center justify-center shrink-0"
                           >
-                            {c.title}
-                          </Link>
-                          <span className="text-[11px] text-text-secondary line-clamp-1 break-words block max-w-[360px]">
-                            {c.category || "General"}
+                            <PlatIcon className={`w-3.5 h-3.5 ${info.iconColor || "text-text-secondary"}`} />
                           </span>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Platform */}
-                    <td className="py-4 px-4">
-                      <div className="flex flex-wrap items-center gap-1.5 max-w-[180px]">
-                        {platformList.length > 0 ? (
-                          platformList.map((plat) => {
-                            const info = getPlatformBadge(plat);
-                            const PlatIcon = info.icon;
-                            return (
-                              <span
-                                key={plat}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-muted/70 border border-border-theme text-[11px] font-medium text-foreground"
-                              >
-                                <PlatIcon
-                                  className={`w-3 h-3 shrink-0 ${info.iconColor || "text-text-secondary"}`}
-                                />
-                                <span>{info.label}</span>
-                              </span>
-                            );
-                          })
-                        ) : (
-                          <span className="text-xs text-text-secondary">General</span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Category */}
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <span className="inline-block px-2.5 py-1 rounded-lg text-[11px] font-medium bg-surface-muted border border-border-theme text-foreground">
-                        {c.category || "General"}
-                      </span>
-                    </td>
-
-                    {/* Budget */}
-                    <td className="py-4 px-4 font-semibold text-foreground whitespace-nowrap">
-                      {formatCurrency(c.budget, c.currency || "INR")}
-                    </td>
-
-                    {/* Creators */}
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 text-text-secondary font-medium">
-                        <UsersIcon className="w-3.5 h-3.5 text-text-secondary/70 shrink-0" />
-                        <span>{reqCreators}</span>
-                      </span>
-                    </td>
-
-                    {/* Status Column with Inline Dot + Text */}
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${badge.dotColor || "bg-slate-400"}`} />
-                        <span className={`text-xs font-medium font-sans ${badge.textColor || "text-foreground"}`}>
-                          {badge.label}
+                        );
+                      })}
+                      {extraPlatforms > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-surface-muted border border-border-theme text-[11px] font-semibold text-foreground shrink-0">
+                          +{extraPlatforms}
                         </span>
-                      </div>
-                    </td>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-[11px] text-text-secondary">—</span>
+                  )}
+                </div>
 
-                    {/* Deadline */}
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 text-text-secondary font-medium">
-                        <CalendarIcon className="w-3.5 h-3.5 text-text-secondary/70 shrink-0" />
-                        <span>{formatDate(c.deadline)}</span>
-                      </span>
-                    </td>
+                {/* Creators + Deadline (3 cols) */}
+                <div className="col-span-3 flex items-center gap-4 text-xs text-text-secondary">
+                  <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <UsersIcon className="w-3.5 h-3.5 text-text-secondary/70 shrink-0" />
+                    <span>{reqCreators} {reqCreators === 1 ? "creator" : "creators"}</span>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <CalendarIcon className="w-3.5 h-3.5 text-text-secondary/70 shrink-0" />
+                    <span>{formatDate(c.deadline)}</span>
+                  </div>
+                </div>
 
-                    {/* Actions */}
-                    <td className="py-4 px-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1">
-                        <Link
-                          href="/brand/campaigns"
-                          className="p-1.5 rounded-lg text-text-secondary hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer"
-                          title="View Campaign Details"
-                        >
-                          <EyeIcon className="w-4 h-4" />
-                        </Link>
-                        <Link
-                          href="/brand/campaigns"
-                          className="p-1.5 rounded-lg text-text-secondary hover:text-secondary hover:bg-secondary/10 transition-colors cursor-pointer"
-                          title="Edit Campaign"
-                        >
-                          <PencilIcon className="w-4 h-4" />
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                {/* Right (4 cols): Budget + Status + View Button */}
+                <div className="col-span-4 flex items-center justify-end gap-3 shrink-0">
+                  <span className="font-sans font-bold text-sm text-foreground tabular-nums">
+                    {formatCurrency(c.budget, c.currency)}
+                  </span>
+
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${statusStyle.pill}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
+                    {badge.label}
+                  </span>
+
+                  <Link
+                    href="/brand/campaigns"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border-theme bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground transition-colors shrink-0"
+                  >
+                    <span>View</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+          </div>
         </div>
       )}
 

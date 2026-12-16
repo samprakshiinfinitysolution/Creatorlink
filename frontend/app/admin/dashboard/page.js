@@ -274,106 +274,182 @@ export default function AdminDashboardPage() {
       {/* 3. Executive Telemetry KPI Grid (5 Cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5">
         {/* Metric 1: Total Users */}
-        <div className="p-5 sm:p-6 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-text-secondary">Total Community</span>
-            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500">
-              <UsersIcon className="w-5 h-5" />
-            </div>
+        <div className="p-5 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs flex flex-col justify-between space-y-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+            Total Community
+          </span>
+          <div className="flex items-baseline gap-2">
+            <h3 className="text-2xl sm:text-3xl font-bold text-foreground tabular-nums">
+              {loading ? "..." : (users.totalUsers ?? 0)}
+            </h3>
+            {Boolean(users.periodSignups) && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                +{users.periodSignups} new
+              </span>
+            )}
           </div>
-          <div>
-            <div className="flex items-baseline gap-2">
-              <h3 className="text-2xl sm:text-3xl font-bold text-foreground">
-                {loading ? "..." : (users.totalUsers ?? 0)}
-              </h3>
-              {Boolean(users.periodSignups) && (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  +{users.periodSignups} new
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-text-secondary mt-1">
-              <span className="font-semibold text-foreground">{users.totalCreators ?? 0}</span> Creators •{" "}
-              <span className="font-semibold text-foreground">{users.totalBrands ?? 0}</span> Brands
-            </p>
-          </div>
+          <svg viewBox="0 0 120 28" className="w-full h-7 text-indigo-500">
+            <defs>
+              <linearGradient id="adminUsersGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d="M2 24 C 25 22, 40 16, 60 18 C 80 20, 95 10, 118 4 L 118 28 L 2 28 Z" fill="url(#adminUsersGrad)" />
+            <path d="M2 24 C 25 22, 40 16, 60 18 C 80 20, 95 10, 118 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <p className="text-xs text-text-secondary">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-indigo-500 mr-1.5 align-middle" />
+            <span className="font-semibold text-foreground">{users.totalCreators ?? 0}</span> Creators •{" "}
+            <span className="font-semibold text-foreground">{users.totalBrands ?? 0}</span> Brands
+          </p>
         </div>
 
         {/* Metric 2: Live Campaigns */}
-        <div className="p-5 sm:p-6 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-text-secondary">Campaigns</span>
-            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-500">
-              <MegaphoneIcon className="w-5 h-5" />
+        <div className="p-5 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs flex flex-col justify-between space-y-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+            Campaigns
+          </span>
+          <h3 className="text-2xl sm:text-3xl font-bold text-foreground tabular-nums">
+            {loading ? "..." : (campaigns.totalCampaigns ?? 0)}
+          </h3>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-medium">
+              <span className="text-purple-600 dark:text-purple-400">{campaigns.activeCampaigns ?? 0} Active</span>
+              <span className="text-text-secondary">{campaigns.completedCampaigns ?? 0} Closed</span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden flex">
+              <div
+                className="h-full bg-purple-600 transition-all duration-500"
+                style={{
+                  width: `${
+                    (campaigns.totalCampaigns || 0) > 0
+                      ? Math.round(((campaigns.activeCampaigns ?? 0) / campaigns.totalCampaigns) * 100)
+                      : 0
+                  }%`,
+                }}
+              />
+              <div
+                className="h-full bg-slate-400/60 transition-all duration-500"
+                style={{
+                  width: `${
+                    (campaigns.totalCampaigns || 0) > 0
+                      ? Math.round(((campaigns.completedCampaigns ?? 0) / campaigns.totalCampaigns) * 100)
+                      : 0
+                  }%`,
+                }}
+              />
             </div>
           </div>
-          <div>
-            <h3 className="text-2xl sm:text-3xl font-bold text-foreground">
-              {loading ? "..." : (campaigns.totalCampaigns ?? 0)}
-            </h3>
-            <p className="text-xs text-text-secondary mt-1">
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">{campaigns.activeCampaigns ?? 0}</span> Active •{" "}
-              <span className="font-semibold text-foreground">{campaigns.completedCampaigns ?? 0}</span> Closed
-            </p>
-          </div>
+          <p className="text-xs text-text-secondary">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-purple-600 mr-1.5 align-middle" />
+            <span className="font-semibold text-foreground">{campaigns.activeCampaigns ?? 0}</span> Active •{" "}
+            <span className="font-semibold text-foreground">{campaigns.completedCampaigns ?? 0}</span> Closed
+          </p>
         </div>
 
         {/* Metric 3: Active Collaborations */}
-        <div className="p-5 sm:p-6 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-text-secondary">Workspaces</span>
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500">
-              <WorkspaceIcon className="w-5 h-5" />
+        <div className="p-5 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs flex flex-col justify-between space-y-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+            Workspaces
+          </span>
+          <h3 className="text-2xl sm:text-3xl font-bold text-foreground tabular-nums">
+            {loading ? "..." : (collaborations.activeWorkspaces ?? 0)}
+          </h3>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-medium">
+              <span className="text-emerald-600 dark:text-emerald-400">{collaborations.completedWorkspaces ?? 0} Completed</span>
+              {collaborations.overdueWorkspaces > 0 && (
+                <span className="text-rose-500">{collaborations.overdueWorkspaces} Overdue</span>
+              )}
+            </div>
+            <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden flex">
+              <div
+                className="h-full bg-emerald-500 transition-all duration-500"
+                style={{
+                  width: `${
+                    (collaborations.completedWorkspaces || 0) + (collaborations.overdueWorkspaces || 0) > 0
+                      ? Math.round(
+                          ((collaborations.completedWorkspaces ?? 0) /
+                            ((collaborations.completedWorkspaces ?? 0) + (collaborations.overdueWorkspaces ?? 0))) *
+                            100
+                        )
+                      : 100
+                  }%`,
+                }}
+              />
+              {collaborations.overdueWorkspaces > 0 && (
+                <div className="h-full bg-rose-400 flex-1 transition-all duration-500" />
+              )}
             </div>
           </div>
-          <div>
-            <h3 className="text-2xl sm:text-3xl font-bold text-foreground">
-              {loading ? "..." : (collaborations.activeWorkspaces ?? 0)}
-            </h3>
-            <p className="text-xs text-text-secondary mt-1">
-              <span className="font-semibold text-foreground">{collaborations.completedWorkspaces ?? 0}</span> Completed
-              {collaborations.overdueWorkspaces > 0 && (
-                <span className="text-red-500 font-semibold ml-1.5">• {collaborations.overdueWorkspaces} Overdue</span>
-              )}
-            </p>
-          </div>
+          <p className="text-xs text-text-secondary">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 align-middle" />
+            <span className="font-semibold text-foreground">{collaborations.completedWorkspaces ?? 0}</span> Completed
+            {collaborations.overdueWorkspaces > 0 && (
+              <span className="text-rose-500 font-semibold ml-1.5">• {collaborations.overdueWorkspaces} Overdue</span>
+            )}
+          </p>
         </div>
 
         {/* Metric 4: Platform Escrow GMV */}
-        <div className="p-5 sm:p-6 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-text-secondary">Collab Volume (GMV)</span>
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500">
-              <CurrencyRupeeIcon className="w-5 h-5" />
-            </div>
-          </div>
-          <div>
-            <h3 className="text-2xl sm:text-3xl font-bold text-foreground">
-              {loading ? "..." : `₹${Number(financials.grossVolume || 0).toLocaleString("en-IN")}`}
-            </h3>
-            <p className="text-xs text-text-secondary mt-1">
-              <span className="font-semibold text-foreground">{financials.totalPaidTransactions ?? 0}</span> Settled Orders
-            </p>
-          </div>
+        <div className="p-5 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs flex flex-col justify-between space-y-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+            Collab Volume (GMV)
+          </span>
+          <h3 className="text-2xl sm:text-3xl font-bold text-foreground tabular-nums">
+            {loading ? "..." : `₹${Number(financials.grossVolume || 0).toLocaleString("en-IN")}`}
+          </h3>
+          <svg viewBox="0 0 120 28" className="w-full h-7 text-emerald-500">
+            <defs>
+              <linearGradient id="adminGmvGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d="M2 24 C 24 22, 42 20, 62 16 C 82 12, 98 10, 118 4 L 118 28 L 2 28 Z" fill="url(#adminGmvGrad)" />
+            <path d="M2 24 C 24 22, 42 20, 62 16 C 82 12, 98 10, 118 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <p className="text-xs text-text-secondary">
+            <span className="text-emerald-500 font-bold mr-1">✓</span>
+            <span className="font-semibold text-foreground">{financials.totalPaidTransactions ?? 0}</span> Settled Orders
+          </p>
         </div>
 
         {/* Metric 5: Subscription Revenue & Health */}
-        <div className="p-5 sm:p-6 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wider text-text-secondary">SaaS Subscriptions</span>
-            <div className="p-2 rounded-xl bg-pink-500/10 text-pink-500">
-              <SparklesIcon className="w-5 h-5" />
-            </div>
-          </div>
+        <div className="p-5 rounded-2xl bg-surface border border-border-theme hover:border-secondary/30 transition-all shadow-xs flex flex-col justify-between space-y-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+            SaaS Subscriptions
+          </span>
           <div>
-            <h3 className="text-2xl sm:text-3xl font-bold text-foreground">
+            <h3 className="text-2xl sm:text-3xl font-bold text-foreground tabular-nums">
               {loading ? "..." : `₹${Number(financials.subscriptionRevenue || 0).toLocaleString("en-IN")}`}
             </h3>
-            <p className="text-xs text-text-secondary mt-1">
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">{subscriptions.activePaid ?? 0}</span> Paid •{" "}
-              <span className="font-semibold text-foreground">{subscriptions.activeTrials ?? 0}</span> Trials
-            </p>
+            <span className="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-pink-500/10 text-pink-600 dark:text-pink-400">
+              {subscriptions.activePaid ?? 0} Paid • {subscriptions.activeTrials ?? 0} Trials
+            </span>
           </div>
+          <div className="h-2 w-full rounded-full bg-pink-500/20 overflow-hidden">
+            <div
+              className="h-full bg-pink-500 rounded-full transition-all duration-500"
+              style={{
+                width: `${
+                  (subscriptions.activePaid || 0) + (subscriptions.activeTrials || 0) > 0
+                    ? Math.round(
+                        ((subscriptions.activePaid ?? 0) /
+                          ((subscriptions.activePaid ?? 0) + (subscriptions.activeTrials ?? 0))) *
+                          100
+                      )
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+          <p className="text-xs text-text-secondary">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-pink-500 mr-1.5 align-middle" />
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">{subscriptions.activePaid ?? 0}</span> Paid •{" "}
+            <span className="font-semibold text-foreground">{subscriptions.activeTrials ?? 0}</span> Trials
+          </p>
         </div>
       </div>
 

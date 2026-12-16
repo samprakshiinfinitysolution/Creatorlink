@@ -83,6 +83,7 @@ function CreatorMembershipGate({ children }) {
           (subData.status === "canceled" && periodEndMs !== null && periodEndMs > nowMs);
 
         if (!hasActiveAccess) {
+          setVerifiedPathname(null);
           router.replace("/creator/subscription/plans?membershipRequired=true");
           return;
         }
@@ -116,7 +117,11 @@ function CreatorMembershipGate({ children }) {
   }
 
   if (!isExempt && !verifiedPathname) {
-    return null;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
+        <div className="w-7 h-7 rounded-full border-2 border-secondary border-t-transparent animate-spin" />
+      </div>
+    );
   }
 
   return children;

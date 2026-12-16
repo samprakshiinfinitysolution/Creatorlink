@@ -6,16 +6,16 @@ import ScrollReveal from "@/components/theme/ScrollReveal";
 
 export default function HowItWorksFinalCTA() {
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground pt-4 sm:pt-6 lg:pt-8 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
 
       {/* Ambient soft glow background lighting */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[700px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.02] blur-[180px]" />
 
-      <div className="mx-auto max-w-[1240px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
 
         {/* Large Centered Pale-Rose CTA Card */}
         <ScrollReveal direction="scale" delay={80}>
-          <div className="bg-[#FCE7F3]/75 dark:bg-secondary/[0.14] border border-pink-200/80 dark:border-pink-500/20 rounded-[32px] sm:rounded-[44px] p-8 sm:p-14 lg:p-20 shadow-xs text-center max-w-[1160px] mx-auto">
+          <div className="bg-[#FCE7F3]/75 dark:bg-secondary/[0.14] border border-pink-200/80 dark:border-pink-500/20 rounded-[32px] sm:rounded-[44px] py-6 sm:py-10 lg:py-12 px-8 sm:px-14 lg:px-20 shadow-xs text-center max-w-none mx-auto">
 
             {/* Eyebrow */}
             <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-slate-700 dark:text-slate-300 block mb-5 font-sans text-center">
@@ -23,12 +23,12 @@ export default function HowItWorksFinalCTA() {
             </span>
 
             {/* Editorial Main Heading */}
-            <h2 className="text-3xl sm:text-5xl lg:text-[56px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.12] mb-6 text-center max-w-3xl mx-auto">
+            <h2 className="text-3xl sm:text-5xl lg:text-[56px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.12] mb-6 text-center max-w-none mx-auto">
               Ready to Create Something Great Together?
             </h2>
 
             {/* Description */}
-            <p className="text-sm sm:text-base text-slate-700 dark:text-text-secondary font-sans font-medium leading-relaxed mb-10 text-center max-w-xl mx-auto">
+            <p className="text-sm sm:text-base text-slate-700 dark:text-text-secondary font-sans font-medium leading-relaxed mb-10 text-center max-w-3xl mx-auto">
               Whether you&apos;re a brand looking for creative talent or a creator ready to work with exciting brands, CreatorLink is the place to start building meaningful connections.
             </p>
 

@@ -466,7 +466,7 @@ export default function AdminCampaignDetailModal({
                               </span>
                             </td>
                             <td className="px-3 py-2.5 text-text-secondary text-[10px]">
-                              {new Date(b.createdAt).toLocaleDateString()}
+                              {new Date(b.createdAt).toLocaleDateString("en-GB")}
                             </td>
                           </tr>
                         ))}

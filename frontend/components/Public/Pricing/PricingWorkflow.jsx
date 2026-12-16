@@ -15,24 +15,25 @@ export default function PricingWorkflow() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground py-6 sm:py-8 lg:py-10 px-2 sm:px-4 lg:px-6 border-b border-border-theme/60 transition-colors duration-300">
       {/* Background ambient lighting */}
       <div className="pointer-events-none absolute right-1/3 top-1/2 -translate-y-1/2 h-[500px] w-[500px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[180px]" />
 
-      <div className="mx-auto max-w-[1240px] relative z-10 text-center">
+      <div className="mx-auto w-full max-w-none relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start text-left">
         {/* =========================================================
-            1. INTRO: EYEBROW, HEADING & SUBTITLE
+            1. INTRO: EYEBROW, HEADING & SUBTITLE (LEFT)
         ========================================================= */}
+        <div className="lg:col-span-5">
         <ScrollReveal direction="up" delay={0}>
-          <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3 text-center">
+          <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3 text-left">
             COLLABORATION WORKFLOW
           </span>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-tight mb-4 text-center max-w-2xl mx-auto">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-tight mb-4 text-left max-w-2xl">
             Everything You Need to Manage Creator Collaborations.
           </h2>
 
-          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed text-center max-w-xl mx-auto mb-8 sm:mb-10">
+          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed text-left max-w-xl mb-8 sm:mb-10">
             From discovering creators to managing campaign activities, CreatorLink helps brands organize their collaboration journey.
           </p>
         </ScrollReveal>
@@ -41,7 +42,7 @@ export default function PricingWorkflow() {
             2. INTERACTIVE TABS ROW
         ========================================================= */}
         <ScrollReveal direction="up" delay={80}>
-          <div className="flex items-center justify-center gap-2 sm:gap-3 overflow-x-auto py-2 px-1 mb-10 sm:mb-12 no-scrollbar">
+          <div className="flex items-center justify-start gap-2 sm:gap-3 overflow-x-auto pt-2 pb-3 px-1 mb-6 sm:mb-8 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-200/80 dark:[&::-webkit-scrollbar-track]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-400 dark:[&::-webkit-scrollbar-thumb]:bg-white/30">
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -61,10 +62,12 @@ export default function PricingWorkflow() {
             })}
           </div>
         </ScrollReveal>
+        </div>
 
         {/* =========================================================
-            3. DASHBOARD / WORKFLOW MOCKUP CONTAINER
+            3. DASHBOARD / WORKFLOW MOCKUP CONTAINER (RIGHT)
         ========================================================= */}
+        <div className="lg:col-span-7">
         <ScrollReveal direction="scale" delay={120}>
           <div className="bg-white dark:bg-surface border border-slate-200/90 dark:border-white/10 rounded-[24px] sm:rounded-[32px] overflow-hidden shadow-xl max-w-[1020px] mx-auto text-left transition-all duration-300">
             {/* Browser Header Bar */}
@@ -286,6 +289,7 @@ export default function PricingWorkflow() {
             </div>
           </div>
         </ScrollReveal>
+        </div>
       </div>
     </section>
   );

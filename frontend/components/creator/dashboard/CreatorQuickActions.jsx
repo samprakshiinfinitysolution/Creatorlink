@@ -181,112 +181,79 @@ export default function CreatorQuickActions({ metrics, actions: customActions })
   return (
     <div className="space-y-6">
       {/* 1. Production Pipeline Strip */}
-      <div className="bg-surface border border-border-theme rounded-3xl p-5 sm:p-6 lg:p-7 shadow-xs space-y-4">
+      <div className="bg-surface border border-border-theme rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 className="font-serif font-semibold text-lg sm:text-xl text-foreground">
-              Production Workflow Pipeline
-            </h3>
-            <p className="text-xs text-text-secondary font-sans mt-0.5">
-              Live progression of your active brand partnerships across production stages
-            </p>
-          </div>
+          <h3 className="font-serif font-semibold text-lg sm:text-xl text-foreground">
+            Production Workflow Pipeline
+          </h3>
           <Link
             href="/creator/workspace"
-            className="inline-flex items-center gap-1 text-xs font-sans font-semibold text-black dark:text-white hover:underline self-start sm:self-auto"
+            className="inline-flex items-center gap-1 text-xs font-sans font-semibold text-foreground hover:underline self-start sm:self-auto"
           >
-            <span>Open Workspace</span>
+            <span>View Full Board</span>
             <ArrowRightIcon className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        {/* Pipeline Stages */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4 pt-1 items-stretch">
+        {/* Connected 5-Stage Horizontal Stepper */}
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-2">
           {pipelineStages.map((stage, idx) => {
-            const style = getStageStyle(stage.id, stage.count);
-            const isLastOdd = idx === 4; // 5th card on 2-col mobile layout
+            const isHighlighted = stage.id === "submitted" && stage.count > 0;
+            const badgeColor =
+              stage.id === "proposals"
+                ? "bg-purple-500 text-white"
+                : stage.id === "in-progress"
+                  ? "bg-surface-muted text-text-secondary border border-border-theme"
+                  : stage.id === "submitted"
+                    ? "bg-pink-500 text-white"
+                    : stage.id === "revisions"
+                      ? "bg-amber-400 text-white"
+                      : "bg-emerald-500 text-white";
+
+            const subText =
+              stage.count === 0
+                ? stage.id === "revisions"
+                  ? "All approved"
+                  : "No active tasks"
+                : stage.id === "completed"
+                  ? `${stage.count} completed`
+                  : `${stage.count} active`;
+
             return (
-              <Link
-                key={stage.id}
-                href={stage.href}
-                className={`p-3.5 sm:p-4 rounded-2xl border ${style.border} ${style.bg} hover:border-pink-200/90 dark:hover:border-pink-500/30 hover:shadow-xs transition-all duration-200 flex flex-col justify-between h-full min-h-[116px] sm:min-h-[124px] group ${
-                  isLastOdd ? "col-span-2 sm:col-span-1" : ""
-                }`}
-              >
-                {/* Top: Stage Index & Status Pill */}
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[10px] sm:text-[11px] font-sans font-semibold text-text-secondary/70 tracking-wider uppercase">
-                    Stage 0{idx + 1}
+              <React.Fragment key={stage.id}>
+                <Link
+                  href={stage.href}
+                  className={`flex-1 p-3.5 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-1.5 group ${
+                    isHighlighted
+                      ? "border-pink-400/70 bg-pink-50/40 dark:bg-pink-500/5 shadow-2xs"
+                      : "border-border-theme bg-surface hover:border-pink-200/90 dark:hover:border-pink-500/30"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-sans font-semibold text-foreground truncate group-hover:text-secondary transition-colors">
+                      {stage.label}
+                    </span>
+                    <span
+                      className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums ${badgeColor}`}
+                    >
+                      {stage.count}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-text-secondary font-sans truncate">
+                    {subText}
                   </span>
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold border ${style.pill}`}
-                  >
-                    {style.pillText}
+                </Link>
+                {idx < pipelineStages.length - 1 && (
+                  <span className="hidden xl:flex items-center justify-center text-text-secondary/40 text-xs shrink-0 px-0.5">
+                    ›
                   </span>
-                </div>
-
-                {/* Middle: Prominent Count */}
-                <div className="my-auto py-1">
-                  <span
-                    className={`font-sans font-bold text-2xl sm:text-3xl ${style.countColor} block tracking-tight group-hover:text-secondary transition-colors`}
-                  >
-                    {stage.count}
-                  </span>
-                </div>
-
-                {/* Bottom: Stage Label */}
-                <div className="pt-2 border-t border-border-theme/40">
-                  <span
-                    className="text-xs sm:text-sm font-sans font-medium text-foreground block break-words line-clamp-1 group-hover:text-secondary transition-colors"
-                    title={stage.label}
-                  >
-                    {stage.label}
-                  </span>
-                </div>
-              </Link>
+                )}
+              </React.Fragment>
             );
           })}
         </div>
       </div>
 
-      {/* 2. Quick Action Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">
-        {actions.map((act) => {
-          const Icon = act.icon || CompassIcon;
-          return (
-            <Link
-              key={act.title}
-              href={act.href}
-              className="bg-surface border border-border-theme hover:border-pink-200/90 dark:hover:border-pink-500/30 rounded-3xl p-5 sm:p-6 shadow-xs hover:shadow-sm transition-all duration-200 flex flex-col justify-between h-full group"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-4">
-                  <div className={`p-2.5 sm:p-3 rounded-2xl shrink-0 ${act.iconBg || "bg-secondary/10 text-secondary"}`}>
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  {act.badge && (
-                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-sans font-semibold uppercase tracking-wider bg-surface-muted text-text-secondary border border-border-theme">
-                      {act.badge}
-                    </span>
-                  )}
-                </div>
-
-                <h4 className="font-sans font-semibold text-base sm:text-lg text-foreground block tracking-tight group-hover:text-secondary transition-colors">
-                  {act.title}
-                </h4>
-                <p className="text-xs text-text-secondary font-sans mt-1.5 leading-relaxed line-clamp-2">
-                  {act.description}
-                </p>
-              </div>
-
-              <div className="pt-4 mt-2 flex items-center justify-between text-xs font-sans font-semibold text-black dark:text-white border-t border-border-theme/40 group-hover:translate-x-0.5 transition-transform">
-                <span>Access Tool</span>
-                <ArrowRightIcon className="w-3.5 h-3.5" />
-              </div>
-            </Link>
-          );
-        })}
-      </div>
     </div>
   );
 }

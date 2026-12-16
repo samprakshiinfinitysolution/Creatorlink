@@ -91,6 +91,7 @@ const DISCOVERY_CATEGORIES = [
 export default function InteractiveJourney() {
   const [activeStageIndex, setActiveStageIndex] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // Handle stage change with smooth content transition
   const changeStage = (newIndex) => {
@@ -115,11 +116,11 @@ export default function InteractiveJourney() {
   const currentStage = STAGES[activeStageIndex];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-16 sm:py-24 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground pt-10 sm:pt-10 lg:pt-10 pb-10 sm:pb-10 lg:pb-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       {/* Background Soft Glow */}
       <div className="pointer-events-none absolute right-1/4 top-1/3 -translate-y-1/2 h-[450px] w-[450px] rounded-full bg-secondary/[0.04] blur-[150px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
 
           {/* =========================================================
@@ -138,54 +139,68 @@ export default function InteractiveJourney() {
               Turn your marketing ideas into creator collaborations through a clear, simple journey. Discover creators, share your campaign requirements, connect with the right people and manage the work together.
             </p>
 
-            {/* 7 Vertical Stage Navigation Items */}
-            <div className="space-y-1.5 mb-6">
-              {STAGES.map((stage, index) => {
-                const isActive = activeStageIndex === index;
-                return (
-                  <button
-                    key={stage.id}
-                    type="button"
-                    onClick={() => handleManualStageClick(index)}
-                    className={`w-full text-left flex items-center justify-between py-2 sm:py-2.5 px-3 rounded-xl min-h-[48px] sm:min-h-[52px] transition-all duration-300 cursor-pointer ${isActive
-                        ? "bg-surface border border-secondary/40 shadow-sm text-foreground"
-                        : "text-text-secondary hover:text-foreground hover:bg-surface/50 border border-transparent"
-                      }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      {/* Circular Stage Number */}
-                      <div
-                        className={`w-7 h-7 rounded-full text-xs font-bold font-sans flex items-center justify-center transition-all duration-300 ${isActive
-                            ? "bg-secondary text-white shadow-xs"
-                            : "bg-surface-muted text-text-secondary border border-border-theme"
+            {/* 7-Stage Dropdown Navigation */}
+            <div className="relative mb-6">
+              <button
+                type="button"
+                onClick={() => setIsDropdownOpen((prev) => !prev)}
+                className="w-full text-left flex items-center justify-between py-2.5 px-3.5 rounded-xl min-h-[52px] bg-surface border border-secondary/40 shadow-sm text-foreground transition-all duration-300 cursor-pointer hover:border-secondary"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-full text-xs font-bold font-sans flex items-center justify-center bg-secondary text-white shadow-xs">
+                    {currentStage.id}
+                  </div>
+                  <span className="text-sm font-sans font-bold text-foreground">
+                    {currentStage.label}
+                  </span>
+                </div>
+                <svg
+                  className={`w-4 h-4 text-secondary transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {isDropdownOpen && (
+                <div className="mt-2 rounded-2xl bg-surface border border-border-theme shadow-xl p-1.5 space-y-1">
+                  {STAGES.map((stage, index) => {
+                    const isActive = activeStageIndex === index;
+                    return (
+                      <button
+                        key={stage.id}
+                        type="button"
+                        onClick={() => {
+                          handleManualStageClick(index);
+                          setIsDropdownOpen(false);
+                        }}
+                        className={`w-full text-left flex items-center justify-between py-2 px-3 rounded-xl transition-all duration-200 cursor-pointer ${isActive
+                          ? "bg-secondary/10 text-foreground"
+                          : "text-text-secondary hover:text-foreground hover:bg-surface-muted"
                           }`}
                       >
-                        {stage.id}
-                      </div>
-
-                      {/* Stage Label */}
-                      <span
-                        className={`text-sm font-sans transition-colors ${isActive
-                            ? "font-bold text-foreground"
-                            : "font-medium text-text-secondary"
-                          }`}
-                      >
-                        {stage.label}
-                      </span>
-                    </div>
-
-                    {/* Right Arrow on active/hovered */}
-                    <span
-                      className={`text-xs font-semibold transition-all duration-300 ${isActive
-                          ? "text-secondary translate-x-1 opacity-100"
-                          : "text-text-secondary/30 opacity-0 group-hover:opacity-100"
-                        }`}
-                    >
-                      →
-                    </span>
-                  </button>
-                );
-              })}
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`w-7 h-7 rounded-full text-xs font-bold font-sans flex items-center justify-center transition-all duration-200 ${isActive
+                              ? "bg-secondary text-white shadow-xs"
+                              : "bg-surface-muted text-text-secondary border border-border-theme"
+                              }`}
+                          >
+                            {stage.id}
+                          </div>
+                          <span className={`text-sm font-sans ${isActive ? "font-bold text-foreground" : "font-medium"}`}>
+                            {stage.label}
+                          </span>
+                        </div>
+                        {isActive && <span className="text-xs font-semibold text-secondary">→</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Step Progression Control Button */}
@@ -226,8 +241,8 @@ export default function InteractiveJourney() {
               {/* DYNAMIC STAGE CONTENT WITH FADE-SLIDE TRANSITION */}
               <div
                 className={`pt-6 transition-all duration-300 ${isTransitioning
-                    ? "opacity-0 translate-y-2"
-                    : "opacity-100 translate-y-0"
+                  ? "opacity-0 translate-y-2"
+                  : "opacity-100 translate-y-0"
                   }`}
               >
                 {/* STAGE 01: Create Your Brief */}

@@ -12,31 +12,31 @@ export default function CreatorCollaboration() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#18181B] text-white py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-[#18181B] text-white pt-4 sm:pt-5 lg:pt-6 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       
       {/* Background ambient glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[500px] rounded-full bg-secondary/[0.04] blur-[170px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         
         {/* =========================================================
             1. TOP CONTENT: CENTERED INTRO
         ========================================================= */}
-        <ScrollReveal direction="up" delay={0} className="text-center max-w-2xl mx-auto mb-10 sm:mb-14">
+        <ScrollReveal direction="up" delay={0} className="text-center max-w-none mx-auto mb-10 sm:mb-14">
           <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
             04 / CONNECT WITH BRANDS
           </span>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-white leading-[1.15] mb-4">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-white leading-[1.15] mb-4 xl:whitespace-nowrap">
             Turn Your Profile Into New Connections.
           </h2>
-          <p className="text-sm sm:text-base text-zinc-400 font-sans leading-relaxed">
+          <p className="text-sm sm:text-base text-zinc-400 font-sans leading-relaxed max-w-4xl mx-auto">
             When a brand finds your work or invites you to a campaign, you can explore the opportunity and discuss the details. Share your ideas, ask questions and understand what the brand is looking for.
           </p>
         </ScrollReveal>
 
         {/* 4 Feature Points */}
         <ScrollReveal direction="up" delay={60} className="mb-12 sm:mb-16">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 max-w-none mx-auto">
             {connectionFeatures.map((feature, idx) => (
               <div
                 key={idx}

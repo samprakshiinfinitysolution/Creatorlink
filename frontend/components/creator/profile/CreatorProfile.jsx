@@ -3219,7 +3219,7 @@ export default function CreatorProfile() {
                   </div>
 
                   {/* Two-Column Platform Cards */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-stretch">
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6 items-stretch">
                     {/* ========================================== */}
                     {/* INSTAGRAM CARD */}
                     {/* ========================================== */}
@@ -3372,7 +3372,7 @@ export default function CreatorProfile() {
 
                             {/* 3-Column Metrics Row */}
                             <div className="grid grid-cols-3 divide-x divide-gray-200 dark:divide-border-theme py-1">
-                              <div className="flex items-center gap-2.5 pr-2">
+                              <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-2.5 pr-1 sm:pr-2">
                                 <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -3387,7 +3387,7 @@ export default function CreatorProfile() {
                                   </div>
                                 </div>
                               </div>
-                              <div className="flex items-center gap-2.5 px-3">
+                              <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-2.5 px-1 sm:px-3">
                                 <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -3402,7 +3402,7 @@ export default function CreatorProfile() {
                                   </div>
                                 </div>
                               </div>
-                              <div className="flex items-center gap-2.5 pl-3">
+                              <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-2.5 pl-1 sm:pl-3">
                                 <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -3737,8 +3737,8 @@ export default function CreatorProfile() {
                                     const isPageDisconnecting = disconnectingFbPageId === page.pageId;
                                     return (
                                       <div key={page.pageId} className="p-3.5 rounded-xl border border-border-theme bg-surface space-y-2">
-                                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                                        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-3">
+                                          <div className="flex items-start gap-3 min-w-[180px] flex-1">
                                             <SocialAvatar
                                               url={page.profilePictureUrl}
                                               alt={page.pageName || "Facebook Page"}
@@ -4104,7 +4104,7 @@ export default function CreatorProfile() {
 
                                   {/* Channel Metrics */}
                                   <div className="grid grid-cols-3 divide-x divide-gray-200 dark:divide-border-theme py-1">
-                                    <div className="flex items-center gap-2.5 pr-2">
+                                    <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-2.5 pr-1 sm:pr-2">
                                       <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
                                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                                           <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -4117,7 +4117,7 @@ export default function CreatorProfile() {
                                         <p className="text-[11px] text-text-secondary">Subscribers</p>
                                       </div>
                                     </div>
-                                    <div className="flex items-center gap-2.5 px-3">
+                                    <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-2.5 px-1 sm:px-3">
                                       <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
                                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                                           <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
@@ -4131,7 +4131,7 @@ export default function CreatorProfile() {
                                         <p className="text-[11px] text-text-secondary">Videos</p>
                                       </div>
                                     </div>
-                                    <div className="flex items-center gap-2.5 pl-3">
+                                    <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-2.5 pl-1 sm:pl-3">
                                       <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-surface-muted text-gray-900 dark:text-foreground flex items-center justify-center shrink-0">
                                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                                           <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -4179,7 +4179,7 @@ export default function CreatorProfile() {
                                                   <span>{formatSocialMetricCount(vid.viewCount)} views</span>
                                                 )}
                                                 {vid.publishedAt && (
-                                                  <span>{new Date(vid.publishedAt).toLocaleDateString()}</span>
+                                                  <span>{new Date(vid.publishedAt).toLocaleDateString("en-GB")}</span>
                                                 )}
                                               </div>
                                             </div>
@@ -4599,7 +4599,7 @@ export default function CreatorProfile() {
               </div>
 
               {/* TWO-COLUMN GRID: Cards 2 & 3 */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start font-sans">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6 items-start font-sans">
 
                 {/* CARD 2: Identity & Demographics */}
                 <div className="bg-white dark:bg-[#131318] border border-slate-200/90 dark:border-[#22222e] rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-xs space-y-5">

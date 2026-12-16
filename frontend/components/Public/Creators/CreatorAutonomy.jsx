@@ -14,12 +14,12 @@ export default function CreatorAutonomy() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-background text-foreground pt-4 sm:pt-5 lg:pt-6 pb-6 sm:pb-8 lg:pb-10 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       
       {/* Background ambient blur */}
       <div className="pointer-events-none absolute right-10 bottom-10 h-[450px] w-[450px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.02] blur-[160px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
           

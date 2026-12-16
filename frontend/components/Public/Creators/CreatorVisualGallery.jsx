@@ -100,12 +100,12 @@ export default function CreatorVisualGallery() {
   ]);
 
   return (
-    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground pt-4 sm:pt-5 lg:pt-6 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Background ambient lighting */}
       <div className="pointer-events-none absolute right-1/4 top-1/3 h-[500px] w-[500px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[180px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
         
         {/* =========================================================
             1. TOP CONTENT: CENTERED INTRO
@@ -119,16 +119,16 @@ export default function CreatorVisualGallery() {
             Every Creator Has a Different Story.
           </h2>
 
-          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed max-w-2xl mx-auto mb-6">
-            From fashion and beauty to food, travel, lifestyle and technology, creativity comes in many forms. Showcase what makes your content unique and let your work inspire new opportunities.
+          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed max-w-4xl mx-auto mb-6">
+            Showcase what makes your content unique across niches and let your work inspire new brand opportunities.
           </p>
 
           {/* Category Badges */}
-          <div className="flex flex-wrap items-center justify-center gap-2 max-w-2xl mx-auto">
+          <div className="flex flex-wrap lg:flex-nowrap items-center justify-center gap-2 max-w-none mx-auto">
             {categories.map((cat, idx) => (
               <span
                 key={idx}
-                className="bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-foreground text-xs font-sans font-medium px-3.5 py-1.5 rounded-full shadow-2xs"
+                className="bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-foreground text-xs font-sans font-medium px-3.5 py-1.5 rounded-full shadow-2xs whitespace-nowrap"
               >
                 {cat}
               </span>

@@ -66,25 +66,25 @@ export default function PricingFAQ() {
       {/* Background ambient lighting */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[700px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[180px]" />
 
-      <div className="mx-auto max-w-[1240px] relative z-10 text-center">
+      <div className="mx-auto max-w-none relative z-10 text-center">
         {/* Header */}
         <ScrollReveal direction="up" delay={0}>
           <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3 text-center">
             FREQUENTLY ASKED QUESTIONS
           </span>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-tight mb-4 text-center max-w-2xl mx-auto">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-tight mb-4 text-center max-w-5xl mx-auto">
             Everything You Need to Know About Pricing.
           </h2>
 
-          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed text-center max-w-xl mx-auto mb-10 sm:mb-14">
+          <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed text-center max-w-5xl mx-auto mb-10 sm:mb-14">
             Clear answers to common questions about plans, trials, and platform access.
           </p>
         </ScrollReveal>
 
         {/* FAQ Accordion List */}
         <ScrollReveal direction="up" delay={80}>
-          <div className="max-w-[780px] mx-auto text-left space-y-3.5 sm:space-y-4">
+          <div className="max-w-5xl mx-auto text-left space-y-3.5 sm:space-y-4">
             {faqData.map((item, idx) => {
               const isOpen = activeFaq === idx;
 

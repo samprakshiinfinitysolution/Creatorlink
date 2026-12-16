@@ -62,7 +62,7 @@ export default function CreatorsHero() {
       {/* Ambient background blur */}
       <div className="pointer-events-none absolute left-1/4 top-1/3 -translate-x-1/2 -translate-y-1/2 h-[450px] w-[450px] rounded-full bg-secondary/[0.05] dark:bg-secondary/[0.03] blur-[140px]" />
 
-      <div className="mx-auto max-w-[1440px] relative z-10">
+      <div className="mx-auto max-w-none relative z-10">
 
         {/* =========================================================
             1. TOP EDITORIAL BAR

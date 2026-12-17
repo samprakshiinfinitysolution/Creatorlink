@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import axiosInstance from "@/lib/axios";
@@ -221,6 +223,35 @@ export default function CreatorShowcase() {
       ===================================================== */}
 
       {/* =====================================================
+          SECTION HEADLINE & CTAS
+      ===================================================== */}
+      <ScrollReveal direction="up" delay={100} className="relative z-20 text-center max-w-4xl mx-auto px-4 mb-6 sm:mb-8">
+        <h2 className="font-serif font-semibold text-3xl sm:text-5xl lg:text-[54px] leading-[1.08] tracking-tight text-slate-950 dark:text-white">
+          Where Brands &amp;{" "}
+          <span className="italic bg-gradient-to-r from-[#ff4f87] to-[#8b5cf6] bg-clip-text text-transparent pr-1">
+            Creators
+          </span>
+          <br />
+          Build Powerful Collaborations.
+        </h2>
+
+        <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/creators"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold bg-[#0f172a] text-white dark:bg-white dark:text-[#111111] shadow-md hover:opacity-90 transition-opacity"
+          >
+            Find Creators <span aria-hidden="true">→</span>
+          </Link>
+          <Link
+            href="/campaigns"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold bg-white dark:bg-white/10 text-slate-900 dark:text-white border border-black/10 dark:border-white/15 shadow-xs hover:bg-slate-50 dark:hover:bg-white/15 transition-colors"
+          >
+            Explore Opportunities
+          </Link>
+        </div>
+      </ScrollReveal>
+
+      {/* =====================================================
           DESKTOP SHOWCASE
           1024px+
       ===================================================== */}
@@ -231,10 +262,10 @@ export default function CreatorShowcase() {
         className="
           relative
           mx-auto
-          h-[320px] min-[480px]:h-[400px] sm:h-[500px] md:h-[600px] lg:h-[720px] w-full max-w-[1500px] overflow-hidden
+          h-[240px] min-[390px]:h-[260px] min-[480px]:h-[310px] sm:h-[390px] md:h-[460px] lg:h-[560px] xl:h-[630px] w-full max-w-[1400px] overflow-hidden
         "
       >
-        <div className="relative mx-auto h-[720px] w-[1200px] origin-top-left scale-[0.31] min-[390px]:scale-[0.33] min-[480px]:scale-[0.42] sm:scale-[0.55] md:scale-[0.68] lg:w-full lg:scale-100">
+        <div className="relative left-1/2 -translate-x-1/2 h-[720px] w-[1200px] origin-top scale-[0.28] min-[390px]:scale-[0.31] min-[480px]:scale-[0.38] sm:scale-[0.50] md:scale-[0.60] lg:scale-[0.76] xl:scale-[0.88]">
         {/* ================= PINK DASHED LINE ================= */}
 
         <svg

@@ -447,11 +447,11 @@ export default function CreatorPlansCheckout() {
           </div>
 
           {/* Header Title */}
-          <div className="text-center max-w-2xl mx-auto space-y-3">
+          <div className="text-center max-w-4xl mx-auto space-y-3">
             <span className="font-bold text-[10px] tracking-wider uppercase text-secondary">
               CREATOR MEMBERSHIP PLANS
             </span>
-            <h1 className="font-serif font-semibold text-3xl sm:text-4xl text-foreground tracking-wide">
+            <h1 className="font-serif font-semibold text-2xl sm:text-3xl lg:text-4xl text-foreground tracking-wide lg:whitespace-nowrap">
               Unlock Campaign Pitching & Applications
             </h1>
             <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">

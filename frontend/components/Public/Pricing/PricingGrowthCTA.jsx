@@ -12,7 +12,7 @@ export default function PricingGrowthCTA() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground pt-4 sm:pt-6 lg:pt-8 pb-16 sm:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-10 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-4 sm:pt-6 lg:pt-8 pb-16 sm:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-10 transition-colors duration-300">
       {/* Background ambient lighting */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[450px] w-[700px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.02] blur-[180px]" />
 

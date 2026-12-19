@@ -28,7 +28,7 @@ export default function HowItWorksGrow() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#FAF4F5] dark:bg-background/95 text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Ambient soft glow background lighting */}
       <div className="pointer-events-none absolute left-1/3 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.035] dark:bg-secondary/[0.015] blur-[170px]" />

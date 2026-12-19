@@ -7,7 +7,7 @@ import ScrollReveal from "@/components/theme/ScrollReveal";
 
 export default function BrandsHero() {
   return (
-    <section className="relative overflow-hidden bg-background text-foreground pt-20 pb-8 sm:pt-28 sm:pb-12 lg:pt-36 lg:pb-14 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-20 pb-8 sm:pt-28 sm:pb-12 lg:pt-36 lg:pb-14 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       {/* CSS Keyframes for Hero Animations */}
       <style jsx global>{`
         @keyframes floatCard1 {

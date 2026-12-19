@@ -14,7 +14,7 @@ export default function CreatorAutonomy() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground pt-4 sm:pt-5 lg:pt-6 pb-6 sm:pb-8 lg:pb-10 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-4 sm:pt-5 lg:pt-6 pb-6 sm:pb-8 lg:pb-10 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       
       {/* Background ambient blur */}
       <div className="pointer-events-none absolute right-10 bottom-10 h-[450px] w-[450px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.02] blur-[160px]" />

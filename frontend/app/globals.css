@@ -79,6 +79,68 @@
   font-family: var(--font-playfair), Georgia, serif;
 }
 
+:root {
+  --nav-backdrop: transparent;
+}
+
+body {
+  transition: background-color 0.7s ease, color 0.7s ease;
+}
+
+html:has(body.scroll-theme-light) {
+  background-color: #FFF5F8 !important;
+  transition: background-color 0.7s ease;
+}
+
+html:has(body.scroll-theme-dark) {
+  background-color: #181922 !important;
+  transition: background-color 0.7s ease;
+}
+
+body.scroll-theme-light {
+  background-color: #FFF5F8 !important;
+  color: #111111 !important;
+  --nav-backdrop: transparent;
+}
+
+body.scroll-theme-dark {
+  background-color: #181922 !important;
+  color: #ffffff !important;
+  --nav-backdrop: #181922;
+}
+
+body.scroll-theme-dark header nav {
+  background: linear-gradient(135deg, rgba(255, 79, 135, 0.15) 0%, rgba(24, 25, 34, 0.96) 45%, rgba(139, 92, 246, 0.15) 100%) !important;
+  border-color: rgba(255, 79, 135, 0.28) !important;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 26px rgba(255, 79, 135, 0.16) !important;
+}
+
+body.scroll-theme-dark header nav a,
+body.scroll-theme-dark header nav button {
+  color: #ffffff !important;
+}
+
+body.scroll-theme-dark header nav a:hover,
+body.scroll-theme-dark header nav button:hover {
+  color: #ff4f87 !important;
+}
+
+body.scroll-theme-dark header nav a[href="/login"] {
+  background-color: #ffffff !important;
+  color: #08090d !important;
+}
+
+body.scroll-theme-dark header nav a[href="/login"]:hover {
+  background-color: #fff0f4 !important;
+  color: #08090d !important;
+}
+
+body.scroll-theme-dark header nav button[aria-label*="Switch"] {
+  background-color: #16161f !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #fcd34d !important;
+}
+
 .font-sans {
   font-family: var(--font-jakarta), sans-serif;
 }
@@ -242,6 +304,7 @@ body {
 }
 
 @media (max-width: 1023px) {
+
   body.brand-sidebar-collapsed .lg\:ml-64,
   body.creator-sidebar-collapsed .lg\:ml-64 {
     margin-left: 0 !important;
@@ -289,6 +352,7 @@ body {
 
 /* Accessibility: respect user prefers-reduced-motion settings */
 @media (prefers-reduced-motion: reduce) {
+
   .reveal-fade-up,
   .reveal-fade-left,
   .reveal-fade-right,
@@ -302,6 +366,7 @@ body {
 
 /* Fallback for environments with JavaScript disabled */
 @media (scripting: none) {
+
   .reveal-fade-up,
   .reveal-fade-left,
   .reveal-fade-right,

@@ -6,7 +6,7 @@ import ScrollReveal from '@/components/theme/ScrollReveal';
 
 export default function AboutSharedVision() {
   return (
-    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 bg-[#181716] dark:bg-background text-white overflow-hidden border-t border-white/10">
+    <section data-theme="dark" className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 bg-transparent text-white overflow-hidden border-t border-white/10">
       {/* Background Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] sm:w-[650px] lg:w-[900px] h-[400px] sm:h-[650px] lg:h-[900px] bg-secondary/10 blur-[160px] rounded-full pointer-events-none" />
 

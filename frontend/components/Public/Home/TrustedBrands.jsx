@@ -28,7 +28,7 @@ const MOBILE_BRANDS = [
 // =========================================================
 export default function TrustedBrands() {
   return (
-    <section className="relative overflow-hidden bg-background text-foreground border-b border-border-theme/60 pt-6 md:pt-8 pb-8 md:pb-12 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-background text-foreground border-b border-border-theme/60 pt-6 md:pt-8 pb-8 md:pb-12 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       {/* Background Soft Pink Center Glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[300px] w-[500px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.03] blur-[120px]" />
 

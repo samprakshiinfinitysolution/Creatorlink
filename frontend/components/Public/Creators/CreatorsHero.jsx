@@ -7,7 +7,7 @@ import ScrollReveal from "@/components/theme/ScrollReveal";
 
 export default function CreatorsHero() {
   return (
-    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground pt-24 sm:pt-38 lg:pt-42 pb-16 sm:pb-20 lg:pb-34 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-24 sm:pt-38 lg:pt-42 pb-16 sm:pb-20 lg:pb-34 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
 
       {/* CSS Keyframes for Floating Cards & Restrained Hover */}
       <style jsx global>{`

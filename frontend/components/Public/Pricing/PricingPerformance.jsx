@@ -55,7 +55,7 @@ export default function PricingPerformance() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#18181B] text-white mt-12 sm:mt-16 lg:mt-20 py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 transition-colors duration-300">
+    <section data-theme="dark" className="relative overflow-hidden bg-transparent text-white mt-12 sm:mt-16 lg:mt-20 py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 transition-colors duration-300">
       {/* Background ambient light */}
       <div className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 h-[600px] w-[800px] rounded-full bg-secondary/[0.04] blur-[200px]" />
 

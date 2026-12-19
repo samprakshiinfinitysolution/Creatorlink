@@ -38,7 +38,7 @@ export default function CreatorLifecycle() {
   ]);
 
   return (
-    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground pt-4 sm:pt-5 lg:pt-6 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-4 sm:pt-5 lg:pt-6 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Subtle ambient background glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[700px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[180px]" />

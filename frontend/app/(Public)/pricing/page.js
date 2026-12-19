@@ -18,7 +18,7 @@ export const metadata = {
 
 export default function PricingPage() {
   return (
-    <main className="min-h-screen bg-background text-foreground overflow-hidden">
+    <main className="min-h-screen bg-transparent text-foreground overflow-hidden">
       <Navbar />
       <PricingPlans />
       <TrustedBrands />

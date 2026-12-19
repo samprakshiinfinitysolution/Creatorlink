@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import {
   animate,
@@ -171,6 +170,18 @@ function RibbonCard({
 }) {
   const cfg = VIEWPORT_CONFIG[viewport] || VIEWPORT_CONFIG.desktop;
 
+  // Smooth spring hover factor (0 = normal, 1 = hovered) to eliminate blink/snap
+  const hoverTarget = useMotionValue(0);
+  const hoverSpring = useSpring(hoverTarget, {
+    stiffness: 240,
+    damping: 26,
+    mass: 0.4,
+  });
+
+  useEffect(() => {
+    hoverTarget.set(isHovered ? 1 : 0);
+  }, [isHovered, hoverTarget]);
+
   const t = useTransform(progress, (p) => {
     const raw = (p + index / total) % 1;
     return raw < 0 ? raw + 1 : raw;
@@ -181,46 +192,58 @@ function RibbonCard({
     return `${vwOffset}vw`;
   });
 
-  // Alternating lift on scroll + dramatic curved fly-by path during starting intro
   const dir = index % 2 === 0 ? 1 : -1;
   const y = useTransform([t, scrollImpulse, intro], ([v, imp, iProg]) => {
     const gentleSlope = (0.5 - v) * cfg.slopeY;
     const sWave = Math.sin(v * Math.PI * 2) * cfg.waveY;
     const scrollRipple = imp * 26 * dir;
 
-    // Intro arc: starts sweeping up from lower center, arches cleanly to top strip
     const arcBoost = Math.pow(1 - iProg, 1.5) * cfg.introDropY;
     const introCurve = Math.sin(v * Math.PI) * -45 * (1 - iProg);
 
     return gentleSlope + sWave + scrollRipple + arcBoost + introCurve;
   });
 
-  const scale = useTransform([t, scrollImpulse, intro], ([v, imp, iProg]) => {
-    const distFromCenter = Math.abs(v - 0.5);
-    const centerBoost = Math.max(0, 1 - distFromCenter * 2.5);
-    const pulse = Math.min(Math.abs(imp) * 0.08, 0.12);
+  // Smoothly blend base scale to 1.12 on hover (zero jump)
+  const scale = useTransform(
+    [t, scrollImpulse, intro, hoverSpring],
+    ([v, imp, iProg, h]) => {
+      const distFromCenter = Math.abs(v - 0.5);
+      const centerBoost = Math.max(0, 1 - distFromCenter * 2.5);
+      const pulse = Math.min(Math.abs(imp) * 0.08, 0.12);
 
-    // Zoom-in fly-by multiplier at the start (peaks ~0.35 of intro, then settles to 1)
-    const flyBy = Math.sin(Math.min(iProg, 1) * Math.PI) * (cfg.introScalePeak - 1);
-    const introMult = 1 + flyBy * (0.65 + centerBoost * 0.35);
+      const flyBy =
+        Math.sin(Math.min(iProg, 1) * Math.PI) * (cfg.introScalePeak - 1);
+      const introMult = 1 + flyBy * (0.65 + centerBoost * 0.35);
 
-    return (0.92 + centerBoost * 0.15 + pulse) * introMult;
-  });
+      const baseScale = (0.92 + centerBoost * 0.15 + pulse) * introMult;
+      return baseScale + (1.12 - baseScale) * h;
+    }
+  );
 
-  const rotateY = useTransform([t, scrollImpulse, intro], ([v, imp, iProg]) => {
-    const introTilt = (1 - iProg) * (v - 0.5) * -18;
-    return (v - 0.5) * cfg.rotY + imp * 10 + introTilt;
-  });
+  // Smoothly flatten rotateY to 0 on hover
+  const rotateY = useTransform(
+    [t, scrollImpulse, intro, hoverSpring],
+    ([v, imp, iProg, h]) => {
+      const introTilt = (1 - iProg) * (v - 0.5) * -18;
+      const baseRotY = (v - 0.5) * cfg.rotY + imp * 10 + introTilt;
+      return baseRotY * (1 - h);
+    }
+  );
 
-  const rotateZ = useTransform([t, scrollImpulse, intro], ([v, imp, iProg]) => {
-    const introTwist = (1 - iProg) * (v - 0.5) * 10;
-    return (
-      cfg.rotZBase +
-      Math.cos(v * Math.PI * 2) * cfg.rotZCos +
-      imp * 4.5 * dir +
-      introTwist
-    );
-  });
+  // Smoothly flatten rotateZ to 0 on hover
+  const rotateZ = useTransform(
+    [t, scrollImpulse, intro, hoverSpring],
+    ([v, imp, iProg, h]) => {
+      const introTwist = (1 - iProg) * (v - 0.5) * 10;
+      const baseRotZ =
+        cfg.rotZBase +
+        Math.cos(v * Math.PI * 2) * cfg.rotZCos +
+        imp * 4.5 * dir +
+        introTwist;
+      return baseRotZ * (1 - h);
+    }
+  );
 
   const opacity = useTransform(t, [0, 0.06, 0.94, 1], [0, 1, 1, 0]);
 
@@ -229,16 +252,16 @@ function RibbonCard({
       style={{
         x,
         y,
-        scale: isHovered ? 1.12 : scale,
-        rotateY: isHovered ? 0 : rotateY,
-        rotateZ: isHovered ? 0 : rotateZ,
+        scale,
+        rotateY,
+        rotateZ,
         zIndex: isHovered ? 40 : 10,
         opacity,
+        backfaceVisibility: "hidden",
+        WebkitBackfaceVisibility: "hidden",
       }}
-      onHoverStart={onHoverStart}
-      onHoverEnd={onHoverEnd}
-      onTouchStart={onHoverStart}
-      onTouchEnd={onHoverEnd}
+      onPointerEnter={onHoverStart}
+      onPointerLeave={onHoverEnd}
       className={`absolute left-1/2 top-1/2 ${cfg.cardClass} aspect-[16/10] overflow-hidden shadow-xl border border-white/75 dark:border-white/20 bg-gradient-to-br ${card.accent} cursor-pointer will-change-transform`}
     >
       <Image
@@ -246,11 +269,11 @@ function RibbonCard({
         alt={`${card.brand} x ${card.creator}`}
         fill
         sizes={cfg.sizes}
-        className="object-cover opacity-90 transition-transform duration-500 hover:scale-105"
+        className="object-cover opacity-90 pointer-events-none select-none"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent pointer-events-none" />
 
-      <div className="absolute inset-x-0 bottom-0 p-2 sm:p-2.5 lg:p-3 flex items-end justify-between text-white">
+      <div className="absolute inset-x-0 bottom-0 p-2 sm:p-2.5 lg:p-3 flex items-end justify-between text-white pointer-events-none">
         <div className="min-w-0">
           <p className="text-[7px] sm:text-[9px] lg:text-[10px] font-bold uppercase tracking-wider text-rose-300 truncate">
             {card.category}
@@ -272,10 +295,8 @@ export default function Hero() {
   const [hoveredId, setHoveredId] = useState(null);
   const [viewport, setViewport] = useState("desktop");
 
-  // One-time starting intro timeline (0 = cinematic zoom fly-by, 1 = settled top ribbon)
   const intro = useMotionValue(0);
 
-  // Scroll-linked progress for the Hero section
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ["start start", "end start"],
@@ -287,7 +308,6 @@ export default function Hero() {
     mass: 0.3,
   });
 
-  // Scroll impulse (-1 on fast scroll up, +1 on fast scroll down) springs back to 0
   const rawImpulse = useMotionValue(0);
   const scrollImpulse = useSpring(rawImpulse, {
     stiffness: 180,
@@ -295,7 +315,6 @@ export default function Hero() {
     mass: 0.4,
   });
 
-  // Scroll transforms for Ribbon track
   const ribbonScrollY = useTransform(smoothScroll, [0, 1], [0, -70]);
   const ribbonScrollScale = useTransform(smoothScroll, [0, 1], [1, 1.07]);
   const ribbonScrollRotateX = useTransform(smoothScroll, [0, 1], [0, 10]);
@@ -323,7 +342,6 @@ export default function Hero() {
     ([mouse, scroll]) => mouse + scroll
   );
 
-  // Trigger the starting cinematic fly-by intro on mount
   useEffect(() => {
     const controls = animate(intro, 1, {
       duration: 3.1,
@@ -346,7 +364,6 @@ export default function Hero() {
 
   useAnimationFrame((_, delta) => {
     if (hoveredId !== null) return;
-    // Fast dramatic sweep during intro, then smoothly settles to normal slow drift
     const iVal = intro.get();
     const speed = 0.000032 + Math.pow(1 - iVal, 1.8) * 0.00024;
     progress.set(progress.get() + delta * speed);
@@ -366,7 +383,6 @@ export default function Hero() {
     mouseY.set(0);
   };
 
-  // Bidirectional scroll up & down animation for the ribbon
   useEffect(() => {
     let lastScrollY = window.scrollY;
     let resetTimer = null;
@@ -411,9 +427,7 @@ export default function Hero() {
         }
       `}</style>
 
-      {/* ================================================================= */}
-      {/* 1. DEDICATED TOP 3D RIBBON TRACK (CINEMATIC INTRO + SCROLL RIPPLE)*/}
-      {/* ================================================================= */}
+      {/* 1. DEDICATED TOP 3D RIBBON TRACK */}
       <motion.div
         style={{
           perspective: 1200,
@@ -443,9 +457,7 @@ export default function Hero() {
         ))}
       </motion.div>
 
-      {/* ================================================================= */}
-      {/* 2. BOTTOM SCROLL INDICATOR (FADES ON SCROLL)                      */}
-      {/* ================================================================= */}
+      {/* 2. BOTTOM SCROLL INDICATOR */}
       <motion.div
         style={{ opacity: indicatorOpacity, y: indicatorY }}
         className="pt-4 sm:pt-6 flex justify-center z-20 pointer-events-none"

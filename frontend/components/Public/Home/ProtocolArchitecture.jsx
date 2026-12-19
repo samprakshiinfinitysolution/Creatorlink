@@ -76,7 +76,7 @@ const MOBILE_CARDS = [
 // =========================================================
 export default function ProtocolArchitecture() {
   return (
-    <section className="relative overflow-hidden bg-background text-foreground pt-0 pb-14 sm:pb-16 md:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-0 pb-14 sm:pb-16 md:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       {/* Background Soft Pink Glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[350px] w-[700px] rounded-full bg-secondary/[0.06] dark:bg-secondary/[0.03] blur-[130px]" />
 

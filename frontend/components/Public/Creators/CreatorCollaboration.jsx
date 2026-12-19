@@ -12,7 +12,7 @@ export default function CreatorCollaboration() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#18181B] text-white pt-4 sm:pt-5 lg:pt-6 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section data-theme="dark" className="relative overflow-hidden bg-transparent text-white pt-4 sm:pt-5 lg:pt-6 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       
       {/* Background ambient glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[500px] rounded-full bg-secondary/[0.04] blur-[170px]" />

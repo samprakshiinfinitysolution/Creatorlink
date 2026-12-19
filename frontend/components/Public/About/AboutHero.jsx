@@ -59,7 +59,7 @@ export default function AboutHero() {
   };
 
   return (
-    <section className="relative pt-24 sm:pt-28 lg:pt-32 pb-16 sm:pb-24 px-2 sm:px-4 lg:px-6 bg-background text-foreground overflow-hidden border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative pt-24 sm:pt-28 lg:pt-32 pb-16 sm:pb-24 px-2 sm:px-4 lg:px-6 bg-transparent text-foreground overflow-hidden border-b border-border-theme/60 transition-colors duration-300">
       {/* Background Decorative Ambient Glows */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-secondary/10 blur-[160px] rounded-full pointer-events-none" />
       <div className="absolute top-1/3 left-1/4 w-72 h-72 bg-tertiary/10 blur-[130px] rounded-full pointer-events-none" />

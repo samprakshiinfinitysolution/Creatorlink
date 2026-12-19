@@ -48,7 +48,7 @@ export default function PricingCreatorDiscovery() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Background ambient light */}
       <div className="pointer-events-none absolute right-1/4 bottom-10 h-[500px] w-[500px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[180px]" />

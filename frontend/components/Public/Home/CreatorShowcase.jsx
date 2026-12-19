@@ -172,10 +172,11 @@ export default function CreatorShowcase() {
 
   return (
     <section
+      data-theme="light"
       className="
         relative
         overflow-hidden
-        bg-background
+        bg-transparent
         px-3.5
         pb-4
         pt-4

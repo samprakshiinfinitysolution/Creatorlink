@@ -454,22 +454,22 @@ const ORBIT_CONFIG = {
     stageHeight: "h-[395px]",
   },
   laptop: {
-    rx: 235,
-    ry: 160,
-    cardClass: "w-[164px] -ml-[82px] -mt-[51px] rounded-lg",
-    sizes: "164px",
-    ringOuter: "w-[470px] h-[320px]",
-    ringInner: "w-[295px] h-[200px]",
+    rx: 465,
+    ry: 198,
+    cardClass: "w-[196px] -ml-[98px] -mt-[61px] rounded-lg",
+    sizes: "196px",
+    ringOuter: "w-[920px] h-[380px]",
+    ringInner: "w-[660px] h-[270px]",
     stageHeight: "h-[450px]",
   },
   desktop: {
-    rx: 300,
-    ry: 200,
-    cardClass: "w-[184px] -ml-[92px] -mt-[58px] rounded-lg",
-    sizes: "184px",
-    ringOuter: "w-[620px] h-[400px]",
-    ringInner: "w-[380px] h-[250px]",
-    stageHeight: "h-[540px] 2xl:h-[600px]",
+    rx: 575,
+    ry: 225,
+    cardClass: "w-[220px] -ml-[110px] -mt-[69px] rounded-lg",
+    sizes: "220px",
+    ringOuter: "w-[1140px] h-[430px]",
+    ringInner: "w-[820px] h-[300px]",
+    stageHeight: "h-[550px] 2xl:h-[590px]",
   },
 };
 
@@ -514,7 +514,7 @@ function OrbitCreatorCard({
 
   const opacity = useTransform(currentAngle, (a) => {
     const depth = (Math.sin(a) + 1) / 2;
-    return 0.45 + depth * 0.55;
+    return 0.92 + depth * 0.08;
   });
 
   const zIndex = useTransform(currentAngle, (a) => {
@@ -698,53 +698,39 @@ export default function CuratedCatalog() {
   return (
     <section
       ref={sectionRef}
-      className="relative w-full overflow-hidden bg-gradient-to-b from-[#09090d] via-[#111118] to-[#09090d] text-white py-12 sm:py-14 lg:py-16 px-4 sm:px-8 lg:px-14 border-t border-white/10"
+      data-theme="dark"
+      className="relative w-full overflow-hidden bg-transparent text-white py-10 sm:py-12 lg:py-14 px-4 sm:px-8 lg:px-14"
     >
       {/* Soft Ambient Glow */}
-      <div className="pointer-events-none absolute right-0 lg:right-10 bottom-10 lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2 h-[320px] w-[320px] lg:h-[480px] lg:w-[480px] rounded-full bg-gradient-to-tr from-[#ff4f87]/20 via-[#8b5cf6]/18 to-transparent blur-[110px]" />
+      <div
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[380px] w-[380px] sm:h-[460px] sm:w-[460px] lg:h-[580px] lg:w-[580px] rounded-full blur-[90px] sm:blur-[110px]"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(255, 79, 135, 0.42) 0%, rgba(219, 39, 119, 0.22) 38%, rgba(139, 92, 246, 0.12) 58%, transparent 74%)",
+        }}
+      />
 
-      <div className="relative z-10 mx-auto max-w-[1440px] w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
-        {/* LEFT / TOP COLUMN: Editorial Headline, CTA & Inline Metrics */}
+      <div className="relative z-10 mx-auto max-w-[1440px] w-full lg:min-h-[520px] xl:min-h-[560px] flex flex-col items-center justify-center gap-8 lg:gap-0">
+        {/* CENTERED CONTENT: Editorial Headline, Metrics & CTA */}
         <motion.div
           style={{ y: textScrollY, opacity: textOpacity }}
-          className="lg:col-span-5 will-change-transform"
+          className="relative z-30 max-w-md xl:max-w-lg mx-auto text-center will-change-transform px-2"
         >
-          <ScrollReveal direction="up" className="space-y-5 sm:space-y-6">
-            <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase text-[#ff4f87] bg-white/5 border border-white/10 px-3.5 py-1.5 rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#ff4f87]" />
-              Featured Creators
-            </span>
+          <ScrollReveal direction="up" className="space-y-4 sm:space-y-5 flex flex-col items-center">
 
-            <h2 className="text-[26px] sm:text-4xl lg:text-[40px] xl:text-[42px] font-medium tracking-tight leading-[1.2] text-white font-sans">
+
+            <h2 className="text-[22px] sm:text-2xl lg:text-[28px] xl:text-[32px] font-medium tracking-tight leading-[1.24] text-white font-sans">
               <span className="bg-gradient-to-r from-[#ff4f87] to-[#8b5cf6] bg-clip-text text-transparent font-semibold">
                 Direct
               </span>{" "}
-              is a feature. Most campaigns take weeks of DMs. CreatorLink launches in{" "}
+              is a advantage. Launch campaigns in days, not{" "}
               <span className="bg-gradient-to-r from-[#ff4f87] to-[#8b5cf6] bg-clip-text text-transparent font-semibold italic font-serif">
-                days
+                weeks
               </span>{" "}
-              — brief, creator, and escrow moving toward your growth.
+              — with creators, clear briefs, and secure escrow.
             </h2>
 
-            <div className="flex items-center gap-7 sm:gap-8 pt-1">
-              <div>
-                <p className="text-2xl sm:text-4xl font-bold tracking-tight text-white tabular-nums">
-                  {totalCount ? `${totalCount}+` : "20+"}
-                </p>
-                <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
-                  Verified Creators
-                </p>
-              </div>
-              <div className="h-9 sm:h-10 w-px bg-white/15" />
-              <div>
-                <p className="text-2xl sm:text-4xl font-bold tracking-tight text-white tabular-nums">
-                  4.9
-                </p>
-                <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
-                  Client Rating
-                </p>
-              </div>
-            </div>
+
 
             <div className="pt-1">
               <Link
@@ -762,7 +748,7 @@ export default function CuratedCatalog() {
           </ScrollReveal>
         </motion.div>
 
-        {/* RIGHT / BOTTOM COLUMN: 3D ORBIT RING (NOW VISIBLE ON ALL SCREENS) */}
+        {/* FULL-SECTION 3D ORBIT RING (ORBITS AROUND CENTERED CONTENT ON DESKTOP) */}
         <motion.div
           style={{
             y: orbitScrollY,
@@ -770,18 +756,12 @@ export default function CuratedCatalog() {
             rotateX: orbitScrollRotateX,
             perspective: 1100,
           }}
-          className={`flex lg:col-span-7 relative ${cfg.stageHeight} w-full items-center justify-center origin-center will-change-transform`}
+          className={`flex relative lg:absolute lg:inset-0 ${cfg.stageHeight} lg:h-full w-full items-center justify-center origin-center will-change-transform`}
         >
-          {/* Subtle Concentric Orbit Guide Rings */}
-          <div
-            className={`pointer-events-none absolute ${cfg.ringOuter} rounded-full border border-white/10`}
-          />
-          <div
-            className={`pointer-events-none absolute ${cfg.ringInner} rounded-full border border-dashed border-white/15`}
-          />
 
-          {/* Center Minimal Brand Pill */}
-          <div className="pointer-events-none absolute z-10 flex flex-col items-center justify-center text-center">
+
+          {/* Center Minimal Brand Pill (Mobile/Tablet only) */}
+          <div className="pointer-events-none absolute z-10 flex lg:hidden flex-col items-center justify-center text-center">
             <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.2em] text-rose-400">
               Live Roster
             </span>

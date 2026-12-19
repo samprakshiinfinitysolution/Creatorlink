@@ -14,7 +14,7 @@ export default function TrustedBrands() {
   ];
 
   return (
-    <section className="w-full bg-background text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 border-t border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="w-full bg-transparent text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 border-t border-b border-border-theme/60 transition-colors duration-300">
       <ScrollReveal direction="up" delay={0} className="mx-auto max-w-none text-center">
         {/* Eyebrow */}
         <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">

@@ -116,7 +116,7 @@ export default function InteractiveJourney() {
   const currentStage = STAGES[activeStageIndex];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground pt-10 sm:pt-10 lg:pt-10 pb-10 sm:pb-10 lg:pb-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-10 sm:pt-10 lg:pt-10 pb-10 sm:pb-10 lg:pb-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       {/* Background Soft Glow */}
       <div className="pointer-events-none absolute right-1/4 top-1/3 -translate-y-1/2 h-[450px] w-[450px] rounded-full bg-secondary/[0.04] blur-[150px]" />
 

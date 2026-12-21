@@ -23,14 +23,14 @@ export default function AboutPage() {
     <main className="min-h-screen bg-transparent text-foreground overflow-hidden">
       <Navbar />
       <AboutHero />
-      <AboutPinboard />
+      {/* <AboutPinboard /> */}
       <AboutPrinciples />
-      <AboutNexus />
-      <AboutWorkflow />
+      {/* <AboutNexus /> */}
+      {/* <AboutWorkflow /> */}
       <AboutPerspectives />
       <AboutSharedVision />
       <AboutImpact />
-      <AboutPinboardWall />
+      {/* <AboutPinboardWall /> */}
       <AboutHorizon />
       <Footer />
     </main>

@@ -5,10 +5,9 @@ import ScrollReveal from "@/components/theme/ScrollReveal";
 
 export default function HowItWorksCreate() {
   const supportingPoints = [
-    "Describe your campaign.",
-    "Share product or service details.",
-    "Define content requirements.",
-    "Mention deliverables and timelines.",
+    "Set your campaign goal & content format.",
+    "Define deliverables and timeline.",
+    "Share clear creative guidelines.",
   ];
 
   const briefFields = [
@@ -19,7 +18,7 @@ export default function HowItWorksCreate() {
   ];
 
   return (
-    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-6 sm:pt-8 lg:pt-10 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-16 sm:pt-20 lg:pt-24 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       {/* Ambient soft glow lighting */}
       <div className="pointer-events-none absolute right-1/4 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[160px]" />
 
@@ -30,7 +29,7 @@ export default function HowItWorksCreate() {
           ------------------------------------------------------- */}
           <ScrollReveal direction="up" delay={0} className="lg:col-span-5 text-left">
             <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-4 font-sans">
-              02 · CREATE
+              CREATE
             </span>
 
             <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-5">
@@ -38,7 +37,7 @@ export default function HowItWorksCreate() {
             </h2>
 
             <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-6 max-w-md">
-              Brands can share what they want to promote, the type of content they need, their campaign requirements and expected timeline. A clear brief helps creators understand the opportunity.
+              Share your goals, deliverables, and timeline in one clear brief so creators immediately understand the opportunity.
             </p>
 
             <ul className="space-y-2.5 mb-8 font-sans text-xs sm:text-sm text-slate-700 dark:text-slate-300">

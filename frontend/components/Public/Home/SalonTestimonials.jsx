@@ -97,8 +97,13 @@ export default function SalonTestimonials() {
               className="h-full"
             >
               <div
-                className="bg-surface text-foreground rounded-2xl lg:rounded-3xl p-6 lg:p-8 border border-border-theme shadow-sm transition-all duration-350 ease-out flex flex-col justify-between h-full lg:hover:-translate-y-1 lg:hover:scale-[1.01] lg:hover:border-secondary/40 lg:hover:shadow-[0_12px_30px_rgba(255,79,135,0.18)] dark:lg:hover:shadow-[0_12px_30px_rgba(255,107,157,0.22)]"
+                className="group relative overflow-hidden bg-surface text-foreground rounded-lg lg:rounded-xl p-6 lg:p-8 border border-border-theme shadow-sm transition-all duration-350 ease-out flex flex-col justify-between h-full lg:hover:-translate-y-1 lg:hover:scale-[1.01] lg:hover:shadow-[0_14px_34px_-6px_rgba(255,79,135,0.24),0_6px_18px_-6px_rgba(30,58,138,0.18)]"
               >
+                {/* Clockwise Hover Border Trace (Top -> Right -> Bottom -> Left) */}
+                <span className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#ff4f87] to-[#1e3a8a] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-150 ease-linear delay-0" />
+                <span className="pointer-events-none absolute top-0 right-0 bottom-0 w-[2px] bg-gradient-to-b from-[#1e3a8a] to-[#ff4f87] origin-top scale-y-0 group-hover:scale-y-100 transition-transform duration-150 ease-linear delay-150" />
+                <span className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-l from-[#ff4f87] to-[#1e3a8a] origin-right scale-x-0 group-hover:scale-x-100 transition-transform duration-150 ease-linear delay-300" />
+                <span className="pointer-events-none absolute top-0 left-0 bottom-0 w-[2px] bg-gradient-to-t from-[#1e3a8a] to-[#ff4f87] origin-bottom scale-y-0 group-hover:scale-y-100 transition-transform duration-150 ease-linear delay-[450ms]" />
                 {/* Top Pink 5-Star Rating */}
                 <div className="flex items-center gap-1 text-secondary text-xs sm:text-sm mb-4">
                   {Array.from({ length: item.rating }).map((_, i) => (

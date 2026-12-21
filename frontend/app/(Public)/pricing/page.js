@@ -1,12 +1,12 @@
 import Navbar from "@/components/Public/Navbar/Navbar";
 import Footer from "@/components/Public/Footer/Footer";
 import PricingPlans from "@/components/Public/Pricing/PricingPlans";
-import PricingWorkflow from "@/components/Public/Pricing/PricingWorkflow";
+// import PricingWorkflow from "@/components/Public/Pricing/PricingWorkflow";
 import PricingCTA from "@/components/Public/Pricing/PricingCTA";
 import TrustedBrands from "@/components/Public/Pricing/TrustedBrands";
-import PricingAutomatedInbound from "@/components/Public/Pricing/PricingAutomatedInbound";
+// import PricingAutomatedInbound from "@/components/Public/Pricing/PricingAutomatedInbound";
 import PricingCreatorDiscovery from "@/components/Public/Pricing/PricingCreatorDiscovery";
-import PricingPerformance from "@/components/Public/Pricing/PricingPerformance";
+// import PricingPerformance from "@/components/Public/Pricing/PricingPerformance";
 import PricingFAQ from "@/components/Public/Pricing/PricingFAQ";
 import PricingGrowthCTA from "@/components/Public/Pricing/PricingGrowthCTA";
 
@@ -23,10 +23,10 @@ export default function PricingPage() {
       <PricingPlans />
       <TrustedBrands />
       <PricingCTA />
-      <PricingWorkflow />
-      <PricingAutomatedInbound />
-      <PricingCreatorDiscovery />
-      <PricingPerformance />
+      {/* <PricingWorkflow /> */}
+      {/* <PricingAutomatedInbound /> */}
+      {/* <PricingCreatorDiscovery /> */}
+      {/* <PricingPerformance /> */}
       <PricingFAQ />
       <PricingGrowthCTA />
       <Footer />

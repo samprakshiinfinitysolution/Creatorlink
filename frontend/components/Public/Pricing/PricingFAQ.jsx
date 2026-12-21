@@ -84,7 +84,7 @@ export default function PricingFAQ() {
 
         {/* FAQ Accordion List */}
         <ScrollReveal direction="up" delay={80}>
-          <div className="max-w-5xl mx-auto text-left space-y-3.5 sm:space-y-4">
+          <div className="max-w-6xl mx-auto text-left space-y-4 sm:space-y-5">
             {faqData.map((item, idx) => {
               const isOpen = activeFaq === idx;
 
@@ -101,9 +101,9 @@ export default function PricingFAQ() {
                     type="button"
                     onClick={() => toggleFaq(idx)}
                     aria-expanded={isOpen}
-                    className="w-full px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4 text-left cursor-pointer"
+                    className="w-full px-6 sm:px-8 py-5 sm:py-6 flex items-center justify-between gap-4 text-left cursor-pointer"
                   >
-                    <span className="font-sans font-semibold text-sm sm:text-base text-slate-900 dark:text-foreground">
+                    <span className="font-sans font-semibold text-base sm:text-lg text-slate-900 dark:text-foreground">
                       {item.question}
                     </span>
                     <span
@@ -116,7 +116,7 @@ export default function PricingFAQ() {
                   </button>
 
                   {isOpen && (
-                    <div className="px-5 sm:px-6 pb-5 pt-1 text-xs sm:text-sm text-slate-600 dark:text-text-secondary font-sans leading-relaxed border-t border-slate-100 dark:border-white/5">
+                    <div className="px-6 sm:px-8 pb-6 pt-2 text-sm sm:text-base lg:text-[17px] text-slate-600 dark:text-text-secondary font-sans leading-relaxed border-t border-slate-100 dark:border-white/5">
                       {item.answer}
                     </div>
                   )}

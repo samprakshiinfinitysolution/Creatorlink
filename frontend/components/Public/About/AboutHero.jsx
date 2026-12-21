@@ -1,13 +1,26 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import ScrollReveal from '@/components/theme/ScrollReveal';
+import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
 
 export default function AboutHero() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const sectionRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end start'],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 22,
+    mass: 0.3,
+  });
+  const sliderY = useTransform(smoothScroll, [0, 1], [0, -35]);
+  const contentY = useTransform(smoothScroll, [0, 1], [0, -24]);
+  const contentOpacity = useTransform(smoothScroll, [0, 0.85], [1, 0.3]);
 
   // 3-Stage Growth & Journey Slides
   const journeySlides = [
@@ -59,7 +72,7 @@ export default function AboutHero() {
   };
 
   return (
-    <section data-theme="light" className="relative pt-24 sm:pt-28 lg:pt-32 pb-16 sm:pb-24 px-2 sm:px-4 lg:px-6 bg-transparent text-foreground overflow-hidden border-b border-border-theme/60 transition-colors duration-300">
+    <section ref={sectionRef} data-theme="light" className="relative pt-24 sm:pt-28 lg:pt-32 pb-16 sm:pb-24 px-2 sm:px-4 lg:px-6 bg-transparent text-foreground overflow-hidden border-b border-border-theme/60 transition-colors duration-300">
       {/* Background Decorative Ambient Glows */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-secondary/10 blur-[160px] rounded-full pointer-events-none" />
       <div className="absolute top-1/3 left-1/4 w-72 h-72 bg-tertiary/10 blur-[130px] rounded-full pointer-events-none" />
@@ -76,9 +89,11 @@ export default function AboutHero() {
           {/* ==================================================
               LEFT SIDE: JOURNEY & GROWTH IMAGE SLIDER (50%)
           ================================================== */}
-          <ScrollReveal
-            direction="up"
-            delay={0}
+          <motion.div
+            style={{ y: sliderY }}
+            initial={{ opacity: 0, x: -28, scale: 0.97 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
             className="lg:col-span-6 w-full order-2 lg:order-1"
           >
             <div
@@ -187,14 +202,16 @@ export default function AboutHero() {
               </div>
 
             </div>
-          </ScrollReveal>
+          </motion.div>
 
           {/* ==================================================
               RIGHT SIDE: HERO CONTENT & CTAS (~50%)
           ================================================== */}
-          <ScrollReveal
-            direction="up"
-            delay={40}
+          <motion.div
+            style={{ y: contentY, opacity: contentOpacity }}
+            initial={{ opacity: 0, x: 28 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.75, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
             className="lg:col-span-6 w-full flex flex-col justify-center text-left order-1 lg:order-2"
           >
             {/* Top Status Pill */}
@@ -216,7 +233,7 @@ export default function AboutHero() {
 
             {/* Supporting Description */}
             <p className="text-base sm:text-lg text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-4 max-w-xl">
-              CreatorLink is a platform built to connect brands with creative talent. We make it easier to discover creators, explore collaboration opportunities and bring great ideas to life through meaningful partnerships.
+              CreatorLink connects brands directly with verified creators—making discovery, briefs, and authentic partnerships effortless.
             </p>
 
             {/* Supporting Line */}
@@ -272,7 +289,7 @@ export default function AboutHero() {
               </div>
             </div>
 
-          </ScrollReveal>
+          </motion.div>
 
         </div>
 

@@ -22,12 +22,12 @@ export default function TrustedBrands() {
         </span>
 
         {/* Heading */}
-        <h2 className="text-2xl sm:text-3xl font-serif font-medium text-slate-900 dark:text-foreground mb-3">
+        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium text-slate-900 dark:text-foreground mb-4">
           Built for Brands and Creators to Work Together.
         </h2>
 
         {/* Description */}
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-text-secondary max-w-xl mx-auto mb-8 font-sans">
+        <p className="text-sm sm:text-base lg:text-[17px] text-slate-600 dark:text-text-secondary max-w-2xl mx-auto mb-8 font-sans leading-relaxed">
           CreatorLink brings businesses and creative professionals together to build meaningful collaborations across diverse industries.
         </p>
 

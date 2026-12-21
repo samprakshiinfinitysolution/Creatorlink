@@ -490,7 +490,6 @@
 
 
 
-
 "use client";
 
 import React, { useRef } from "react";
@@ -661,10 +660,11 @@ export default function MaisonProtocol() {
     <section
       ref={sectionRef}
       data-theme="dark"
-className="relative w-full overflow-hidden bg-[#1e3a8a] text-white -mt-24 pt-36 sm:pt-40 lg:pt-44 pb-16 sm:pb-20 lg:pb-24 px-5 sm:px-8 lg:px-14"    >
+      className="relative w-full overflow-hidden bg-[#1e3a8a] text-white -mt-24 pt-24 sm:pt-28 lg:pt-32 pb-16 sm:pb-20 lg:pb-24 px-5 sm:px-8 lg:px-14"
+    >
       <div className="mx-auto max-w-[1380px] relative z-10">
         {/* TOP CENTERED HEADER */}
-        <div className="text-center max-w-2xl mx-auto mb-14 md:mb-16">
+        <div className="text-center max-w-none mx-auto mb-14 md:mb-16">
           <span
             className="inline-flex items-center justify-center px-4 py-1.5 rounded-full text-xs font-semibold tracking-[0.14em] uppercase border mb-5"
             style={{
@@ -676,11 +676,11 @@ className="relative w-full overflow-hidden bg-[#1e3a8a] text-white -mt-24 pt-36 
             Collaboration Workflow
           </span>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-semibold tracking-tight text-white leading-[1.15] mb-4">
+          <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-semibold tracking-tight text-white leading-[1.15] mb-4 lg:whitespace-nowrap">
             From Campaign Brief to Final Delivery
           </h2>
 
-          <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-xl mx-auto mb-7">
+          <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-none mx-auto mb-7 lg:whitespace-nowrap">
             Manage briefs, creator matching, deals, reviews, approvals, and
             secure payouts in one clear 6-step workflow.
           </p>

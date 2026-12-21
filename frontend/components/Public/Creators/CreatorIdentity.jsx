@@ -28,14 +28,13 @@ export default function CreatorIdentity() {
           {/* Left Intro Text */}
           <ScrollReveal direction="up" delay={0} className="max-w-2xl text-left">
             <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-              02 / BUILD YOUR IDENTITY
+              BUILD YOUR IDENTITY
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-4">
               Let Your Work Introduce You.
             </h2>
             <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed">
-              Create a creator profile that reflects who you are and what you create. Share your bio, niche, social links, content style and professional details so brands can understand your work.
-            </p>
+Create a professional creator profile that showcases your bio, niche, social links, content style, and experience, helping brands understand your identity and creative work. </p>
           </ScrollReveal>
 
           {/* Right Creator Profile Pill */}

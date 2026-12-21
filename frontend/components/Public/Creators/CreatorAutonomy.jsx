@@ -29,7 +29,7 @@ export default function CreatorAutonomy() {
           <ScrollReveal direction="up" delay={0} className="lg:col-span-6 text-left">
             {/* Eyebrow */}
             <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-              01 / YOUR CREATIVE FREEDOM
+              YOUR CREATIVE FREEDOM
             </span>
 
             {/* Main Heading */}
@@ -39,8 +39,7 @@ export default function CreatorAutonomy() {
 
             {/* Supporting Text */}
             <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed max-w-xl mb-8">
-              Your creative identity is what makes you unique. Explore opportunities that fit your interests, understand campaign expectations and decide which collaborations feel right for you.
-            </p>
+Explore opportunities that match your interests and choose collaborations that fit your creative identity.            </p>
 
             {/* 4 Feature Rows */}
             <div className="space-y-3.5 max-w-xl">

@@ -80,7 +80,7 @@ export default function CollaborationCTA() {
   return (
     <section
       data-theme="light"
-      className="relative w-full bg-background text-foreground pt-10 sm:pt-12 md:pt-16 pb-14 sm:pb-16 md:pb-20 lg:pb-24 px-0 transition-colors duration-300"
+      className="relative w-full bg-transparent text-foreground pt-0 pb-14 sm:pb-16 md:pb-20 lg:pb-24 px-0 transition-colors duration-300"
     >
       <div className="w-full">
         {/* Full-Width Dark CTA Box Container */}

@@ -24,7 +24,7 @@ export default function CreatorCollaboration() {
         ========================================================= */}
         <ScrollReveal direction="up" delay={0} className="text-center max-w-none mx-auto mb-10 sm:mb-14">
           <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-            04 / CONNECT WITH BRANDS
+            CONNECT WITH BRANDS
           </span>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-white leading-[1.15] mb-4 xl:whitespace-nowrap">
             Turn Your Profile Into New Connections.

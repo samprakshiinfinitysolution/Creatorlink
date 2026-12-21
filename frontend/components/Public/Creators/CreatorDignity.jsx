@@ -36,7 +36,7 @@ export default function CreatorDignity() {
         <div className="lg:col-span-5 space-y-6 text-left">
           <ScrollReveal direction="up" delay={0} className="text-left">
             <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-              05 / AGREE ON THE DETAILS
+              06 / AGREE ON THE DETAILS
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-4">
               Know the Plan Before You Start Creating.

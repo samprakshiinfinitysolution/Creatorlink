@@ -105,7 +105,7 @@ export default function ProtocolArchitecture() {
               className="h-full"
             >
               <div
-                className="bg-surface text-foreground rounded-[28px] p-6 lg:p-7 border border-border-theme shadow-sm transition-all duration-350 ease-out flex flex-col justify-between h-full lg:hover:-translate-y-1 lg:hover:scale-[1.01] lg:hover:border-secondary/50 lg:hover:shadow-[0_12px_30px_rgba(255,79,135,0.18)] dark:lg:hover:shadow-[0_12px_30px_rgba(255,107,157,0.22)]"
+                className="group relative overflow-hidden bg-surface text-foreground rounded-[28px] p-6 lg:p-7 border border-border-theme shadow-sm transition-all duration-350 ease-out flex flex-col justify-between h-full lg:hover:-translate-y-1 lg:hover:scale-[1.01] lg:hover:border-[#ff4f87]/75 lg:hover:shadow-[0_14px_34px_-6px_rgba(255,79,135,0.28),0_6px_18px_-6px_rgba(30,58,138,0.2)] dark:lg:hover:shadow-[0_14px_34px_-6px_rgba(255,107,157,0.32),0_6px_18px_-6px_rgba(59,130,246,0.22)]"
               >
                 <div>
                   {/* Large Pink Number */}
@@ -130,6 +130,9 @@ export default function ProtocolArchitecture() {
                     {card.tag}
                   </span>
                 </div>
+
+                {/* Hover Expanding Pink-to-Blue Gradient Border Line */}
+                <span className="pointer-events-none absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-[#ff4f87] via-[#ff4f87] to-[#1e3a8a] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-500 ease-out" />
               </div>
             </ScrollReveal>
           ))}

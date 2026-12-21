@@ -49,7 +49,7 @@ export default function AboutPerspectives() {
 
             {/* Description */}
             <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-4xl mx-auto text-center">
-              Our mission is to make it easier for brands and creators to find each other and work together. We want to create a space where creative talent can be discovered, brand ideas can find the right voices and collaboration opportunities can become easier to explore.
+              Our mission is to connect brands with the right creators, making creative talent easier to discover and meaningful collaborations easier to build.
             </p>
           </div>
         </ScrollReveal>

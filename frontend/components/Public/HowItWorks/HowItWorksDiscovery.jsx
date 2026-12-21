@@ -49,9 +49,9 @@ export default function HowItWorksDiscovery() {
           {/* -------------------------------------------------------
               LEFT COLUMN: EYEBROW, HEADING, DESCRIPTION & BULLETS
           ------------------------------------------------------- */}
-          <ScrollReveal direction="up" delay={0} className="lg:col-span-5 text-left">
+          <ScrollReveal direction="up" delay={0} className="lg:col-span-5 lg:order-2 text-left">
             <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-4 font-sans">
-              01 · DISCOVER
+              DISCOVER
             </span>
 
             <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-5">
@@ -59,7 +59,7 @@ export default function HowItWorksDiscovery() {
             </h2>
 
             <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-6 max-w-md">
-              Explore creator profiles, discover their content style and understand their niche. Brands can find creators who align with their campaign goals. Creators can showcase their skills, interests and previous work.
+              {/* Explore creator profiles, discover their content style and understand their niche. Brands can find creators who align with their campaign goals. Creators can showcase their skills, interests and previous work. */}
             </p>
 
             <ul className="space-y-2.5 mb-8 font-sans text-xs sm:text-sm text-slate-700 dark:text-slate-300">
@@ -84,7 +84,7 @@ export default function HowItWorksDiscovery() {
           {/* -------------------------------------------------------
               RIGHT COLUMN: 3 EDITORIAL CREATOR CARDS
           ------------------------------------------------------- */}
-          <ScrollReveal direction="left" delay={120} className="lg:col-span-7">
+          <ScrollReveal direction="left" delay={120} className="lg:col-span-7 lg:order-1">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 lg:gap-6">
               {creators.map((creator) => (
                 <div

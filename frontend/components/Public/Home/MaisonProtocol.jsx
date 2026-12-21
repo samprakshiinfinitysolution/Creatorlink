@@ -676,11 +676,11 @@ export default function MaisonProtocol() {
             Collaboration Workflow
           </span>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-semibold tracking-tight text-white leading-[1.15] mb-4 lg:whitespace-nowrap">
+          <h2 className="text-3xl sm:text-4xl lg:text-[42px] xl:text-[44px] font-semibold tracking-tight text-white leading-[1.15] mb-4 xl:whitespace-nowrap">
             From Campaign Brief to Final Delivery
           </h2>
 
-          <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-none mx-auto mb-7 lg:whitespace-nowrap">
+          <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-none mx-auto mb-7 xl:whitespace-nowrap">
             Manage briefs, creator matching, deals, reviews, approvals, and
             secure payouts in one clear 6-step workflow.
           </p>

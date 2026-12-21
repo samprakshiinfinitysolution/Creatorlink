@@ -1,12 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
 // =========================================================
 // CENTRALIZED MOCK DATA (UI ONLY - READY FOR API REPLACEMENT)
 // =========================================================
-const DESKTOP_BRANDS = [
+const BRANDS = [
   "BALMAIN",
   "JACQUEMUS",
   "GLOSSIER",
@@ -15,64 +15,63 @@ const DESKTOP_BRANDS = [
   "RIMOWA",
 ];
 
-const MOBILE_BRANDS = [
-  "BALMAIN",
-  "JACQUEMUS",
-  "GLOSSIER",
-  "KITH",
-  "BYREDO",
-];
-
 // =========================================================
 // MAIN COMPONENT
 // =========================================================
 export default function TrustedBrands() {
+  const [isPaused, setIsPaused] = useState(false);
+  const marqueeBrands = [...BRANDS, ...BRANDS];
+
   return (
-    <section className="relative overflow-hidden bg-background text-foreground border-b border-border-theme/60 pt-6 md:pt-8 pb-8 md:pb-12 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
-      {/* Background Soft Pink Center Glow */}
-      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[300px] w-[500px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.03] blur-[120px]" />
+    <section
+      data-theme="dark"
+      className="relative overflow-hidden bg-[#1e3a8a] text-white border-y border-white/10 py-6 sm:py-8 lg:py-10 px-3 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300"
+    >
+      {/* Subtle Pink + Blue Ambient Glow */}
+      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[220px] w-[480px] rounded-full bg-[#ff4f87]/15 blur-[130px]" />
 
       <div className="mx-auto w-full max-w-none relative z-10">
-        {/* =========================================================
-            DESKTOP LAYOUT (6 BRANDS - VISIBLE ON MD+)
-        ========================================================= */}
-        <ScrollReveal direction="up" className="hidden md:block text-center">
-          <span className="text-[11px] font-semibold tracking-[0.25em] uppercase text-text-secondary block mb-6 lg:mb-7">
-            TRUSTED BY LEADING BRANDS & AGENCIES
+        <ScrollReveal direction="up" className="text-center">
+          <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.22em] sm:tracking-[0.25em] uppercase text-white/75 block mb-4 sm:mb-6">
+            TRUSTED BY LEADING BRANDS &amp; AGENCIES
           </span>
 
-          <div className="flex items-center justify-between w-full gap-6 sm:gap-10 max-w-none mx-auto">
-            {DESKTOP_BRANDS.map((brand) => (
-              <span
-                key={brand}
-                className="font-serif font-medium text-lg sm:text-xl lg:text-2xl tracking-widest text-text-secondary/70 hover:text-foreground transition-colors duration-300 select-none whitespace-nowrap"
-              >
-                {brand}
-              </span>
-            ))}
-          </div>
-        </ScrollReveal>
-
-        {/* =========================================================
-            MOBILE LAYOUT (5 BRANDS - MATCHES MOBILE SCREENSHOT)
-        ========================================================= */}
-        <ScrollReveal direction="up" className="block md:hidden text-center">
-          <span className="text-[10px] font-semibold tracking-[0.2em] uppercase text-text-secondary block mb-4">
-            TRUSTED BY LEADING BRANDS
-          </span>
-
-          <div className="flex items-center justify-between gap-1 sm:gap-3 px-1">
-            {MOBILE_BRANDS.map((brand) => (
-              <span
-                key={brand}
-                className="font-serif font-medium text-[11px] sm:text-xs tracking-wider text-text-secondary/75 select-none whitespace-nowrap"
-              >
-                {brand}
-              </span>
-            ))}
+          {/* Smooth GPU-Accelerated Infinite Marquee (Pauses on Hover) */}
+          <div
+            className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+          >
+            <div
+              className="flex w-max items-center gap-4 sm:gap-7 lg:gap-10 will-change-transform"
+              style={{
+                animation: "trusted-marquee 26s linear infinite",
+                animationPlayState: isPaused ? "paused" : "running",
+              }}
+            >
+              {marqueeBrands.map((brand, idx) => (
+                <span
+                  key={`${brand}-${idx}`}
+                  className="font-serif font-medium text-sm sm:text-lg lg:text-xl tracking-[0.16em] sm:tracking-[0.2em] text-white/90 hover:text-white px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.14] hover:border-[#ff4f87]/75 transition-all duration-300 select-none whitespace-nowrap"
+                >
+                  {brand}
+                </span>
+              ))}
+            </div>
           </div>
         </ScrollReveal>
       </div>
+
+      <style jsx>{`
+        @keyframes trusted-marquee {
+          0% {
+            transform: translate3d(0, 0, 0);
+          }
+          100% {
+            transform: translate3d(-50%, 0, 0);
+          }
+        }
+      `}</style>
     </section>
   );
 }

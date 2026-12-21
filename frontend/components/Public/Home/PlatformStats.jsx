@@ -34,7 +34,7 @@ const STATS_DATA = [
 // =========================================================
 export default function PlatformStats() {
   return (
-    <section className="relative overflow-hidden bg-background text-foreground pt-2 md:pt-4 pb-0 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-background text-foreground pt-2 md:pt-4 pb-0 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       <div className="mx-auto max-w-none">
         {/* STATS ROW / GRID WITH BOTTOM DIVIDER */}
         <div className="pb-8 md:pb-10 border-b border-border-theme">

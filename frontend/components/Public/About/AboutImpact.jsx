@@ -32,7 +32,7 @@ const COMMUNITY_CARDS = [
 
 export default function AboutImpact() {
   return (
-    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section data-theme="light" className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-transparent text-foreground overflow-hidden border-t border-border-theme">
       {/* Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-secondary/10 blur-[150px] rounded-full pointer-events-none" />
 
@@ -72,7 +72,12 @@ export default function AboutImpact() {
               delay={idx * 60}
               className="h-full"
             >
-              <div className="group h-full bg-surface border border-border-theme hover:border-secondary/60 rounded-[28px] p-7 flex flex-col justify-between shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 text-left">
+              <div className="group relative overflow-hidden h-full bg-surface border border-border-theme rounded-lg lg:rounded-xl p-7 flex flex-col justify-between shadow-sm hover:shadow-[0_14px_34px_-6px_rgba(255,79,135,0.24),0_6px_18px_-6px_rgba(30,58,138,0.18)] hover:-translate-y-1 transition-all duration-300 text-left">
+                {/* Clockwise Hover Border Trace (Top -> Right -> Bottom -> Left) */}
+                <span className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#ff4f87] to-[#1e3a8a] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-150 ease-linear delay-0" />
+                <span className="pointer-events-none absolute top-0 right-0 bottom-0 w-[2px] bg-gradient-to-b from-[#1e3a8a] to-[#ff4f87] origin-top scale-y-0 group-hover:scale-y-100 transition-transform duration-150 ease-linear delay-150" />
+                <span className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-l from-[#ff4f87] to-[#1e3a8a] origin-right scale-x-0 group-hover:scale-x-100 transition-transform duration-150 ease-linear delay-300" />
+                <span className="pointer-events-none absolute top-0 left-0 bottom-0 w-[2px] bg-gradient-to-t from-[#1e3a8a] to-[#ff4f87] origin-bottom scale-y-0 group-hover:scale-y-100 transition-transform duration-150 ease-linear delay-[450ms]" />
                 <div>
                   {/* Top Badge & Icon */}
                   <div className="flex items-center justify-between mb-5 pb-3 border-b border-border-theme">

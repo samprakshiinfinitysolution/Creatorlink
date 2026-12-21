@@ -73,8 +73,8 @@ function EntityAvatar({ image, name, size = "md", isBrand = false }) {
   return (
     <div
       className={`flex ${sizeClasses[size]} ${rounded} shrink-0 items-center justify-center font-bold border border-secondary/30 shadow-xs select-none ${isBrand
-          ? "bg-primary/10 text-primary dark:bg-white/10 dark:text-white"
-          : "bg-secondary/15 text-secondary-dark dark:text-secondary"
+        ? "bg-primary/10 text-primary dark:bg-white/10 dark:text-white"
+        : "bg-secondary/15 text-secondary-dark dark:text-secondary"
         }`}
     >
       {getInitials(name)}
@@ -116,8 +116,10 @@ export default function SpotlightCarousel() {
   const related = collabData.relatedCollaborations || [];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground transition-colors duration-300 pt-6 md:pt-8 pb-12 md:pb-20 px-4 sm:px-6 lg:px-10 xl:px-12 border-t border-border-theme">
-      {/* Ambient background aura */}
+<section
+  data-theme="light"
+  className="relative w-full bg-white text-slate-900 py-16 sm:py-20 lg:py-24 px-5 sm:px-8 lg:px-14"
+>      {/* Ambient background aura */}
       <div className="pointer-events-none absolute left-1/2 top-1/4 -translate-x-1/2 h-[350px] w-[600px] rounded-full bg-secondary/[0.035] dark:bg-secondary/[0.02] blur-[140px]" />
 
       <div className="mx-auto max-w-none relative z-10">

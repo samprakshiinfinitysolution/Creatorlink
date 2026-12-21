@@ -1,8 +1,399 @@
+// "use client";
+
+// import React, { useState, useEffect, useRef } from "react";
+// import Link from "next/link";
+// import Image from "next/image";
+// import {
+//   motion,
+//   useAnimationFrame,
+//   useMotionValue,
+//   useTransform,
+//   useScroll,
+//   useSpring,
+// } from "framer-motion";
+// import axiosInstance from "@/lib/axios";
+// import ScrollReveal from "@/components/theme/ScrollReveal";
+
+// // =========================================================
+// // HELPER FORMATTERS
+// // =========================================================
+// function getInitials(name) {
+//   if (!name || typeof name !== "string") return "CR";
+//   const parts = name.trim().split(/\s+/);
+//   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+//   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+// }
+
+// function formatAudience(count) {
+//   if (count === null || count === undefined || isNaN(count)) return "New";
+//   const num = Number(count);
+//   if (num <= 0) return "New";
+//   if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+//   if (num >= 1_000) return `${(num / 1_000).toFixed(num % 1000 === 0 ? 0 : 1).replace(/\.0$/, "")}K`;
+//   return `${num}`;
+// }
+
+// function formatEngagement(rate) {
+//   if (rate === null || rate === undefined || isNaN(rate)) return null;
+//   const num = Number(rate);
+//   if (num <= 0) return null;
+//   return `${num.toFixed(1).replace(/\.0$/, "")}%`;
+// }
+
+// function formatBaseRate(amount, currency = "INR") {
+//   if (amount === null || amount === undefined || isNaN(amount) || Number(amount) <= 0) {
+//     return "Custom Rate";
+//   }
+//   const symbol = currency === "USD" ? "$" : "₹";
+//   return `From ${symbol}${Number(amount).toLocaleString("en-IN")}`;
+// }
+
+// // =========================================================
+// // ORBITING CREATOR CARD (BOUNDED INSIDE DEDICATED STAGE)
+// // =========================================================
+// function OrbitCreatorCard({
+//   creator,
+//   index,
+//   total,
+//   angleProgress,
+//   isHovered,
+//   onHover,
+//   onLeave,
+// }) {
+//   const [imageError, setImageError] = useState(false);
+//   const imageSrc =
+//     !imageError &&
+//     (creator.displayImage || creator.profileImage || creator.portfolio?.coverImage);
+
+//   const baseAngle = (index / total) * Math.PI * 2;
+//   const currentAngle = useTransform(angleProgress, (p) => baseAngle + p);
+
+//   // Generous elliptical radius so cards float with clean spacing
+//   const x = useTransform(currentAngle, (a) => Math.cos(a) * 300);
+//   const y = useTransform(currentAngle, (a) => Math.sin(a) * 200);
+
+//   const scale = useTransform(currentAngle, (a) => {
+//     const depth = (Math.sin(a) + 1) / 2;
+//     return 0.78 + depth * 0.28;
+//   });
+
+//   const opacity = useTransform(currentAngle, (a) => {
+//     const depth = (Math.sin(a) + 1) / 2;
+//     return 0.45 + depth * 0.55;
+//   });
+
+//   const zIndex = useTransform(currentAngle, (a) => {
+//     if (isHovered) return 50;
+//     return Math.round(((Math.sin(a) + 1) / 2) * 30);
+//   });
+
+//   const rotateZ = useTransform(currentAngle, (a) => Math.cos(a) * -4);
+//   const eng = formatEngagement(creator.engagementRate);
+
+//   return (
+//     <motion.div
+//       style={{
+//         x,
+//         y,
+//         scale: isHovered ? 1.12 : scale,
+//         opacity: isHovered ? 1 : opacity,
+//         zIndex,
+//         rotateZ: isHovered ? 0 : rotateZ,
+//       }}
+//       onHoverStart={onHover}
+//       onHoverEnd={onLeave}
+//       className="absolute left-1/2 top-1/2 -ml-[92px] -mt-[58px] w-[184px] aspect-[16/10] rounded-lg overflow-hidden border border-white/80 dark:border-white/15 bg-white dark:bg-zinc-900 shadow-[0_18px_40px_rgba(255,79,135,0.14)] dark:shadow-2xl cursor-pointer will-change-transform group"
+//     >
+//       <Link href="/creators" className="block w-full h-full relative">
+//         {imageSrc ? (
+//           <Image
+//             src={imageSrc}
+//             alt={creator.name || "Creator"}
+//             fill
+//             sizes="184px"
+//             className="object-cover group-hover:scale-105 transition-transform duration-500"
+//             onError={() => setImageError(true)}
+//           />
+//         ) : (
+//           <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-rose-100 via-white to-violet-100 dark:from-zinc-800 dark:via-zinc-900 dark:to-rose-950/60 text-slate-900 dark:text-white">
+//             <span className="text-lg font-bold tracking-wider">
+//               {getInitials(creator.name)}
+//             </span>
+//           </div>
+//         )}
+
+//         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+
+//         <div className="absolute inset-0 p-2.5 flex flex-col justify-between text-white">
+//           <div className="flex items-center justify-between gap-1">
+//             <span className="text-[8px] font-bold uppercase tracking-wider bg-black/45 backdrop-blur-md px-1.5 py-0.5 rounded-full truncate">
+//               {creator.category || "Creator"}
+//             </span>
+//             <span className="text-[8px] font-bold text-emerald-300 bg-black/45 backdrop-blur-md px-1.5 py-0.5 rounded-full shrink-0">
+//               {formatAudience(creator.followerCount)}
+//             </span>
+//           </div>
+
+//           <div>
+//             <p className="font-serif italic text-sm leading-tight text-white truncate">
+//               {creator.name}
+//             </p>
+//             <div className="flex items-center justify-between gap-1 mt-0.5">
+//               <p className="text-[9px] text-[#ff7aa2] font-semibold truncate">
+//                 {formatBaseRate(creator.startingPrice, creator.currency)}
+//               </p>
+//               {eng && (
+//                 <span className="text-[9px] text-white/80 shrink-0">
+//                   {eng} ER
+//                 </span>
+//               )}
+//             </div>
+//           </div>
+//         </div>
+//       </Link>
+//     </motion.div>
+//   );
+// }
+
+// // =========================================================
+// // MAIN SECTION COMPONENT
+// // =========================================================
+// export default function CuratedCatalog() {
+//   const [creators, setCreators] = useState([]);
+//   const [totalCount, setTotalCount] = useState(null);
+//   const [loading, setLoading] = useState(true);
+//   const [hoveredId, setHoveredId] = useState(null);
+
+//   const angleProgress = useMotionValue(0);
+
+//   useAnimationFrame((_, delta) => {
+//     if (hoveredId !== null) return;
+//     angleProgress.set(angleProgress.get() + delta * 0.00018);
+//   });
+
+//   useEffect(() => {
+//     let isMounted = true;
+//     const fetchCatalogData = async () => {
+//       try {
+//         const response = await axiosInstance.get("/homepage/featured");
+//         if (isMounted && response.data?.success && response.data?.data) {
+//           const data = response.data.data;
+//           const list =
+//             Array.isArray(data.latestCreators) && data.latestCreators.length > 0
+//               ? data.latestCreators
+//               : Array.isArray(data.topCreators)
+//                 ? data.topCreators
+//                 : [];
+//           setCreators(list.slice(0, 7));
+//           if (typeof data.totalCreatorsCount === "number" && data.totalCreatorsCount > 0) {
+//             setTotalCount(data.totalCreatorsCount);
+//           }
+//         }
+//       } catch (err) {
+//         console.warn("CuratedCatalog fetch notice:", err?.message);
+//       } finally {
+//         if (isMounted) setLoading(false);
+//       }
+//     };
+
+//     fetchCatalogData();
+//     return () => {
+//       isMounted = false;
+//     };
+//   }, []);
+
+//   const sectionRef = useRef(null);
+//   const { scrollYProgress } = useScroll({
+//     target: sectionRef,
+//     offset: ["start end", "end start"],
+//   });
+//   const smoothScroll = useSpring(scrollYProgress, {
+//     stiffness: 90,
+//     damping: 22,
+//     mass: 0.3,
+//   });
+//   const orbitScrollY = useTransform(smoothScroll, [0, 1], [50, -50]);
+//   const orbitScrollScale = useTransform(smoothScroll, [0, 0.5, 1], [0.92, 1.03, 0.96]);
+//   const orbitScrollRotateX = useTransform(smoothScroll, [0, 0.5, 1], [10, 0, -10]);
+
+//   const orbitItems =
+//     creators.length > 0 && creators.length < 6
+//       ? [...creators, ...creators].slice(0, 7)
+//       : creators;
+
+//   return (
+//     <section
+//       ref={sectionRef}
+//       className="relative w-full overflow-hidden bg-gradient-to-b from-[#09090d] via-[#111118] to-[#09090d] text-white py-10 sm:py-12 lg:py-14 px-5 sm:px-8 lg:px-14 border-t border-white/10 transition-colors duration-300"
+//     >
+//       {/* Soft Ambient Glow */}
+//       <div className="pointer-events-none absolute right-10 top-1/2 -translate-y-1/2 h-[480px] w-[480px] rounded-full bg-gradient-to-tr from-[#ff4f87]/20 via-[#8b5cf6]/18 to-transparent blur-[120px]" />
+
+//       <div className="relative z-10 mx-auto max-w-[1440px] w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+//         {/* LEFT COLUMN: Editorial Headline, CTA & Inline Metrics (Zero Overlap) */}
+//         <ScrollReveal direction="up" className="lg:col-span-5 space-y-6">
+//           <span className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.2em] uppercase text-[#ff4f87] bg-white/5 border border-white/10 px-3.5 py-1.5 rounded-full">
+//             <span className="w-1.5 h-1.5 rounded-full bg-[#ff4f87]" />
+//             Featured Creators
+//           </span>
+
+//           <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-medium tracking-tight leading-[1.2] text-white font-sans">
+//             <span className="bg-gradient-to-r from-[#ff4f87] to-[#8b5cf6] bg-clip-text text-transparent font-semibold">
+//               Direct
+//             </span>{" "}
+//             is a feature. Most campaigns take weeks of DMs. CreatorLink launches in{" "}
+//             <span className="bg-gradient-to-r from-[#ff4f87] to-[#8b5cf6] bg-clip-text text-transparent font-semibold italic font-serif">
+//               days
+//             </span>{" "}
+//             — brief, creator, and escrow moving toward your growth.
+//           </h2>
+
+//           {/* Stats tucked cleanly under headline so nothing collides */}
+//           <div className="flex items-center gap-8 pt-2">
+//             <div>
+//               <p className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white tabular-nums">
+//                 {totalCount ? `${totalCount}+` : "20+"}
+//               </p>
+//               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-zinc-400">
+//                 Verified Creators
+//               </p>
+//             </div>
+//             <div className="h-10 w-px bg-rose-200 dark:bg-white/15" />
+//             <div>
+//               <p className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white tabular-nums">
+//                 4.9
+//               </p>
+//               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-zinc-400">
+//                 Client Rating
+//               </p>
+//             </div>
+//           </div>
+
+//           <div className="pt-2">
+//             <Link
+//               href="/creators"
+//               className="inline-flex items-center gap-2 rounded-full bg-[#ff4f87] hover:bg-[#ff3878] text-white text-xs sm:text-sm font-semibold px-7 py-3.5 shadow-lg shadow-[#ff4f87]/25 hover:scale-[1.02] transition-all duration-300 cursor-pointer"
+//             >
+//               <span>
+//                 {totalCount
+//                   ? `Explore ${totalCount.toLocaleString("en-IN")} Curated Creators`
+//                   : "Explore Curated Creators"}
+//               </span>
+//               <span>→</span>
+//             </Link>
+//           </div>
+//         </ScrollReveal>
+
+//         {/* RIGHT COLUMN: Dedicated Contained 3D Orbit Stage (Desktop) */}
+//         <motion.div
+//           style={{
+//             y: orbitScrollY,
+//             scale: orbitScrollScale,
+//             rotateX: orbitScrollRotateX,
+//             perspective: 1100,
+//           }}
+//           className="hidden lg:flex lg:col-span-7 relative h-[460px] xl:h-[540px] 2xl:h-[600px] items-center justify-center lg:scale-[0.78] xl:scale-[0.92] 2xl:scale-100 origin-center"
+//         >
+//           {/* Subtle Concentric Orbit Guide Rings */}
+//           <div className="pointer-events-none absolute w-[620px] h-[400px] rounded-full border border-white/10" />
+//           <div className="pointer-events-none absolute w-[380px] h-[250px] rounded-full border border-dashed border-white/15" />
+
+//           {/* Center Minimal Brand Pill */}
+//           <div className="pointer-events-none absolute z-10 flex flex-col items-center justify-center text-center">
+//             <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-rose-500/80 dark:text-rose-400">
+//               Live Roster
+//             </span>
+//           </div>
+
+//           {loading ? (
+//             <div className="w-56 h-56 rounded-full border-2 border-dashed border-rose-300/50 animate-spin" />
+//           ) : orbitItems.length > 0 ? (
+//             <div className="relative w-full h-full">
+//               {orbitItems.map((creator, index) => (
+//                 <OrbitCreatorCard
+//                   key={`${creator.id || index}-${index}`}
+//                   creator={creator}
+//                   index={index}
+//                   total={orbitItems.length}
+//                   angleProgress={angleProgress}
+//                   isHovered={hoveredId === `${creator.id}-${index}`}
+//                   onHover={() => setHoveredId(`${creator.id}-${index}`)}
+//                   onLeave={() => setHoveredId(null)}
+//                 />
+//               ))}
+//             </div>
+//           ) : null}
+//         </motion.div>
+//       </div>
+
+//       {/* MOBILE & TABLET HORIZONTAL SWIPE STRIP */}
+//       <div className="lg:hidden relative z-20 mt-10 -mx-5 sm:-mx-8 px-5 sm:px-8 flex gap-3.5 overflow-x-auto pb-3 snap-x snap-mandatory">
+//         {loading
+//           ? [0, 1, 2].map((idx) => (
+//             <div
+//               key={idx}
+//               className="w-[210px] aspect-[16/10] shrink-0 rounded-lg bg-rose-100/60 dark:bg-white/5 border border-rose-200/50 dark:border-white/10 animate-pulse"
+//             />
+//           ))
+//           : creators.slice(0, 6).map((creator, idx) => {
+//             const src =
+//               creator.displayImage ||
+//               creator.profileImage ||
+//               creator.portfolio?.coverImage;
+//             return (
+//               <Link
+//                 key={creator.id || idx}
+//                 href="/creators"
+//                 className="relative w-[210px] aspect-[16/10] shrink-0 snap-start rounded-lg overflow-hidden border border-white/80 dark:border-white/15 bg-white dark:bg-zinc-900 shadow-md"
+//               >
+//                 {src ? (
+//                   <Image
+//                     src={src}
+//                     alt={creator.name || "Creator"}
+//                     fill
+//                     sizes="210px"
+//                     className="object-cover"
+//                   />
+//                 ) : (
+//                   <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-100 to-violet-100 dark:from-zinc-800 dark:to-zinc-900 text-slate-900 dark:text-white font-bold">
+//                     {getInitials(creator.name)}
+//                   </div>
+//                 )}
+//                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+//                 <div className="absolute inset-x-0 bottom-0 p-3 text-white">
+//                   <p className="font-serif italic text-sm leading-tight truncate">
+//                     {creator.name}
+//                   </p>
+//                   <p className="text-[10px] text-[#ff7aa2] font-semibold truncate mt-0.5">
+//                     {formatBaseRate(creator.startingPrice, creator.currency)} •{" "}
+//                     {formatAudience(creator.followerCount)}
+//                   </p>
+//                 </div>
+//               </Link>
+//             );
+//           })}
+//       </div>
+//     </section>
+//   );
+// }
+
+
+
+
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import {
+  motion,
+  useAnimationFrame,
+  useMotionValue,
+  useTransform,
+  useScroll,
+  useSpring,
+  useVelocity,
+} from "framer-motion";
 import axiosInstance from "@/lib/axios";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
@@ -17,246 +408,190 @@ function getInitials(name) {
 }
 
 function formatAudience(count) {
-  if (count === null || count === undefined || isNaN(count)) return "Not added";
+  if (count === null || count === undefined || isNaN(count)) return "New";
   const num = Number(count);
-  if (num <= 0) return "Not added";
+  if (num <= 0) return "New";
   if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   if (num >= 1_000) return `${(num / 1_000).toFixed(num % 1000 === 0 ? 0 : 1).replace(/\.0$/, "")}K`;
   return `${num}`;
 }
 
 function formatEngagement(rate) {
-  if (rate === null || rate === undefined || isNaN(rate)) return "Not added";
+  if (rate === null || rate === undefined || isNaN(rate)) return null;
   const num = Number(rate);
-  if (num <= 0) return "Not added";
+  if (num <= 0) return null;
   return `${num.toFixed(1).replace(/\.0$/, "")}%`;
 }
 
 function formatBaseRate(amount, currency = "INR") {
   if (amount === null || amount === undefined || isNaN(amount) || Number(amount) <= 0) {
-    return "Not added";
+    return "Custom Rate";
   }
   const symbol = currency === "USD" ? "$" : "₹";
   return `From ${symbol}${Number(amount).toLocaleString("en-IN")}`;
 }
 
 // =========================================================
-// SVG ICONS
+// RESPONSIVE ORBIT CONFIGURATION PER SCREEN SIZE
 // =========================================================
-function VerifiedCheckIcon() {
-  return (
-    <svg
-      className="w-4 h-4 text-secondary shrink-0 inline-block"
-      viewBox="0 0 20 20"
-      fill="currentColor"
-    >
-      <path
-        fillRule="evenodd"
-        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
-function BookmarkIcon({ isSaved, className = "w-4 h-4" }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill={isSaved ? "currentColor" : "none"}
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-    </svg>
-  );
-}
-
-function ArrowRightIcon({ className = "w-4 h-4" }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={2}
-    >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-    </svg>
-  );
-}
+const ORBIT_CONFIG = {
+  mobile: {
+    rx: 118,
+    ry: 92,
+    cardClass: "w-[116px] -ml-[58px] -mt-[36px] rounded-lg",
+    sizes: "116px",
+    ringOuter: "w-[236px] h-[184px]",
+    ringInner: "w-[148px] h-[116px]",
+    stageHeight: "h-[285px]",
+  },
+  tablet: {
+    rx: 215,
+    ry: 145,
+    cardClass: "w-[154px] -ml-[77px] -mt-[48px] rounded-lg",
+    sizes: "154px",
+    ringOuter: "w-[430px] h-[290px]",
+    ringInner: "w-[270px] h-[185px]",
+    stageHeight: "h-[395px]",
+  },
+  laptop: {
+    rx: 465,
+    ry: 198,
+    cardClass: "w-[196px] -ml-[98px] -mt-[61px] rounded-lg",
+    sizes: "196px",
+    ringOuter: "w-[920px] h-[380px]",
+    ringInner: "w-[660px] h-[270px]",
+    stageHeight: "h-[450px]",
+  },
+  desktop: {
+    rx: 575,
+    ry: 225,
+    cardClass: "w-[220px] -ml-[110px] -mt-[69px] rounded-lg",
+    sizes: "220px",
+    ringOuter: "w-[1140px] h-[430px]",
+    ringInner: "w-[820px] h-[300px]",
+    stageHeight: "h-[550px] 2xl:h-[590px]",
+  },
+};
 
 // =========================================================
-// DYNAMIC CREATOR CARD COMPONENT
+// ORBITING CREATOR CARD (WORKS ON ALL SCREENS)
 // =========================================================
-function CreatorCard({ creator, index }) {
-  const [isSaved, setIsSaved] = useState(false);
+function OrbitCreatorCard({
+  creator,
+  index,
+  total,
+  angleProgress,
+  scrollImpulse,
+  cfg,
+  isHovered,
+  onHover,
+  onLeave,
+}) {
   const [imageError, setImageError] = useState(false);
+  const imageSrc =
+    !imageError &&
+    (creator.displayImage || creator.profileImage || creator.portfolio?.coverImage);
 
-  const imageSrc = !imageError && (creator.displayImage || creator.profileImage || creator.portfolio?.coverImage);
+  const baseAngle = (index / total) * Math.PI * 2;
+  const currentAngle = useTransform(angleProgress, (p) => baseAngle + p);
 
-  // Dynamic Badge Assignment
-  let badge = "FEATURED";
-  let badgeColor = "bg-secondary text-white";
-  if (creator.isVerifiedBadge) {
-    badge = "VERIFIED PRO";
-    badgeColor = "bg-tertiary text-white dark:bg-purple-600";
-  } else if (index === 0) {
-    badge = "LATEST #1";
-    badgeColor = "bg-secondary text-white";
-  } else if (creator.startingPrice) {
-    badge = "BOOKING OPEN";
-    badgeColor = "bg-emerald-500 text-white dark:bg-emerald-600";
-  }
+  const x = useTransform([currentAngle, scrollImpulse], ([a, imp]) => {
+    const spread = 1 + Math.min(Math.abs(imp) * 0.07, 0.12);
+    return Math.cos(a) * cfg.rx * spread;
+  });
 
-  const fitBadge = creator.engagementRate
-    ? `${Math.min(99, Math.max(90, Math.round(90 + Number(creator.engagementRate))))}% Fit`
-    : "Verified Profile";
+  const y = useTransform([currentAngle, scrollImpulse], ([a, imp]) => {
+    const spread = 1 + Math.min(Math.abs(imp) * 0.05, 0.1);
+    const wave = imp * (index % 2 === 0 ? 9 : -9);
+    return Math.sin(a) * cfg.ry * spread + wave;
+  });
 
-  const deliverableText =
-    creator.portfolio?.title ||
-    (creator.category || "Not added");
+  const scale = useTransform([currentAngle, scrollImpulse], ([a, imp]) => {
+    const depth = (Math.sin(a) + 1) / 2;
+    const boost = Math.min(Math.abs(imp) * 0.04, 0.08);
+    return 0.78 + depth * 0.28 + boost;
+  });
+
+  const opacity = useTransform(currentAngle, (a) => {
+    const depth = (Math.sin(a) + 1) / 2;
+    return 0.92 + depth * 0.08;
+  });
+
+  const zIndex = useTransform(currentAngle, (a) => {
+    if (isHovered) return 50;
+    return Math.round(((Math.sin(a) + 1) / 2) * 30);
+  });
+
+  const rotateZ = useTransform([currentAngle, scrollImpulse], ([a, imp]) => {
+    return Math.cos(a) * -4 + imp * (index % 2 === 0 ? 2 : -2);
+  });
+
+  const eng = formatEngagement(creator.engagementRate);
 
   return (
-    <div className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-border-theme bg-surface shadow-xs hover:border-secondary/60 dark:hover:border-secondary/60 hover:shadow-[0_12px_35px_rgba(255,79,135,0.18)] dark:hover:shadow-[0_12px_35px_rgba(255,79,135,0.22)] hover:-translate-y-1 transition-all duration-300">
-      {/* CREATOR IMAGE + TOP BADGES + DESKTOP HOVER OVERLAY */}
-      <div className="relative w-full aspect-[4/4.8] shrink-0 overflow-hidden bg-black/5 dark:bg-white/5">
+    <motion.div
+      style={{
+        x,
+        y,
+        scale: isHovered ? 1.12 : scale,
+        opacity: isHovered ? 1 : opacity,
+        zIndex,
+        rotateZ: isHovered ? 0 : rotateZ,
+      }}
+      onHoverStart={onHover}
+      onHoverEnd={onLeave}
+      onTouchStart={onHover}
+      onTouchEnd={onLeave}
+      className={`absolute left-1/2 top-1/2 ${cfg.cardClass} aspect-[16/10] overflow-hidden border border-white/15 bg-zinc-900 shadow-2xl cursor-pointer will-change-transform group`}
+    >
+      <Link href="/creators" className="block w-full h-full relative">
         {imageSrc ? (
           <Image
             src={imageSrc}
             alt={creator.name || "Creator"}
             fill
-            className="h-full w-full object-cover transition-all duration-500 group-hover:scale-105 group-hover:blur-[2px] group-hover:brightness-[0.75]"
-            sizes="(max-width: 768px) 100vw, 33vw"
+            sizes={cfg.sizes}
+            className="object-cover group-hover:scale-105 transition-transform duration-500"
             onError={() => setImageError(true)}
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center p-4 bg-gradient-to-br from-surface-muted via-surface to-secondary/10 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary/15 border border-secondary/30 text-secondary-dark text-xl font-bold shadow-xs">
+          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-zinc-800 via-zinc-900 to-rose-950/60 text-white">
+            <span className="text-sm sm:text-lg font-bold tracking-wider">
               {getInitials(creator.name)}
-            </div>
-            <p className="mt-2.5 max-w-[160px] truncate text-xs font-semibold text-primary">
-              {creator.name}
-            </p>
-            <p className="mt-0.5 max-w-[160px] truncate text-[10px] text-text-secondary">
-              {creator.category || "Content Creator"}
-            </p>
+            </span>
           </div>
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 opacity-75 group-hover:opacity-90 transition-opacity duration-300 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
 
-        {/* Top-Left Status Badge */}
-        <span
-          className={`absolute top-3.5 left-3.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-sm backdrop-blur-md z-10 ${badgeColor}`}
-        >
-          {badge}
-        </span>
-
-        {/* Top-Right Fit Badge */}
-        <span className="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full text-[11px] font-semibold text-white bg-black/65 dark:bg-black/80 backdrop-blur-md border border-white/20 z-10">
-          {fitBadge}
-        </span>
-
-        {/* DESKTOP HOVER OVERLAY BUTTONS (Media Kit & Book Now) */}
-        <div className="hidden md:flex absolute inset-0 z-20 items-center justify-center gap-2.5 px-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 backdrop-blur-[2px] bg-black/30">
-          <Link
-            href="/creators"
-            className="inline-flex items-center justify-center bg-white text-black font-semibold text-xs py-2.5 px-4 rounded-full shadow-md hover:bg-gray-100 hover:scale-105 transition-all cursor-pointer whitespace-nowrap"
-          >
-            Media Kit
-          </Link>
-          <Link
-            href="/signup?role=brand"
-            className="inline-flex items-center justify-center bg-secondary text-white font-semibold text-xs py-2.5 px-4 rounded-full shadow-md hover:bg-secondary-dark hover:scale-105 transition-all cursor-pointer whitespace-nowrap"
-          >
-            Book Now
-          </Link>
-        </div>
-      </div>
-
-      {/* CARD BODY DETAILS */}
-      <div className="p-4 sm:p-5 flex flex-col flex-1 justify-between gap-4">
-        {/* Creator Name, Handle & Base Rate Header */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 mb-0.5">
-              <h3 className="truncate text-base sm:text-lg font-semibold text-foreground tracking-tight group-hover:text-secondary transition-colors">
-                {creator.name}
-              </h3>
-              <VerifiedCheckIcon />
-            </div>
-            <p className="text-xs text-text-secondary truncate">
-              {creator.handle} • {creator.category || "Creator"}
-              {creator.location ? `, ${creator.location}` : ""}
-            </p>
-          </div>
-
-          <div className="text-right shrink-0">
-            <span className="block text-[9px] uppercase tracking-wider text-text-secondary font-medium">
-              BASE RATE
+        <div className="absolute inset-0 p-1.5 sm:p-2.5 flex flex-col justify-between text-white">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[6.5px] sm:text-[8px] font-bold uppercase tracking-wider bg-black/45 backdrop-blur-md px-1.5 py-0.5 rounded-full truncate">
+              {creator.category || "Creator"}
             </span>
-            <span className="text-xs sm:text-sm font-bold text-foreground">
-              {formatBaseRate(creator.startingPrice, creator.currency)}
-            </span>
-          </div>
-        </div>
-
-        {/* Metrics Row (Audience, Engagement, Deliverable) */}
-        <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-surface-muted border border-border-theme text-left">
-          <div className="min-w-0">
-            <span className="block text-[9px] uppercase tracking-wider text-text-secondary font-medium truncate">
-              Audience
-            </span>
-            <span className="text-xs font-bold text-foreground truncate block">
+            <span className="text-[6.5px] sm:text-[8px] font-bold text-emerald-300 bg-black/45 backdrop-blur-md px-1.5 py-0.5 rounded-full shrink-0">
               {formatAudience(creator.followerCount)}
             </span>
           </div>
-          <div className="min-w-0">
-            <span className="block text-[9px] uppercase tracking-wider text-text-secondary font-medium truncate">
-              Engagement
-            </span>
-            <span className="text-xs font-bold text-foreground truncate block">
-              {formatEngagement(creator.engagementRate)}
-            </span>
-          </div>
-          <div className="min-w-0">
-            <span className="block text-[9px] uppercase tracking-wider text-text-secondary font-medium truncate">
-              Deliverable
-            </span>
-            <span className="text-xs font-bold text-foreground truncate block">
-              {deliverableText}
-            </span>
+
+          <div>
+            <p className="font-serif italic text-[11px] sm:text-sm leading-tight text-white truncate">
+              {creator.name}
+            </p>
+            <div className="flex items-center justify-between gap-1 mt-0.5">
+              <p className="text-[7.5px] sm:text-[9px] text-[#ff7aa2] font-semibold truncate">
+                {formatBaseRate(creator.startingPrice, creator.currency)}
+              </p>
+              {eng && (
+                <span className="hidden sm:inline text-[9px] text-white/80 shrink-0">
+                  {eng} ER
+                </span>
+              )}
+            </div>
           </div>
         </div>
-
-        {/* MOBILE ONLY BOTTOM ACTIONS (Send Campaign Brief + Bookmark Button) */}
-        <div className="flex md:hidden items-center gap-2 pt-1">
-          <Link
-            href="/signup?role=brand"
-            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-white dark:bg-white dark:text-black hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white py-2.5 px-4 text-xs font-semibold shadow-xs transition-all cursor-pointer"
-          >
-            <span>Send Campaign Brief</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setIsSaved(!isSaved)}
-            className={`inline-flex items-center justify-center w-9.5 h-9.5 rounded-xl border border-border-theme transition-all cursor-pointer ${
-              isSaved
-                ? "bg-secondary/10 border-secondary text-secondary"
-                : "bg-surface-muted text-text-secondary hover:text-foreground hover:border-border-theme"
-            }`}
-            aria-label="Bookmark creator"
-          >
-            <BookmarkIcon isSaved={isSaved} className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-    </div>
+      </Link>
+    </motion.div>
   );
 }
 
@@ -267,6 +602,62 @@ export default function CuratedCatalog() {
   const [creators, setCreators] = useState([]);
   const [totalCount, setTotalCount] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [hoveredId, setHoveredId] = useState(null);
+  const [tier, setTier] = useState("desktop");
+
+  const sectionRef = useRef(null);
+  const angleProgress = useMotionValue(0);
+
+  // Detect exact viewport tier so orbit fits cleanly on mobile, tablet, laptop & desktop
+  useEffect(() => {
+    const updateTier = () => {
+      const w = window.innerWidth;
+      if (w < 640) setTier("mobile");
+      else if (w < 1024) setTier("tablet");
+      else if (w < 1280) setTier("laptop");
+      else setTier("desktop");
+    };
+    updateTier();
+    window.addEventListener("resize", updateTier, { passive: true });
+    return () => window.removeEventListener("resize", updateTier);
+  }, []);
+
+  const cfg = ORBIT_CONFIG[tier] || ORBIT_CONFIG.desktop;
+
+  // Track global scroll velocity so scrolling UP reverses & boosts the orbit
+  const { scrollY, scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+
+  const scrollVelocity = useVelocity(scrollY);
+  const smoothVelocity = useSpring(scrollVelocity, {
+    damping: 35,
+    stiffness: 180,
+    mass: 0.4,
+  });
+
+  const scrollImpulse = useTransform(smoothVelocity, [-1800, 0, 1800], [-1.4, 0, 1.4]);
+
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 90,
+    damping: 22,
+    mass: 0.3,
+  });
+
+  const orbitScrollY = useTransform(smoothScroll, [0, 1], [40, -40]);
+  const orbitScrollScale = useTransform(smoothScroll, [0, 0.5, 1], [0.92, 1.03, 0.95]);
+  const orbitScrollRotateX = useTransform(smoothScroll, [0, 0.5, 1], [12, 0, -12]);
+
+  const textScrollY = useTransform(smoothScroll, [0, 0.5, 1], [24, 0, -20]);
+  const textOpacity = useTransform(smoothScroll, [0, 0.16, 0.85, 1], [0.45, 1, 1, 0.55]);
+
+  useAnimationFrame((_, delta) => {
+    if (hoveredId !== null) return;
+    const baseSpeed = 0.00018;
+    const velocityBoost = scrollImpulse.get() * 0.00065;
+    angleProgress.set(angleProgress.get() + delta * (baseSpeed + velocityBoost));
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -275,14 +666,13 @@ export default function CuratedCatalog() {
         const response = await axiosInstance.get("/homepage/featured");
         if (isMounted && response.data?.success && response.data?.data) {
           const data = response.data.data;
-          // Prefer latestCreators sorted by newest createdAt, fallback to topCreators
           const list =
             Array.isArray(data.latestCreators) && data.latestCreators.length > 0
               ? data.latestCreators
               : Array.isArray(data.topCreators)
-              ? data.topCreators
-              : [];
-          setCreators(list.slice(0, 4));
+                ? data.topCreators
+                : [];
+          setCreators(list.slice(0, 7));
           if (typeof data.totalCreatorsCount === "number" && data.totalCreatorsCount > 0) {
             setTotalCount(data.totalCreatorsCount);
           }
@@ -300,102 +690,104 @@ export default function CuratedCatalog() {
     };
   }, []);
 
+  const orbitItems =
+    creators.length > 0 && creators.length < 6
+      ? [...creators, ...creators].slice(0, 7)
+      : creators;
+
   return (
-    <section className="relative overflow-hidden bg-background text-foreground transition-colors duration-300 pt-6 pb-10 md:pt-8 md:pb-20 px-4 sm:px-6 lg:px-12 border-t border-border-theme">
-      {/* Ambient Glow */}
-      <div className="pointer-events-none absolute right-0 top-1/4 h-[350px] w-[350px] rounded-full bg-secondary/[0.05] dark:bg-secondary/[0.03] blur-[120px]" />
+    <section
+      ref={sectionRef}
+      data-theme="dark"
+      className="relative w-full overflow-hidden bg-transparent text-white py-10 sm:py-12 lg:py-14 px-4 sm:px-8 lg:px-14"
+    >
+      {/* Soft Ambient Glow */}
+      <div
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[380px] w-[380px] sm:h-[460px] sm:w-[460px] lg:h-[580px] lg:w-[580px] rounded-full blur-[90px] sm:blur-[110px]"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(255, 79, 135, 0.42) 0%, rgba(219, 39, 119, 0.22) 38%, rgba(139, 92, 246, 0.12) 58%, transparent 74%)",
+        }}
+      />
 
-      <div className="mx-auto max-w-none">
-        {/* =========================================================
-            MOBILE HEADER (< 768px)
-        ========================================================= */}
-        <ScrollReveal direction="up" className="flex md:hidden items-center justify-between mb-6">
-          <div>
-            <h2 className="text-xl font-bold font-serif tracking-tight text-foreground">
-              Featured Creators
+      <div className="relative z-10 mx-auto max-w-[1440px] w-full lg:min-h-[520px] xl:min-h-[560px] flex flex-col items-center justify-center gap-8 lg:gap-0">
+        {/* CENTERED CONTENT: Editorial Headline, Metrics & CTA */}
+        <motion.div
+          style={{ y: textScrollY, opacity: textOpacity }}
+          className="relative z-30 max-w-md xl:max-w-lg mx-auto text-center will-change-transform px-2"
+        >
+          <ScrollReveal direction="up" className="space-y-4 sm:space-y-5 flex flex-col items-center">
+
+
+            <h2 className="text-[22px] sm:text-2xl lg:text-[28px] xl:text-[32px] font-medium tracking-tight leading-[1.24] text-white font-sans">
+              <span className="bg-gradient-to-r from-[#ff4f87] to-[#8b5cf6] bg-clip-text text-transparent font-semibold">
+                Direct
+              </span>{" "}
+              is a advantage. Launch campaigns in days, not{" "}
+              <span className="bg-gradient-to-r from-[#ff4f87] to-[#8b5cf6] bg-clip-text text-transparent font-semibold italic font-serif">
+                weeks
+              </span>{" "}
+              — with creators, clear briefs, and secure escrow.
             </h2>
-            <p className="text-xs text-text-secondary mt-0.5">
-              Top engagement, verified profiles & high impact
-            </p>
-          </div>
-          <Link
-            href="/creators"
-            className="text-xs font-bold tracking-wider text-secondary uppercase hover:underline cursor-pointer shrink-0 ml-2"
-          >
-            {totalCount ? `VIEW ALL (${totalCount})` : "VIEW ALL"}
-          </Link>
-        </ScrollReveal>
 
-        {/* =========================================================
-            DESKTOP HEADER (>= 768px)
-        ========================================================= */}
-        <ScrollReveal direction="up" className="hidden md:flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-          <div className="max-w-none">
-            <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-2">
-              FEATURED CREATORS
-            </span>
-            <h2 className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-foreground leading-[1.15] xl:whitespace-nowrap">
-              Your next collaboration is here.
-            </h2>
-          </div>
-          <div className="max-w-md">
-            <p className="text-sm lg:text-base text-text-secondary leading-relaxed">
-              Hand-vetted creators with authentic audience metrics, clear pricing,
-              and reliable campaign deliverables.
-            </p>
-          </div>
-        </ScrollReveal>
 
-        {/* =========================================================
-            CREATORS GRID / LIST
-        ========================================================= */}
-        {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-            {[0, 1, 2, 3].map((idx) => (
-              <div
-                key={idx}
-                className="flex flex-col h-[420px] rounded-2xl border border-border-theme bg-surface p-4 animate-pulse justify-between"
+
+            <div className="pt-1">
+              <Link
+                href="/creators"
+                className="inline-flex items-center gap-2 rounded-full bg-[#ff4f87] hover:bg-[#ff3878] text-white text-xs sm:text-sm font-semibold px-6 sm:px-7 py-3 sm:py-3.5 shadow-lg shadow-[#ff4f87]/25 hover:scale-[1.02] transition-all duration-300 cursor-pointer"
               >
-                <div className="w-full aspect-[4/4.8] rounded-xl bg-surface-muted" />
-                <div className="mt-4 space-y-2">
-                  <div className="h-4 bg-surface-muted rounded w-3/4" />
-                  <div className="h-3 bg-surface-muted rounded w-1/2" />
-                </div>
-                <div className="h-12 bg-surface-muted rounded-xl mt-3" />
-              </div>
-            ))}
-          </div>
-        ) : creators.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-            {creators.map((creator, index) => (
-              <ScrollReveal
-                key={creator.id || index}
-                direction="up"
-                delay={index * 100}
-                className="h-full"
-              >
-                <CreatorCard creator={creator} index={index} />
-              </ScrollReveal>
-            ))}
-          </div>
-        ) : null}
+                <span>
+                  {totalCount
+                    ? `Explore ${totalCount.toLocaleString("en-IN")} Curated Creators`
+                    : "Explore Curated Creators"}
+                </span>
+                <span>→</span>
+              </Link>
+            </div>
+          </ScrollReveal>
+        </motion.div>
 
-        {/* =========================================================
-            CENTERED CTA BUTTON (DESKTOP ONLY)
-        ========================================================= */}
-        <ScrollReveal direction="up" delay={200} className="hidden md:flex mt-12 md:mt-14 justify-center">
-          <Link
-            href="/creators"
-            className="inline-flex items-center gap-2 rounded-full border border-border-theme bg-surface text-foreground text-xs md:text-sm font-semibold px-7 py-3.5 shadow-sm hover:border-secondary dark:hover:border-secondary hover:shadow-[0_0_25px_rgba(255,79,135,0.35)] dark:hover:shadow-[0_0_25px_rgba(255,79,135,0.25)] transition-all duration-300 transform hover:scale-[1.02] cursor-pointer"
-          >
-            <span>
-              {totalCount
-                ? `View All ${totalCount.toLocaleString("en-IN")} Curated Creators`
-                : "View All Curated Creators"}
+        {/* FULL-SECTION 3D ORBIT RING (ORBITS AROUND CENTERED CONTENT ON DESKTOP) */}
+        <motion.div
+          style={{
+            y: orbitScrollY,
+            scale: orbitScrollScale,
+            rotateX: orbitScrollRotateX,
+            perspective: 1100,
+          }}
+          className={`flex relative lg:absolute lg:inset-0 ${cfg.stageHeight} lg:h-full w-full items-center justify-center origin-center will-change-transform`}
+        >
+
+
+          {/* Center Minimal Brand Pill (Mobile/Tablet only) */}
+          <div className="pointer-events-none absolute z-10 flex lg:hidden flex-col items-center justify-center text-center">
+            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.2em] text-rose-400">
+              Live Roster
             </span>
-            <ArrowRightIcon className="w-4 h-4 ml-0.5 text-foreground" />
-          </Link>
-        </ScrollReveal>
+          </div>
+
+          {loading ? (
+            <div className="w-36 h-36 sm:w-56 sm:h-56 rounded-full border-2 border-dashed border-rose-300/50 animate-spin" />
+          ) : orbitItems.length > 0 ? (
+            <div className="relative w-full h-full">
+              {orbitItems.map((creator, index) => (
+                <OrbitCreatorCard
+                  key={`${creator.id || index}-${index}`}
+                  creator={creator}
+                  index={index}
+                  total={orbitItems.length}
+                  angleProgress={angleProgress}
+                  scrollImpulse={scrollImpulse}
+                  cfg={cfg}
+                  isHovered={hoveredId === `${creator.id}-${index}`}
+                  onHover={() => setHoveredId(`${creator.id}-${index}`)}
+                  onLeave={() => setHoveredId(null)}
+                />
+              ))}
+            </div>
+          ) : null}
+        </motion.div>
       </div>
     </section>
   );

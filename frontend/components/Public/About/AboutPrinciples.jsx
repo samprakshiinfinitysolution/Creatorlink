@@ -40,7 +40,7 @@ export default function AboutPrinciples() {
   ];
 
   return (
-    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section data-theme="light" className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-transparent text-foreground overflow-hidden border-t border-border-theme">
       {/* Background Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-secondary/10 blur-[150px] rounded-full pointer-events-none" />
 
@@ -80,7 +80,7 @@ export default function AboutPrinciples() {
               delay={idx * 60}
               className="h-full"
             >
-              <div className="group h-full bg-surface border border-border-theme hover:border-secondary/60 rounded-[28px] p-6 sm:p-7 flex flex-col justify-between shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 text-left">
+              <div className="group relative overflow-hidden h-full bg-surface border border-border-theme hover:border-sky-400 rounded-[28px] p-6 sm:p-7 flex flex-col justify-between shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 text-left">
                 <div>
                   {/* Top Bar: Number & Icon */}
                   <div className="flex items-center justify-between mb-5 pb-3 border-b border-border-theme">
@@ -107,6 +107,9 @@ export default function AboutPrinciples() {
                     {p.description}
                   </p>
                 </div>
+
+                {/* Bottom Expanding Gradient Underline */}
+                <span className="pointer-events-none absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-[#ff4f87] via-sky-400 to-[#8b5cf6] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-500 ease-out" />
               </div>
             </ScrollReveal>
           ))}

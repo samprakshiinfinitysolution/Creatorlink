@@ -25,7 +25,7 @@ export default function AboutPerspectives() {
   ];
 
   return (
-    <section className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-background text-foreground overflow-hidden border-t border-border-theme">
+    <section data-theme="light" className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-transparent text-foreground overflow-hidden border-t border-border-theme">
       {/* Background Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] sm:w-[600px] lg:w-[800px] h-[350px] sm:h-[600px] lg:h-[800px] bg-secondary/10 blur-[150px] rounded-full pointer-events-none" />
 
@@ -49,7 +49,7 @@ export default function AboutPerspectives() {
 
             {/* Description */}
             <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-4xl mx-auto text-center">
-              Our mission is to make it easier for brands and creators to find each other and work together. We want to create a space where creative talent can be discovered, brand ideas can find the right voices and collaboration opportunities can become easier to explore.
+              Our mission is to connect brands with the right creators, making creative talent easier to discover and meaningful collaborations easier to build.
             </p>
           </div>
         </ScrollReveal>

@@ -61,134 +61,16 @@ export default function PricingPlans() {
   );
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground pt-24 sm:pt-28 lg:pt-32 pb-16 sm:pb-24 px-2 sm:px-4 lg:px-6 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-24 sm:pt-28 lg:pt-32 pb-16 sm:pb-24 px-2 sm:px-4 lg:px-6 border-b border-border-theme/60 transition-colors duration-300">
       {/* Background ambient lighting */}
       <div className="pointer-events-none absolute left-1/2 top-1/4 -translate-x-1/2 h-[550px] w-[800px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[180px]" />
 
       <div className="w-full max-w-none mx-auto relative z-10 px-2 sm:px-4">
         
         {/* =========================================================
-            1. TOP HERO SECTION: PROMINENT, EQUALLY ALIGNED IMAGE & CONTENT
-        ========================================================= */}
-        <div className="w-full mb-12 sm:mb-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-12 items-stretch">
-            
-            {/* LEFT COLUMN: HERO CONTENT (Large, Spacious & Aligned) */}
-            <ScrollReveal
-              direction="up"
-              delay={0}
-              className="lg:col-span-7 flex flex-col justify-center text-left"
-            >
-              {/* Eyebrow Pill */}
-              <div className="inline-flex items-center gap-2 bg-secondary/15 dark:bg-secondary/20 border border-pink-200/80 dark:border-pink-500/20 rounded-full px-4 py-1.5 mb-5 shadow-xs self-start">
-                <span className="w-2 h-2 rounded-full bg-secondary" />
-                <span className="text-xs font-bold tracking-wider uppercase text-slate-800 dark:text-foreground font-sans">
-                  SIMPLE &amp; TRANSPARENT PRICING
-                </span>
-              </div>
-
-              {/* Main Heading */}
-              <h1 className="text-3xl sm:text-4xl md:text-5xl xl:text-6xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.12] mb-4">
-                The Right Plan for Every Collaboration.
-              </h1>
-
-              {/* Description */}
-              <p className="text-base sm:text-lg text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-4 max-w-2xl">
-                Whether you&apos;re a brand looking to build creator campaigns or a creator ready to explore new opportunities, CreatorLink offers flexible options to help you get started.
-              </p>
-
-              {/* Supporting Line */}
-              <p className="text-sm sm:text-base font-semibold text-secondary dark:text-pink-300 font-sans mb-6">
-                Clear pricing for brands. Flexible access for creators.
-              </p>
-
-              {/* 3 Core Value Pillars */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-4 border-t border-slate-200/80 dark:border-white/10 font-sans">
-                <div className="flex items-center gap-2.5 bg-white/70 dark:bg-surface/70 border border-slate-200/70 dark:border-white/10 rounded-2xl p-3 shadow-2xs">
-                  <span className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
-                    ✓
-                  </span>
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    5-Day Free Brand Trial
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2.5 bg-white/70 dark:bg-surface/70 border border-slate-200/70 dark:border-white/10 rounded-2xl p-3 shadow-2xs">
-                  <span className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
-                    ✓
-                  </span>
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    Free to Join for Creators
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2.5 bg-white/70 dark:bg-surface/70 border border-slate-200/70 dark:border-white/10 rounded-2xl p-3 shadow-2xs">
-                  <span className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
-                    ✓
-                  </span>
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    Zero Hidden Markup
-                  </span>
-                </div>
-              </div>
-            </ScrollReveal>
-
-            {/* RIGHT COLUMN: LARGE EDITORIAL IMAGE SHOWCASE (Matched Height & Symmetrical) */}
-            <ScrollReveal
-              direction="up"
-              delay={40}
-              className="lg:col-span-5 w-full flex"
-            >
-              <div className="relative w-full rounded-[28px] sm:rounded-[36px] overflow-hidden border border-slate-200/90 dark:border-white/10 shadow-xl bg-slate-900 min-h-[360px] sm:min-h-[420px] lg:min-h-[460px] flex flex-col justify-between p-6 sm:p-8 group">
-                {/* Background Image */}
-                <Image
-                  src="https://res.cloudinary.com/atr5osne/image/upload/v1792054714/creatorlink/public/editorial/se3wpecdot8jphnowzci.webp"
-                  alt="CreatorLink Creator Collaboration"
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 42vw"
-                  className="object-cover object-center opacity-85 group-hover:scale-105 transition-transform duration-700 ease-out"
-                  priority
-                />
-
-                {/* Dark Vignette Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-slate-950/60 pointer-events-none" />
-
-                {/* Top Floating Badge */}
-                <div className="relative z-10 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur-md border border-white/25 text-white text-[11px] font-extrabold uppercase tracking-wider font-sans shadow-sm">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    DIRECT BRAND-CREATOR LINK
-                  </span>
-                  <span className="text-white/80 text-[11px] font-semibold font-sans bg-black/40 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
-                    Verified Workflows
-                  </span>
-                </div>
-
-                {/* Bottom Glass Overlay Card */}
-                <div className="relative z-10 bg-white/10 dark:bg-white/5 backdrop-blur-xl border border-white/20 rounded-2xl sm:rounded-3xl p-5 text-white text-left shadow-2xl">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-secondary text-sm">✦</span>
-                    <span className="text-[11px] uppercase font-extrabold tracking-widest text-pink-200 font-sans">
-                      COLLABORATION PLATFORM
-                    </span>
-                  </div>
-                  <h3 className="font-serif text-lg sm:text-xl font-bold leading-tight mb-1.5 text-white">
-                    Where Brands &amp; Creators Build Together.
-                  </h3>
-                  <p className="text-xs text-slate-200 font-sans leading-relaxed">
-                    Transparent budgets, direct creator messaging, and complete campaign management in one unified space.
-                  </p>
-                </div>
-              </div>
-            </ScrollReveal>
-
-          </div>
-        </div>
-
-        {/* =========================================================
             2. BOTTOM PRICING SECTION: EXACTLY AS IN USER SCREENSHOT
         ========================================================= */}
-        <div className="w-full pt-8 sm:pt-10 border-t border-slate-200/80 dark:border-white/10">
+        <div className="w-full pt-2 sm:pt-4">
           
           {/* Top Bar: Left = Tabs [For Brands | For Creators], Right = Monthly / Yearly Toggle */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
@@ -260,7 +142,7 @@ export default function PricingPlans() {
           {/* Subtitle Description below the bar */}
           <p className="text-xs sm:text-sm text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-8 sm:mb-10 text-left max-w-3xl">
             {audienceTab === "brands"
-              ? "Choose a plan that fits your campaign goals and business needs. Every eligible brand plan includes a 5-day free trial, subject to the configured trial rules."
+              ? "Choose a plan that fits your campaign goals and business needs. Every eligible brand plan includes a 5-day free trial"
               : "Join CreatorLink, showcase your work and explore brand opportunities. A paid creator subscription is optional, not compulsory."}
           </p>
 
@@ -306,23 +188,23 @@ export default function PricingPlans() {
               {!loading && !error && brandPlans.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch">
                   {/* Brand Free Trial Card */}
-                  <div className="rounded-3xl bg-white dark:bg-surface border border-border-theme p-7 sm:p-8 shadow-xs flex flex-col justify-between">
+                  <div className="rounded-3xl bg-white dark:bg-surface border border-border-theme p-5 sm:p-6 shadow-xs flex flex-col justify-between">
                     <div>
                       <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                         FREE TRIAL
                       </span>
                       <h3 className="font-serif text-2xl font-bold text-foreground mt-4">Free Trial</h3>
-                      <p className="text-xs text-text-secondary mt-2 leading-relaxed">
+                      <p className="text-sm sm:text-[15px] text-text-secondary mt-2 leading-relaxed">
                         Try CreatorLink with Brand credits and campaign tools. Available once per lifetime.
                       </p>
-                      <div className="mt-6 pb-6 border-b border-border-theme">
+                      <div className="mt-4 pb-4 border-b border-border-theme">
                         <div className="flex items-baseline gap-1.5">
                           <span className="font-serif text-4xl font-bold text-foreground">₹0</span>
                           <span className="text-xs text-text-secondary">/ 5 days</span>
                         </div>
                         <p className="text-xs text-text-secondary mt-1">5 Brand credits · One-time offer</p>
                       </div>
-                      <ul className="mt-6 space-y-2.5 text-xs text-text-secondary">
+                      <ul className="mt-4 space-y-2 text-sm sm:text-[15px] text-text-secondary">
                         <li className="flex items-center gap-2"><span className="text-emerald-500">✓</span> 5 Brand credits</li>
                         <li className="flex items-center gap-2"><span className="text-emerald-500">✓</span> 5-day access</li>
                         <li className="flex items-center gap-2"><span className="text-emerald-500">✓</span> Campaign creation and publishing</li>
@@ -331,7 +213,7 @@ export default function PricingPlans() {
                     </div>
                     <Link
                       href="/signup?role=brand"
-                      className="mt-8 w-full text-center block py-3.5 px-6 rounded-full bg-black text-white dark:bg-white dark:text-black font-semibold text-xs sm:text-sm hover:opacity-90 transition-all font-sans"
+                      className="mt-5 w-full text-center block py-3 px-6 rounded-full bg-black text-white dark:bg-white dark:text-black font-semibold text-xs sm:text-sm hover:opacity-90 transition-all font-sans"
                     >
                       Start Free Trial
                     </Link>
@@ -377,13 +259,13 @@ export default function PricingPlans() {
                             </div>
 
                             {/* Plan Short Description */}
-                            <p className="text-xs sm:text-sm text-slate-500 dark:text-text-muted mb-6 font-sans min-h-[36px]">
+                            <p className="text-sm sm:text-[15px] text-slate-500 dark:text-text-muted mb-4 font-sans min-h-[32px]">
                               {plan.description ||
                                 "Perfect for brands starting their creator collaborations."}
                             </p>
 
                             {/* Large Bold Price */}
-                            <div className="mb-6 pb-6 border-b border-slate-100 dark:border-white/10">
+                            <div className="mb-4 pb-4 border-b border-slate-100 dark:border-white/10">
                               <div className="flex items-baseline gap-1.5">
                                 <span className="text-4xl sm:text-5xl lg:text-[54px] font-serif font-black text-slate-950 dark:text-white tracking-tight leading-none">
                                   {formatINR(displayPrice)}
@@ -401,7 +283,7 @@ export default function PricingPlans() {
 
                             {/* Brand wallet credit allocation */}
                             {plan.targetRole === "brand" && plan.monthlyCredits > 0 && (
-                              <div className="mb-6 bg-[#FFF1F2] dark:bg-secondary/10 border border-rose-100/90 dark:border-secondary/20 rounded-2xl px-4 py-3 flex items-center justify-between text-xs sm:text-sm font-sans">
+                              <div className="mb-4 bg-[#FFF1F2] dark:bg-secondary/10 border border-rose-100/90 dark:border-secondary/20 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm font-sans">
                                 <span className="font-semibold text-slate-700 dark:text-slate-300">
                                   Brand credits:
                                 </span>
@@ -412,14 +294,14 @@ export default function PricingPlans() {
                             )}
 
                             {/* Plan Features */}
-                            <div className="space-y-3 mb-8">
+                            <div className="space-y-2 mb-5">
                               <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-text-muted block font-sans">
                                 WHAT&apos;S INCLUDED:
                               </span>
                               {cleanFeatures.map((feat, fIdx) => (
                                 <div
                                   key={fIdx}
-                                  className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-sans"
+                                  className="flex items-start gap-2.5 text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 font-sans"
                                 >
                                   <svg
                                     className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5"
@@ -465,9 +347,9 @@ export default function PricingPlans() {
               CREATOR PRICING (When For Creators tab is active)
           ======================================================= */}
           {audienceTab === "creators" && (
-            <ScrollReveal direction="scale" delay={60} className="max-w-6xl mx-auto">
+            <ScrollReveal direction="scale" delay={60} className="w-full">
               {creatorPlans.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch">
                   {/* Standard Free To Join Card */}
                   <div className="bg-white dark:bg-surface border border-slate-200/90 dark:border-white/10 rounded-[30px] p-6 sm:p-8 flex flex-col justify-between shadow-sm text-left">
                     <div>

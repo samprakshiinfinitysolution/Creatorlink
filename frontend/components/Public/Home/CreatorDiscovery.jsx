@@ -206,7 +206,8 @@ export default function CreatorDiscovery() {
   return (
     <section
       id="creator-discovery"
-      className="relative bg-background px-3.5 pt-4 pb-8 min-[400px]:px-4 sm:px-6 md:px-8 lg:px-10 lg:pt-8 lg:pb-20 text-foreground"
+      data-theme="light"
+      className="relative bg-transparent px-3.5 pt-4 pb-8 min-[400px]:px-4 sm:px-6 md:px-8 lg:px-10 lg:pt-8 lg:pb-20 text-foreground"
     >
       {/* ================= AMBIENT PINK GLOW ================= */}
       <div

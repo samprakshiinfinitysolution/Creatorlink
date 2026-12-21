@@ -13,7 +13,7 @@ export default function HowItWorksCreateContent() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       {/* Ambient soft glow background lighting */}
       <div className="pointer-events-none absolute right-1/3 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.03] dark:bg-secondary/[0.015] blur-[160px]" />
 
@@ -22,24 +22,24 @@ export default function HowItWorksCreateContent() {
           {/* -------------------------------------------------------
               LEFT COLUMN: EYEBROW, HEADING, DESCRIPTION & FORMAT LABELS
           ------------------------------------------------------- */}
-          <ScrollReveal direction="up" delay={0} className="lg:col-span-5 text-left">
-            <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-4 font-sans">
-              06 · CREATE CONTENT
+          <ScrollReveal direction="up" delay={0} className="lg:col-span-6 text-left">
+            <span className="text-xs font-bold tracking-[0.2em] uppercase text-secondary block mb-4 font-sans">
+              CREATE CONTENT
             </span>
 
-            <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-5">
+            <h2 className="text-4xl sm:text-5xl lg:text-[58px] xl:text-[62px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.08] mb-5">
               Create Content That Tells Your Story.
             </h2>
 
-            <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-8 max-w-md">
+            <p className="text-base sm:text-lg lg:text-xl text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-8 max-w-2xl">
               Creators bring the campaign brief to life through engaging content. Whether it is a reel, video, photograph or another agreed format, the focus is on creating content that feels authentic and connects with the intended audience.
             </p>
 
-            <div className="flex flex-wrap gap-2.5 max-w-full">
+            <div className="flex flex-wrap gap-3 max-w-full">
               {contentFormatLabels.map((label, idx) => (
                 <span
                   key={idx}
-                  className="bg-[#FFF5F7] dark:bg-secondary/[0.08] text-slate-800 dark:text-slate-200 border border-pink-100/90 dark:border-pink-500/20 text-xs font-semibold font-sans rounded-full px-4 py-2 shadow-2xs"
+                  className="bg-[#FFF5F7] dark:bg-secondary/[0.08] text-slate-800 dark:text-slate-200 border border-pink-100/90 dark:border-pink-500/20 text-xs sm:text-sm font-semibold font-sans rounded-full px-5 py-2.5 shadow-2xs"
                 >
                   {label}
                 </span>
@@ -48,10 +48,10 @@ export default function HowItWorksCreateContent() {
           </ScrollReveal>
 
           {/* -------------------------------------------------------
-              RIGHT COLUMN: TALL PORTRAIT MEDIA CARD
+              RIGHT COLUMN: PORTRAIT MEDIA CARD
           ------------------------------------------------------- */}
-          <ScrollReveal direction="right" delay={120} className="lg:col-span-7 flex justify-center lg:justify-end">
-            <div className="relative w-full max-w-[380px] sm:max-w-[420px] aspect-[9/14] sm:aspect-[9/13] rounded-[28px] sm:rounded-[36px] overflow-hidden bg-slate-900 shadow-xl hover:-translate-y-[6px] hover:scale-[1.01] transition-all duration-300 ease-out group text-left">
+          <ScrollReveal direction="right" delay={120} className="lg:col-span-6 flex justify-center lg:justify-end">
+            <div className="relative w-full max-w-[440px] sm:max-w-[520px] lg:max-w-[560px] h-[420px] sm:h-[480px] lg:h-[520px] rounded-[28px] sm:rounded-[36px] overflow-hidden bg-slate-900 shadow-xl hover:-translate-y-[6px] hover:scale-[1.01] transition-all duration-300 ease-out group text-left">
               <Image
                 src="https://res.cloudinary.com/atr5osne/image/upload/v1792054714/creatorlink/public/editorial/se3wpecdot8jphnowzci.webp"
                 alt="Creator Filming Content"

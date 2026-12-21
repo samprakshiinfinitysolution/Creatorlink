@@ -14,7 +14,7 @@ export default function TrustedBrands() {
   ];
 
   return (
-    <section className="w-full bg-background text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 border-t border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="w-full bg-transparent text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 border-t border-b border-border-theme/60 transition-colors duration-300">
       <ScrollReveal direction="up" delay={0} className="mx-auto max-w-none text-center">
         {/* Eyebrow */}
         <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
@@ -22,12 +22,12 @@ export default function TrustedBrands() {
         </span>
 
         {/* Heading */}
-        <h2 className="text-2xl sm:text-3xl font-serif font-medium text-slate-900 dark:text-foreground mb-3">
+        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium text-slate-900 dark:text-foreground mb-4">
           Built for Brands and Creators to Work Together.
         </h2>
 
         {/* Description */}
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-text-secondary max-w-xl mx-auto mb-8 font-sans">
+        <p className="text-sm sm:text-base lg:text-[17px] text-slate-600 dark:text-text-secondary max-w-2xl mx-auto mb-8 font-sans leading-relaxed">
           CreatorLink brings businesses and creative professionals together to build meaningful collaborations across diverse industries.
         </p>
 

@@ -115,7 +115,7 @@ export default function CreatorDiscovery() {
   const col4 = filteredCreators.filter((c) => c.column === 4);
 
   return (
-    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground py-12 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground py-12 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* CSS Rules for Restrained Hover and Reduced Motion */}
       <style jsx global>{`

@@ -245,7 +245,7 @@ export default function CreatorMonetization() {
     MONETIZATION_DATA;
 
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-12 md:py-24 px-4 sm:px-6 lg:px-10 xl:px-12 border-t border-border-theme transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground py-12 md:py-24 px-4 sm:px-6 lg:px-10 xl:px-12 border-t border-border-theme transition-colors duration-300">
       {/* Background Soft Glow */}
       <div className="pointer-events-none absolute right-0 top-1/4 h-[400px] w-[400px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.03] blur-[140px]" />
 

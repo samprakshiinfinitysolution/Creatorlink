@@ -13,7 +13,7 @@ export default function CreatorIdentity() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground pt-0 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-0 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       
       {/* Background ambient glow */}
       <div className="pointer-events-none absolute right-1/4 top-1/2 -translate-y-1/2 h-[400px] w-[400px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.02] blur-[150px]" />
@@ -28,14 +28,13 @@ export default function CreatorIdentity() {
           {/* Left Intro Text */}
           <ScrollReveal direction="up" delay={0} className="max-w-2xl text-left">
             <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-              02 / BUILD YOUR IDENTITY
+              BUILD YOUR IDENTITY
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-4">
               Let Your Work Introduce You.
             </h2>
             <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed">
-              Create a creator profile that reflects who you are and what you create. Share your bio, niche, social links, content style and professional details so brands can understand your work.
-            </p>
+Create a professional creator profile that showcases your bio, niche, social links, content style, and experience, helping brands understand your identity and creative work. </p>
           </ScrollReveal>
 
           {/* Right Creator Profile Pill */}

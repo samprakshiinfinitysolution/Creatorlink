@@ -1,133 +1,169 @@
 "use client";
 
-import React from "react";
-import Image from "next/image";
+import React, { useRef } from "react";
 import Link from "next/link";
-import ScrollReveal from "@/components/theme/ScrollReveal";
+import { motion, useScroll, useTransform, useSpring } from "framer-motion";
 
 export default function HowItWorksHero() {
-  return (
-    <section className="relative overflow-hidden bg-[#FAF7F6] dark:bg-background text-foreground pt-24 sm:pt-28 lg:pt-36 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
-      {/* Ambient background lighting */}
-      <div className="pointer-events-none absolute left-1/4 top-1/3 -translate-y-1/2 h-[550px] w-[750px] rounded-full bg-secondary/[0.04] dark:bg-secondary/[0.02] blur-[180px]" />
+  const sectionRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end start"],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 22,
+    mass: 0.3,
+  });
+  const imageY = useTransform(smoothScroll, [0, 1], [0, -45]);
+  const cardY = useTransform(smoothScroll, [0, 1], [0, 35]);
+  const pillsY = useTransform(smoothScroll, [0, 1], [0, -25]);
+  const textY = useTransform(smoothScroll, [0, 1], [0, -30]);
+  const textOpacity = useTransform(smoothScroll, [0, 0.85], [1, 0.25]);
 
-      <div className="mx-auto max-w-none relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
-          {/* -------------------------------------------------------
-              LEFT COLUMN: EYEBROW, HEADING, DESCRIPTION, CTAS & SUPPORTING
-          ------------------------------------------------------- */}
-          <ScrollReveal direction="up" delay={0} className="lg:col-span-6 text-left">
-            {/* 1. Eyebrow Pill */}
-            <div className="inline-flex items-center gap-2 bg-[#FCE7F3]/70 dark:bg-secondary/20 border border-pink-200/80 dark:border-pink-500/20 rounded-full px-4 py-1.5 mb-6 shadow-2xs">
-              <span className="text-secondary font-bold text-xs">•</span>
-              <span className="text-xs font-semibold tracking-wider uppercase text-slate-800 dark:text-foreground font-sans">
+  return (
+    <section
+      ref={sectionRef}
+      data-theme="light"
+      className="relative overflow-hidden bg-transparent text-foreground pt-24 sm:pt-28 lg:pt-32 pb-16 sm:pb-20 lg:pb-24 px-4 sm:px-5 lg:px-6 border-b border-border-theme/60 transition-colors duration-300"
+    >
+      <div className="mx-auto max-w-[1440px] relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* LEFT COLUMN */}
+          <motion.div
+            style={{ y: textY, opacity: textOpacity }}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:col-span-6 text-left"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center gap-2 bg-[#FCE7F3]/80 dark:bg-secondary/20 border border-pink-200/80 dark:border-pink-500/20 rounded-full px-4 py-1.5 mb-6 shadow-2xs"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#ff4f87]" />
+              <span className="text-[11px] font-bold tracking-[0.18em] uppercase text-[#ff4f87]">
                 HOW CREATORLINK WORKS
               </span>
-            </div>
+            </motion.div>
 
-            {/* 2. Main Heading */}
-            <h1 className="text-3xl sm:text-4xl lg:text-[50px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-6">
+            <motion.h1
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              className="font-serif text-4xl sm:text-5xl lg:text-[60px] xl:text-[64px] font-medium tracking-tight text-slate-950 dark:text-foreground leading-[1.08] mb-5"
+            >
               Great Collaborations Start With the{" "}
-              <span className="inline-block bg-[#FCE7F3] dark:bg-secondary/30 text-slate-900 dark:text-pink-100 rounded-2xl sm:rounded-[22px] px-3.5 sm:px-4 py-0.5 sm:py-1 font-serif text-3xl sm:text-4xl lg:text-[46px] align-baseline shadow-2xs">
+              <span className="inline-block bg-[#FCE7F3] dark:bg-secondary/30 text-slate-950 dark:text-pink-100 rounded-2xl px-3.5 py-0.5 align-baseline shadow-2xs">
                 Right
               </span>{" "}
               Connection.
-            </h1>
+            </motion.h1>
 
-            {/* 3. Description */}
-            <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-8 sm:mb-10 max-w-xl">
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="text-base sm:text-lg text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-8 max-w-2xl"
+            >
               CreatorLink brings brands and creators together to turn ideas into meaningful collaborations. Discover the right people, connect with each other and create content that makes an impact.
-            </p>
+            </motion.p>
 
-            {/* 4. Action CTA Buttons */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 sm:gap-4 mb-8">
+            <div className="flex flex-wrap items-center gap-3.5 mb-7">
               <Link
                 href="/creators"
-                className="text-center bg-secondary text-white dark:bg-secondary dark:text-white font-sans font-semibold text-xs sm:text-sm px-8 py-3.5 rounded-full hover:bg-secondary-dark hover:shadow-md hover:-translate-y-0.5 hover:scale-[1.02] transition-all duration-300 cursor-pointer shadow-2xs"
+                className="inline-flex items-center justify-center gap-2 bg-[#ff4f87] hover:bg-[#d51662] text-white font-sans font-semibold text-xs sm:text-sm px-7 py-3.5 rounded-full shadow-md shadow-[#ff4f87]/25 hover:-translate-y-0.5 transition-all duration-300"
               >
-                Explore Creators
+                <span>Explore Creators</span>
+                <span>→</span>
               </Link>
-
               <Link
                 href="/signup?role=creator"
-                className="text-center bg-white dark:bg-slate-900/90 text-slate-900 dark:text-foreground font-sans font-semibold text-xs sm:text-sm px-8 py-3.5 rounded-full border border-slate-200/80 dark:border-white/20 hover:border-secondary hover:text-secondary dark:hover:text-pink-200 hover:shadow-md hover:-translate-y-0.5 hover:scale-[1.02] transition-all duration-300 cursor-pointer shadow-2xs"
+                className="inline-flex items-center justify-center bg-white dark:bg-white/10 hover:bg-rose-50 dark:hover:bg-white/15 text-slate-900 dark:text-foreground font-sans font-semibold text-xs sm:text-sm px-7 py-3.5 rounded-full border border-black/10 dark:border-white/15 shadow-xs transition-all duration-300"
               >
                 Join as a Creator
               </Link>
             </div>
 
-            {/* 5. Supporting Text */}
-            <div className="pt-6 border-t border-slate-200/80 dark:border-white/10">
-              <p className="text-xs sm:text-sm font-sans font-medium text-slate-500 dark:text-text-muted">
-                One platform. Two sides. Endless possibilities to create together.
-              </p>
-            </div>
-          </ScrollReveal>
+            <p className="text-xs text-slate-500 dark:text-text-secondary font-sans">
+              One platform. Two sides. Endless possibilities to create together.
+            </p>
+          </motion.div>
 
-          {/* -------------------------------------------------------
-              RIGHT COLUMN: VISUAL WITH CARDS & PILLS
-          ------------------------------------------------------- */}
-          <ScrollReveal direction="left" delay={120} className="lg:col-span-6 relative flex flex-col items-center lg:items-end justify-center min-h-[520px] pt-8 pb-20 lg:py-6">
-            <div className="relative w-full max-w-[480px] lg:w-[490px] lg:max-w-[490px]">
-              {/* Floating Category Tags Top Left */}
-              <div className="absolute -top-7 left-2 sm:-top-8 sm:-left-8 lg:-left-12 z-20 flex flex-col gap-2 pointer-events-auto">
-                <div className="flex items-center gap-2">
-                  <span className="bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-white border border-slate-200/80 dark:border-white/10 text-[10px] sm:text-[11px] font-bold tracking-widest uppercase rounded-full px-3.5 sm:px-4 py-1.5 shadow-2xs">
-                    DISCOVER
+          {/* RIGHT COLUMN */}
+          <motion.div
+            initial={{ opacity: 0, x: 32, scale: 0.96 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            transition={{ duration: 0.75, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:col-span-6 relative"
+          >
+            <div className="relative mx-auto lg:ml-auto lg:mr-0 w-full max-w-[680px] pt-6 pb-8 pl-4 sm:pl-8">
+              {/* Top-left floating stage pills */}
+              <motion.div
+                style={{ y: pillsY }}
+                className="absolute top-0 left-0 z-20 flex flex-wrap gap-2 max-w-[240px]"
+              >
+                {["DISCOVER", "CONNECT", "COLLABORATE"].map((pill) => (
+                  <span
+                    key={pill}
+                    className="px-3.5 py-1.5 rounded-full bg-white dark:bg-[#1b1b1b] text-slate-800 dark:text-foreground text-[10px] font-bold tracking-widest uppercase border border-black/5 dark:border-white/10 shadow-sm"
+                  >
+                    {pill}
                   </span>
-                  <span className="bg-[#FCE7F3] dark:bg-secondary/40 text-slate-900 dark:text-pink-100 border border-pink-200/80 dark:border-pink-500/20 text-[10px] sm:text-[11px] font-bold tracking-widest uppercase rounded-full px-3.5 sm:px-4 py-1.5 shadow-2xs">
-                    CONNECT
-                  </span>
-                </div>
-                <div className="flex items-center">
-                  <span className="bg-[#FCE7F3]/70 dark:bg-slate-900/95 text-slate-800 dark:text-white border border-pink-200/70 dark:border-white/10 text-[10px] sm:text-[11px] font-bold tracking-widest uppercase rounded-full px-3.5 sm:px-4 py-1.5 shadow-2xs">
-                    COLLABORATE
-                  </span>
-                </div>
-              </div>
+                ))}
+              </motion.div>
 
-              {/* Main Image Container */}
-              <div className="relative w-full h-[380px] sm:h-[440px] lg:h-[460px] rounded-[32px] sm:rounded-[36px] overflow-hidden bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 shadow-xl group ml-auto">
-                <Image
-                  src="https://res.cloudinary.com/atr5osne/image/upload/v1792054698/creatorlink/public/avatars/gye9m9prpdv81gc9ipkp.webp"
-                  alt="Creator Collaboration"
-                  fill
-                  className="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-500 ease-out"
-                  sizes="(max-width: 768px) 100vw, 490px"
-                  priority
+              {/* Main Studio Image */}
+              <motion.div
+                style={{ y: imageY }}
+                className="relative rounded-[28px] overflow-hidden aspect-[4/3.6] bg-slate-900 shadow-xl border border-white/80 dark:border-white/10"
+              >
+                <img
+                  src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80"
+                  alt="Creator filming in studio"
+                  className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent pointer-events-none" />
+              </motion.div>
 
-                <div className="absolute bottom-5 left-5 sm:bottom-6 sm:left-6 z-10 text-left pointer-events-none">
-                  <span className="bg-white/20 backdrop-blur-md border border-white/30 text-white text-[10px] font-bold tracking-wider px-3 py-1 rounded-full uppercase mb-2 inline-block">
-                    COLLABORATION BRIEF
-                  </span>
-                  <h3 className="font-sans text-xl sm:text-2xl font-bold text-white drop-shadow-md">
-                    Brand & Creator Partnerships
-                  </h3>
-                </div>
-              </div>
-
-              {/* Floating Collaboration Card */}
-              <div className="absolute -bottom-10 left-2 sm:-left-8 lg:-left-16 z-30 w-[280px] sm:w-[320px] bg-white dark:bg-surface border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-xl text-left">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[10px] font-bold tracking-widest uppercase text-slate-400 dark:text-text-muted font-sans">
+              {/* Bottom-left overlapping Shared Campaign Card */}
+              <motion.div
+                style={{ y: cardY }}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute bottom-0 left-0 z-20 w-[260px] max-w-[calc(100%-1rem)] sm:w-[300px] rounded-2xl bg-white/95 dark:bg-[#1b1b1b]/95 backdrop-blur-md p-4 shadow-xl border border-black/5 dark:border-white/10"
+              >
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <span className="text-[10px] font-bold tracking-widest uppercase text-slate-400">
                     SHARED CAMPAIGN
                   </span>
-                  <span className="bg-emerald-100/90 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full font-sans">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     CONNECTED
                   </span>
                 </div>
-                <h4 className="font-sans text-sm sm:text-base font-bold text-slate-900 dark:text-foreground mb-2 leading-snug">
-                  Product Launch & Creative Storytelling
-                </h4>
-                <div className="border-t border-slate-100 dark:border-white/10 pt-2.5 flex items-center justify-between text-xs font-sans text-slate-500 dark:text-text-muted font-medium">
-                  <span>Authentic Reach</span>
-                  <span>Agreed Deliverables</span>
+
+                <div className="flex items-center gap-2 mb-2.5">
+                  <span className="w-7 h-7 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center">
+                    B
+                  </span>
+                  <span className="text-xs text-[#ff4f87]">♥</span>
+                  <span className="w-7 h-7 rounded-full bg-rose-100 text-[#ff4f87] text-[10px] font-bold flex items-center justify-center">
+                    C
+                  </span>
                 </div>
-              </div>
+
+                <p className="text-sm font-bold text-slate-900 dark:text-foreground leading-snug">
+                  Product Launch &amp; Creative Storytelling
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-text-secondary mt-1">
+                  Authentic Reach · Agreed Deliverables
+                </p>
+              </motion.div>
             </div>
-          </ScrollReveal>
+          </motion.div>
         </div>
       </div>
     </section>

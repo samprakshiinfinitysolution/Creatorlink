@@ -4,7 +4,7 @@ import React from "react";
 
 export default function BrandCampaignWorkspace() {
   return (
-    <section className="relative overflow-hidden bg-background text-foreground py-16 sm:py-24 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
+    <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground py-16 sm:py-24 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
       {/* Animation Styles */}
       <style jsx global>{`
         @keyframes workspaceFadeUp {

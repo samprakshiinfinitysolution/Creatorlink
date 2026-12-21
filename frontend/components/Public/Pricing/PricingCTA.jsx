@@ -6,7 +6,7 @@ import ScrollReveal from "@/components/theme/ScrollReveal";
 
 export default function PricingCTA() {
   return (
-    <section className="w-full bg-background text-foreground py-8 sm:py-12 px-4 sm:px-6 lg:px-10 transition-colors duration-300">
+    <section data-theme="light" className="w-full bg-transparent text-foreground py-8 sm:py-12 px-4 sm:px-6 lg:px-10 transition-colors duration-300">
       <div className="mx-auto max-w-[1100px]">
         <ScrollReveal direction="scale" delay={80}>
           <div className="group bg-white dark:bg-surface border border-pink-200/70 dark:border-white/10 hover:border-secondary/50 rounded-2xl sm:rounded-[22px] p-5 sm:p-6 lg:px-8 lg:py-6 shadow-xs hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 sm:gap-6 text-left">

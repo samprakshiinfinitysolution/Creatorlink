@@ -39,7 +39,7 @@ export default function HowItWorksCollaborate() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#18181B] text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-white/10 transition-colors duration-300">
+    <section data-theme="dark" className="relative overflow-hidden bg-transparent text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-white/10 transition-colors duration-300">
       {/* Ambient soft glow background lighting */}
       <div className="pointer-events-none absolute right-1/4 top-1/2 -translate-y-1/2 h-[450px] w-[650px] rounded-full bg-secondary/[0.05] blur-[170px]" />
 

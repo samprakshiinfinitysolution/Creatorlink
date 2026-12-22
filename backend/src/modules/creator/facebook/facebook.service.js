@@ -697,6 +697,31 @@ const fetchFacebookPageProfile = async (pageId, pageAccessToken, context = {}) =
         fanCount: typeof data.fan_count === "number" && Number.isFinite(data.fan_count) && data.fan_count >= 0
             ? Math.floor(data.fan_count)
             : 0,
+        ...(await (async () => {
+            let averageViews = null;
+            let latestViews = null;
+            try {
+                const videosUrl = new URL(`https://graph.facebook.com/v27.0/${encodeURIComponent(cleanPageId)}/videos`);
+                videosUrl.searchParams.set("fields", "views");
+                videosUrl.searchParams.set("limit", "15");
+                videosUrl.searchParams.set("access_token", cleanToken);
+                const videosRes = await fetch(videosUrl.toString(), { method: "GET" });
+                if (videosRes.ok) {
+                    const videosJson = await videosRes.json().catch(() => null);
+                    const items = Array.isArray(videosJson?.data) ? videosJson.data : [];
+                    const viewNums = items
+                        .map((v) => v?.views)
+                        .filter((v) => typeof v === "number" && Number.isFinite(v) && v >= 0);
+                    if (viewNums.length > 0) {
+                        averageViews = Math.round((viewNums.reduce((a, b) => a + b, 0) / viewNums.length) * 100) / 100;
+                        latestViews = Math.floor(viewNums[0]);
+                    }
+                }
+            } catch {
+                // Non-fatal fallback
+            }
+            return { averageViews, latestViews };
+        })()),
         profilePictureUrl
     };
 };
@@ -1682,6 +1707,8 @@ const getConnectedFacebookAccount = async (creatorId) => {
             pageUrl: account.pageUrl || "",
             followersCount: typeof account.followersCount === "number" ? account.followersCount : 0,
             fanCount: typeof account.fanCount === "number" ? account.fanCount : 0,
+            averageViews: typeof account.averageViews === "number" ? account.averageViews : null,
+            latestViews: typeof account.latestViews === "number" ? account.latestViews : null,
             profilePictureUrl: account.profilePictureUrl || "",
             tasks: Array.isArray(account.tasks) ? account.tasks : [],
             status: account.status || "CONNECTED",
@@ -1757,6 +1784,8 @@ const refreshFacebookAccountMetrics = async (creatorId, pageId = null) => {
         account.pageUrl = fbPageUrl;
         account.followersCount = pageProfile.followersCount;
         account.fanCount = pageProfile.fanCount;
+        account.averageViews = pageProfile.averageViews ?? null;
+        account.latestViews = pageProfile.latestViews ?? null;
         if (pageProfile.profilePictureUrl) {
             account.profilePictureUrl = pageProfile.profilePictureUrl;
         }
@@ -1800,6 +1829,8 @@ const refreshFacebookAccountMetrics = async (creatorId, pageId = null) => {
                 pageUrl: account.pageUrl,
                 followersCount: account.followersCount,
                 fanCount: account.fanCount,
+                averageViews: account.averageViews ?? null,
+                latestViews: account.latestViews ?? null,
                 profilePictureUrl: account.profilePictureUrl,
                 status: account.status,
                 lastSyncedAt: account.lastSyncedAt

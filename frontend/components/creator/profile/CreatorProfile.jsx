@@ -3423,7 +3423,9 @@ export default function CreatorProfile() {
 
                             {/* Additional Verified Engagement Pills when available */}
                             {(typeof instagramAccount.averageLikes === "number" ||
-                              typeof instagramAccount.averageComments === "number") && (
+                              typeof instagramAccount.averageComments === "number" ||
+                              typeof instagramAccount.averageViews === "number" ||
+                              typeof instagramAccount.latestViews === "number") && (
                               <div className="flex flex-wrap items-center gap-2">
                                 {typeof instagramAccount.averageLikes === "number" && (
                                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-surface border border-gray-200 dark:border-border-theme text-gray-900 dark:text-foreground">
@@ -3437,6 +3439,16 @@ export default function CreatorProfile() {
                                       <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                                     </svg>
                                     <span>{instagramAccount.averageComments.toLocaleString()} Avg Comments</span>
+                                  </span>
+                                )}
+                                {typeof instagramAccount.averageViews === "number" && (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-surface border border-gray-200 dark:border-border-theme text-gray-900 dark:text-foreground">
+                                    <span>{instagramAccount.averageViews.toLocaleString()} Avg Views</span>
+                                  </span>
+                                )}
+                                {typeof instagramAccount.latestViews === "number" && (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-surface border border-gray-200 dark:border-border-theme text-gray-900 dark:text-foreground">
+                                    <span>{instagramAccount.latestViews.toLocaleString()} Newest Views</span>
                                   </span>
                                 )}
                               </div>
@@ -3770,6 +3782,12 @@ export default function CreatorProfile() {
                                                 <span className="break-all">Page ID: {page.pageId}</span>
                                                 {typeof page.followersCount === "number" && (
                                                   <span>· Followers: {formatSocialMetricCount(page.followersCount)}</span>
+                                                )}
+                                                {typeof page.averageViews === "number" && (
+                                                  <span>· Avg Views: {formatSocialMetricCount(page.averageViews)}</span>
+                                                )}
+                                                {typeof page.latestViews === "number" && (
+                                                  <span>· Newest Views: {formatSocialMetricCount(page.latestViews)}</span>
                                                 )}
                                                 {page.category && (
                                                   <span>· {page.category}</span>

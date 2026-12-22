@@ -68,6 +68,16 @@ const youtubeAccountSchema = new mongoose.Schema(
             min: 0,
             default: 0
         },
+        averageViews: {
+            type: Number,
+            min: 0,
+            default: null
+        },
+        latestViews: {
+            type: Number,
+            min: 0,
+            default: null
+        },
         uploadsPlaylistId: {
             type: String,
             trim: true,

@@ -103,6 +103,20 @@ const instagramAccountSchema = new mongoose.Schema(
             min: 0
         },
 
+        // Average views count across sampled recent video/reel posts.
+        averageViews: {
+            type: Number,
+            default: null,
+            min: 0
+        },
+
+        // Latest (newest) video/reel views count.
+        latestViews: {
+            type: Number,
+            default: null,
+            min: 0
+        },
+
         // Number of eligible recent posts included in the engagement sample (0 to 12).
         engagementPostCount: {
             type: Number,

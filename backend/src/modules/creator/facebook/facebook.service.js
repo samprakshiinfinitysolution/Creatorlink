@@ -308,8 +308,36 @@ const exchangeMetaAuthorizationCode = async (code) => {
         ? data.token_type.trim().toLowerCase()
         : "bearer";
 
+    let finalAccessToken = data.access_token.trim();
+
+    // Exchange short-lived user token for a 60-day long-lived user token so Page tokens never expire
+    try {
+        const exchangeParams = new URLSearchParams({
+            grant_type: "fb_exchange_token",
+            client_id: appId,
+            client_secret: appSecret,
+            fb_exchange_token: finalAccessToken
+        });
+        const exchangeRes = await fetch(
+            `https://graph.facebook.com/v27.0/oauth/access_token?${exchangeParams.toString()}`,
+            { method: "GET" }
+        );
+        if (exchangeRes.ok) {
+            const exchangeData = await exchangeRes.json().catch(() => null);
+            if (exchangeData && typeof exchangeData.access_token === "string" && exchangeData.access_token.trim()) {
+                finalAccessToken = exchangeData.access_token.trim();
+                const longExpires = Number(exchangeData.expires_in);
+                if (Number.isFinite(longExpires) && longExpires > 0) {
+                    expiresIn = Math.floor(longExpires);
+                }
+            }
+        }
+    } catch {
+        // Non-fatal fallback to initial access token
+    }
+
     return {
-        accessToken: data.access_token.trim(),
+        accessToken: finalAccessToken,
         tokenType,
         expiresIn
     };

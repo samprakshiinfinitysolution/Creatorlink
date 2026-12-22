@@ -604,7 +604,7 @@ const fetchRecentInstagramMedia = async (instagramAccountId, accessToken, contex
         const mediaUrl = new URL(`https://graph.facebook.com/v27.0/${encodeURIComponent(cleanAccountId)}/media`);
         mediaUrl.searchParams.set(
             "fields",
-            "id,media_type,media_product_type,caption,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count"
+            "id,media_type,media_product_type,caption,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count,insights.metric(views)"
         );
         mediaUrl.searchParams.set("limit", String(BATCH_SIZE));
 
@@ -717,6 +717,12 @@ const fetchRecentInstagramMedia = async (instagramAccountId, accessToken, contex
                     permalink: typeof item.permalink === "string" ? item.permalink.trim() : "",
                     likeCount: hasValidLikes ? Math.floor(item.like_count) : 0,
                     commentsCount: hasValidComments ? Math.floor(item.comments_count) : 0,
+                    viewCount: (() => {
+                        const rawViews = item?.insights?.data?.[0]?.values?.[0]?.value;
+                        return typeof rawViews === "number" && Number.isFinite(rawViews) && rawViews >= 0
+                            ? Math.floor(rawViews)
+                            : null;
+                    })(),
                     timestamp: item.timestamp || null
                 };
 
@@ -847,6 +853,27 @@ const calculateInstagramEngagement = (eligiblePosts, followersCount) => {
     const averageLikes = Math.round((totalLikes / postCount) * 100) / 100;
     const averageComments = Math.round((totalComments / postCount) * 100) / 100;
 
+    // Optional views calculation from video/reel posts with finite view counts
+    const viewValues = validPosts
+        .map((p) => {
+            const v =
+                typeof p.viewCount === "number"
+                    ? p.viewCount
+                    : typeof p.views === "number"
+                    ? p.views
+                    : typeof p.plays === "number"
+                    ? p.plays
+                    : null;
+            return v !== null && Number.isFinite(v) && v >= 0 ? v : null;
+        })
+        .filter((v) => v !== null);
+
+    const averageViews =
+        viewValues.length > 0
+            ? Math.round((viewValues.reduce((a, b) => a + b, 0) / viewValues.length) * 100) / 100
+            : null;
+    const latestViews = viewValues.length > 0 ? viewValues[0] : null;
+
     // Formula: ER = ((Average Likes + Average Comments) / Followers Count) * 100
     const rawER = ((averageLikes + averageComments) / followersCount) * 100;
     const engagementRate = Math.round(rawER * 100) / 100;
@@ -856,6 +883,8 @@ const calculateInstagramEngagement = (eligiblePosts, followersCount) => {
         engagementRate,
         averageLikes,
         averageComments,
+        averageViews,
+        latestViews,
         engagementPostCount: postCount
     };
 };
@@ -1031,6 +1060,8 @@ const persistInstagramConnection = async ({
         igSetFields.engagementRate = engagementMetrics.engagementRate;
         igSetFields.averageLikes = engagementMetrics.averageLikes;
         igSetFields.averageComments = engagementMetrics.averageComments;
+        igSetFields.averageViews = engagementMetrics.averageViews ?? null;
+        igSetFields.latestViews = engagementMetrics.latestViews ?? null;
         igSetFields.engagementPostCount = engagementMetrics.engagementPostCount;
         igSetFields.engagementLastSyncedAt = new Date();
 
@@ -1786,6 +1817,8 @@ const getConnectedInstagramAccount = async (creatorId) => {
             engagementRate: typeof account.engagementRate === "number" ? account.engagementRate : null,
             averageLikes: typeof account.averageLikes === "number" ? account.averageLikes : null,
             averageComments: typeof account.averageComments === "number" ? account.averageComments : null,
+            averageViews: typeof account.averageViews === "number" ? account.averageViews : null,
+            latestViews: typeof account.latestViews === "number" ? account.latestViews : null,
             engagementPostCount: typeof account.engagementPostCount === "number" ? account.engagementPostCount : 0,
             engagementLastSyncedAt: account.engagementLastSyncedAt || null,
             recentMedia: Array.isArray(account.recentMedia) ? account.recentMedia : [],
@@ -1954,6 +1987,8 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
             igUpdateFields.engagementRate = engagementMetrics.engagementRate;
             igUpdateFields.averageLikes = engagementMetrics.averageLikes;
             igUpdateFields.averageComments = engagementMetrics.averageComments;
+            igUpdateFields.averageViews = engagementMetrics.averageViews ?? null;
+            igUpdateFields.latestViews = engagementMetrics.latestViews ?? null;
             igUpdateFields.engagementPostCount = engagementMetrics.engagementPostCount;
             igUpdateFields.engagementLastSyncedAt = new Date();
 
@@ -2091,6 +2126,8 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
                     engagementRate: updatedAccount.engagementRate,
                     averageLikes: updatedAccount.averageLikes,
                     averageComments: updatedAccount.averageComments,
+                    averageViews: updatedAccount.averageViews ?? null,
+                    latestViews: updatedAccount.latestViews ?? null,
                     engagementPostCount: updatedAccount.engagementPostCount,
                     engagementLastSyncedAt: updatedAccount.engagementLastSyncedAt,
                     recentMedia: Array.isArray(updatedAccount.recentMedia) ? updatedAccount.recentMedia : [],
@@ -2189,6 +2226,8 @@ const refreshInstagramAccountMetrics = async (creatorId) => {
                             engagementRate: updatedAccount.engagementRate,
                             averageLikes: updatedAccount.averageLikes,
                             averageComments: updatedAccount.averageComments,
+                            averageViews: updatedAccount.averageViews ?? null,
+                            latestViews: updatedAccount.latestViews ?? null,
                             engagementPostCount: updatedAccount.engagementPostCount,
                             engagementLastSyncedAt: updatedAccount.engagementLastSyncedAt,
                             recentMedia: Array.isArray(updatedAccount.recentMedia) ? updatedAccount.recentMedia : [],

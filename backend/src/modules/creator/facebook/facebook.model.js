@@ -84,6 +84,20 @@ const facebookAccountSchema = new mongoose.Schema(
             min: 0
         },
 
+        // Average views across recent page videos/posts.
+        averageViews: {
+            type: Number,
+            default: null,
+            min: 0
+        },
+
+        // Latest (newest) page video/post views.
+        latestViews: {
+            type: Number,
+            default: null,
+            min: 0
+        },
+
         // URL to the Facebook Page's profile / avatar picture.
         profilePictureUrl: {
             type: String,

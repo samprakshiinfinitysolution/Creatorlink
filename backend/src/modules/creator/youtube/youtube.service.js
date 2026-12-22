@@ -891,6 +891,14 @@ const refreshYouTubeAccountMetrics = async (creatorId, channelId = null) => {
             acc.uploadsPlaylistId = live.uploadsPlaylistId;
             if (Array.isArray(recentVideos)) {
                 acc.recentVideos = recentVideos;
+                const videoViews = recentVideos
+                    .map((v) => v?.viewCount)
+                    .filter((v) => typeof v === "number" && Number.isFinite(v) && v >= 0);
+                acc.averageViews =
+                    videoViews.length > 0
+                        ? Math.round((videoViews.reduce((a, b) => a + b, 0) / videoViews.length) * 100) / 100
+                        : null;
+                acc.latestViews = videoViews.length > 0 ? videoViews[0] : null;
             }
             acc.status = "CONNECTED";
             acc.disconnectionReason = "";

@@ -30,7 +30,7 @@ import adminVerificationReducer from "./admin/verification/verification_slice";
 import adminCampaignsReducer from "./admin/campaigns/campaigns_slice";
 import adminCollaborationsReducer from "./admin/collaborations/collaborations_slice";
 import adminNotificationsReducer from "./admin/notifications/notifications_slice";
-import homeReducer from "./public/home_slice";
+import homeReducer from "./Public/home_slice";
 
 const rootReducer = combineReducers({
     auth: authReducer,

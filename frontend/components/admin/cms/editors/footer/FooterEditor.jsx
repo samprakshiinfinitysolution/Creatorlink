@@ -235,22 +235,6 @@ export default function FooterEditor({ data = {}, onChange }) {
             className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-pink-400"
           />
         </div>
-        <div className="grid grid-cols-1 gap-2">
-          <input
-            type="text"
-            value={data.statusText ?? ""}
-            onChange={(e) => updateField("statusText", e.target.value)}
-            placeholder="All Systems Operational"
-            className="px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-pink-400"
-          />
-          <input
-            type="text"
-            value={data.locationsText ?? ""}
-            onChange={(e) => updateField("locationsText", e.target.value)}
-            placeholder="Mumbai • Bengaluru • Delhi • Global"
-            className="px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-pink-400"
-          />
-        </div>
       </div>
 
       {/* Legal & Support Links */}

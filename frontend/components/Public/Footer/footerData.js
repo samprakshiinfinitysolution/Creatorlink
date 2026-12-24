@@ -3,6 +3,8 @@ export const footerMainData = {
   tagline:
     "The all-in-one collaboration platform uniting visionary creators with leading brands to connect, collaborate, and grow.",
   copyrightText: "© 2026 CreatorLink. All Rights Reserved.",
+  managedByText: "Managed By",
+  managedByName: "Samprakshi Infinity Solution",
   statusText: "All Systems Operational",
   locationsText: "Mumbai • Bengaluru • Delhi • Global",
   legalLinks: [

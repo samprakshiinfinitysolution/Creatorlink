@@ -1,18 +1,4 @@
-import React from "react";
-import Navbar from "@/components/Public/Navbar/Navbar";
-import Footer from "@/components/Public/Footer/Footer";
-import HowItWorksHero from "@/components/Public/HowItWorks/HowItWorksHero";
-import HowItWorksDiscovery from "@/components/Public/HowItWorks/HowItWorksDiscovery";
-import HowItWorksCreate from "@/components/Public/HowItWorks/HowItWorksCreate";
-import HowItWorksConnection from "@/components/Public/HowItWorks/HowItWorksConnection";
-// import HowItWorksCollaborate from "@/components/Public/HowItWorks/HowItWorksCollaborate";
-import HowItWorksCreateContent from "@/components/Public/HowItWorks/HowItWorksCreateContent";
-// import HowItWorksReviewApprove from "@/components/Public/HowItWorks/HowItWorksReviewApprove";
-// import HowItWorksPay from "@/components/Public/HowItWorks/HowItWorksPay";
-// import HowItWorksGrow from "@/components/Public/HowItWorks/HowItWorksGrow";
-// import HowItWorksLifecycle from "@/components/Public/HowItWorks/HowItWorksLifecycle";
-import HowItWorksMosaic from "@/components/Public/HowItWorks/HowItWorksMosaic";
-import HowItWorksFinalCTA from "@/components/Public/HowItWorks/HowItWorksFinalCTA";
+import HowItWorksSections from "@/components/Public/HowItWorks/HowItWorksSections";
 
 export const metadata = {
   title: "How It Works | Creatorlink",
@@ -21,22 +7,5 @@ export const metadata = {
 };
 
 export default function HowItWorksPage() {
-  return (
-    <main className="min-h-screen bg-transparent text-foreground overflow-hidden">
-      <Navbar />
-      <HowItWorksHero />
-      <HowItWorksDiscovery />
-      <HowItWorksCreate />
-      <HowItWorksConnection />
-      {/* <HowItWorksCollaborate /> */}
-      <HowItWorksCreateContent />
-      {/* <HowItWorksReviewApprove /> */}
-      {/* <HowItWorksPay /> */}
-      {/* <HowItWorksGrow /> */}
-      {/* <HowItWorksLifecycle /> */}
-      <HowItWorksMosaic />
-      <HowItWorksFinalCTA />
-      <Footer />
-    </main>
-  );
+  return <HowItWorksSections />;
 }

@@ -1,11 +1,104 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import { adminLogout } from "@/redux/admin/auth/admin_auth_slice";
 import AdminAvatar from "@/components/admin/AdminAvatar";
+import { WEBSITE_CONTENT_PAGES } from "@/lib/cms/pagesConfig";
+
+function WebsiteContentMenu({ pathname, collapsed, onNavigate }) {
+  const isCmsRoute = pathname?.startsWith("/admin/website-content");
+  const [open, setOpen] = useState(Boolean(isCmsRoute));
+  const [openPageSlug, setOpenPageSlug] = useState("home");
+
+  return (
+    <div className="pt-1">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        title={collapsed ? "Website Content" : undefined}
+        className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+          isCmsRoute
+            ? "bg-foreground text-background font-semibold shadow-xs"
+            : "text-text-secondary hover:text-foreground hover:bg-surface-muted"
+        } ${collapsed ? "justify-center px-0" : ""}`}
+      >
+        <span className="flex items-center gap-3 min-w-0">
+          <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418" />
+          </svg>
+          {!collapsed && <span className="truncate">Website Content</span>}
+        </span>
+        {!collapsed && <span className="text-[10px]">{open ? "▾" : "▸"}</span>}
+      </button>
+
+      {!collapsed && open && (
+        <div className="mt-1.5 ml-3 pl-2.5 border-l border-secondary/25 space-y-1.5">
+          {WEBSITE_CONTENT_PAGES.map((page) => {
+            const isPageActive = pathname === page.href;
+            const isPageOpen = openPageSlug === page.slug;
+
+            return (
+              <div key={page.slug} className="space-y-1">
+                <div
+                  className={`flex items-center justify-between rounded-xl px-3 py-2 transition-colors ${
+                    isPageActive
+                      ? "bg-secondary/10 border border-secondary/20 text-secondary font-semibold"
+                      : "text-text-secondary hover:bg-surface-muted/60 hover:text-foreground"
+                  }`}
+                >
+                  <Link
+                    href={page.href}
+                    onClick={() => {
+                      setOpenPageSlug(page.slug);
+                      onNavigate?.();
+                    }}
+                    className="flex items-center gap-2.5 flex-1 text-sm font-medium truncate"
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        isPageActive ? "bg-secondary" : "bg-secondary/60"
+                      }`}
+                    />
+                    <span className="truncate">{page.label}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setOpenPageSlug(isPageOpen ? "" : page.slug)}
+                    className="px-1.5 text-sm text-text-secondary hover:text-foreground cursor-pointer"
+                  >
+                    {isPageOpen ? "▴" : "▾"}
+                  </button>
+                </div>
+
+                {isPageOpen && (
+                  <div className="ml-3 pl-2.5 border-l border-secondary/20 space-y-0.5 my-1">
+                    {page.sections.map((sec) => (
+                      <Link
+                        key={sec.id}
+                        href={page.href}
+                        onClick={() => {
+                          window.dispatchEvent(new CustomEvent("admin_select_section", { detail: sec.id }));
+                          onNavigate?.();
+                        }}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] text-text-secondary hover:text-secondary hover:bg-secondary/10 transition-colors truncate"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-secondary/50 shrink-0" />
+                        <span className="truncate">{sec.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // =========================================================
 // SVG ICONS
@@ -221,6 +314,13 @@ function SidebarContent({
             </Link>
           );
         })}
+
+        {/* Website Content Expandable CMS Menu */}
+        <WebsiteContentMenu
+          pathname={pathname}
+          collapsed={collapsed}
+          onNavigate={() => setMobileOpen(false)}
+        />
       </nav>
 
       {/* Bottom Profile & Logout Footer */}

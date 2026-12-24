@@ -3,13 +3,40 @@
 import React from "react";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
-export default function CreatorCollaboration() {
-  const connectionFeatures = [
-    "Receive or explore collaboration opportunities.",
-    "Understand the brand's expectations.",
-    "Discuss campaign details.",
-    "Respond according to your interest.",
-  ];
+import { creatorsCollaborationData } from "./creatorsData";
+
+export default function CreatorCollaboration({ data = creatorsCollaborationData } = {}) {
+  const current = { ...creatorsCollaborationData, ...(data || {}) };
+  const connectionFeatures =
+    Array.isArray(current.connectionFeatures) && current.connectionFeatures.length > 0
+      ? current.connectionFeatures
+      : creatorsCollaborationData.connectionFeatures;
+  const chatMessages =
+    Array.isArray(current.chatMessages) && current.chatMessages.length > 0
+      ? current.chatMessages
+      : [
+          {
+            sender: "Brand Campaign Manager",
+            initials: "BR",
+            time: "10:24 AM",
+            message:
+              '"Hello! We loved your recent lifestyle videos and would love to partner for our upcoming product launch. Would you be interested in collaborating?"',
+          },
+          {
+            sender: "Creator",
+            initials: "CR",
+            time: "10:31 AM",
+            message:
+              '"Thank you for reaching out! The campaign looks exciting. Here is an idea on how we can naturally integrate it into my regular morning content style ✨"',
+          },
+          {
+            sender: "Brand Campaign Manager",
+            initials: "BR",
+            time: "10:34 AM",
+            message:
+              '"That fits our brief perfectly. Let\'s finalize the timeline and deliverables so you can get started."',
+          },
+        ];
 
   return (
     <section data-theme="dark" className="relative overflow-hidden bg-transparent text-white pt-4 sm:pt-5 lg:pt-6 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
@@ -24,13 +51,13 @@ export default function CreatorCollaboration() {
         ========================================================= */}
         <ScrollReveal direction="up" delay={0} className="text-center max-w-none mx-auto mb-10 sm:mb-14">
           <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-            CONNECT WITH BRANDS
+            {current.eyebrow}
           </span>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-white leading-[1.15] mb-4 xl:whitespace-nowrap">
-            Turn Your Profile Into New Connections.
+            {current.title}
           </h2>
           <p className="text-sm sm:text-base text-zinc-400 font-sans leading-relaxed max-w-4xl mx-auto">
-            When a brand finds your work or invites you to a campaign, you can explore the opportunity and discuss the details. Share your ideas, ask questions and understand what the brand is looking for.
+            {current.subtitle}
           </p>
         </ScrollReveal>
 
@@ -56,13 +83,13 @@ export default function CreatorCollaboration() {
         {/* Visual Heading & Description Banner */}
         <ScrollReveal direction="up" delay={80} className="text-center max-w-xl mx-auto mb-8 sm:mb-10">
           <span className="text-[10px] font-bold tracking-widest uppercase text-secondary font-sans block mb-1">
-            DIRECT COLLABORATION
+            {current.bannerEyebrow}
           </span>
           <h3 className="font-serif text-2xl sm:text-3xl font-medium text-white mb-2">
-            Start Conversations That Matter.
+            {current.bannerTitle}
           </h3>
           <p className="text-xs sm:text-sm text-zinc-400 font-sans">
-            Build direct professional connections with brands and campaign teams.
+            {current.bannerSubtitle}
           </p>
         </ScrollReveal>
 
@@ -70,82 +97,58 @@ export default function CreatorCollaboration() {
             2. CHAT CONVERSATION INTERFACE
         ========================================================= */}
         <div className="max-w-3xl mx-auto space-y-6 sm:space-y-7">
-          
-          {/* MESSAGE 1 — BRAND (Left Aligned) */}
-          <ScrollReveal direction="left" delay={80}>
-            <div className="flex items-start gap-3 sm:gap-4 justify-start group">
-              {/* Avatar */}
-              <div className="w-9 h-9 rounded-full bg-zinc-800 border border-zinc-700 text-white font-serif font-bold text-xs flex items-center justify-center shrink-0 mt-1 group-hover:scale-105 transition-transform duration-300 shadow-sm">
-                BR
-              </div>
+          {chatMessages.map((msg, idx) => {
+            const isCreator = idx % 2 === 1 || msg.sender?.toLowerCase().includes("creator");
+            return (
+              <ScrollReveal key={idx} direction={isCreator ? "right" : "left"} delay={80 * (idx + 1)}>
+                <div className={`flex items-start gap-3 sm:gap-4 ${isCreator ? "justify-end" : "justify-start"} group`}>
+                  {!isCreator && (
+                    <div className="w-9 h-9 rounded-full bg-zinc-800 border border-zinc-700 text-white font-serif font-bold text-xs flex items-center justify-center shrink-0 mt-1 group-hover:scale-105 transition-transform duration-300 shadow-sm">
+                      {msg.initials || "BR"}
+                    </div>
+                  )}
 
-              {/* Bubble */}
-              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 text-left max-w-xl hover:border-secondary/50 hover:shadow-[0_8px_24px_-6px_rgba(255,79,135,0.15)] hover:-translate-y-0.5 transition-all duration-300">
-                <div className="flex items-center justify-between gap-4 mb-1">
-                  <span className="text-[11px] font-sans font-medium text-zinc-400">
-                    Brand Campaign Manager
-                  </span>
-                  <span className="text-[10px] font-sans text-zinc-500">
-                    10:24 AM
-                  </span>
+                  <div
+                    className={
+                      isCreator
+                        ? "bg-[#F5C2CB] text-slate-900 border border-pink-300/40 rounded-2xl p-4 sm:p-5 text-left max-w-xl hover:border-secondary hover:shadow-[0_8px_24px_-6px_rgba(255,79,135,0.25)] hover:scale-[1.01] hover:-translate-y-0.5 transition-all duration-300"
+                        : "bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 text-left max-w-xl hover:border-secondary/50 hover:shadow-[0_8px_24px_-6px_rgba(255,79,135,0.15)] hover:-translate-y-0.5 transition-all duration-300"
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-4 mb-1">
+                      <span
+                        className={`text-[11px] font-sans ${
+                          isCreator ? "font-bold text-slate-800 dark:text-slate-800" : "font-medium text-zinc-400"
+                        }`}
+                      >
+                        {msg.sender}
+                      </span>
+                      <span
+                        className={`text-[10px] font-sans ${
+                          isCreator ? "text-slate-600 dark:text-slate-600" : "text-zinc-500"
+                        }`}
+                      >
+                        {msg.time}
+                      </span>
+                    </div>
+                    <p
+                      className={`text-xs sm:text-sm font-sans leading-relaxed ${
+                        isCreator ? "text-slate-900 dark:!text-[#111111]" : "text-zinc-200"
+                      }`}
+                    >
+                      {msg.message}
+                    </p>
+                  </div>
+
+                  {isCreator && (
+                    <div className="w-9 h-9 rounded-full bg-pink-200 text-slate-900 font-sans font-bold text-xs flex items-center justify-center shrink-0 mt-1 shadow-sm group-hover:scale-105 transition-transform duration-300">
+                      {msg.initials || "CR"}
+                    </div>
+                  )}
                 </div>
-                <p className="text-xs sm:text-sm font-sans text-zinc-200 leading-relaxed">
-                  &ldquo;Hello! We loved your recent lifestyle videos and would love to partner for our upcoming product launch. Would you be interested in collaborating?&rdquo;
-                </p>
-              </div>
-            </div>
-          </ScrollReveal>
-
-          {/* MESSAGE 2 — CREATOR (Right Aligned) */}
-          <ScrollReveal direction="right" delay={160}>
-            <div className="flex items-start gap-3 sm:gap-4 justify-end group">
-              {/* Bubble */}
-              <div className="bg-[#F5C2CB] text-slate-900 border border-pink-300/40 rounded-2xl p-4 sm:p-5 text-left max-w-xl hover:border-secondary hover:shadow-[0_8px_24px_-6px_rgba(255,79,135,0.25)] hover:scale-[1.01] hover:-translate-y-0.5 transition-all duration-300">
-                <div className="flex items-center justify-between gap-4 mb-1">
-                  <span className="text-[11px] font-sans font-bold text-slate-800 dark:text-slate-800">
-                    Creator
-                  </span>
-                  <span className="text-[10px] font-sans text-slate-600 dark:text-slate-600">
-                    10:31 AM
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm font-sans text-slate-900 dark:!text-[#111111] leading-relaxed">
-                  &ldquo;Thank you for reaching out! The campaign looks exciting. Here is an idea on how we can naturally integrate it into my regular morning content style ✨&rdquo;
-                </p>
-              </div>
-
-              {/* Avatar */}
-              <div className="w-9 h-9 rounded-full bg-pink-200 text-slate-900 font-sans font-bold text-xs flex items-center justify-center shrink-0 mt-1 shadow-sm group-hover:scale-105 transition-transform duration-300">
-                CR
-              </div>
-            </div>
-          </ScrollReveal>
-
-          {/* MESSAGE 3 — BRAND (Left Aligned) */}
-          <ScrollReveal direction="left" delay={240}>
-            <div className="flex items-start gap-3 sm:gap-4 justify-start group">
-              {/* Avatar */}
-              <div className="w-9 h-9 rounded-full bg-zinc-800 border border-zinc-700 text-white font-serif font-bold text-xs flex items-center justify-center shrink-0 mt-1 group-hover:scale-105 transition-transform duration-300 shadow-sm">
-                BR
-              </div>
-
-              {/* Bubble */}
-              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 text-left max-w-md hover:border-secondary/50 hover:shadow-[0_8px_24px_-6px_rgba(255,79,135,0.15)] hover:-translate-y-0.5 transition-all duration-300">
-                <div className="flex items-center justify-between gap-4 mb-1">
-                  <span className="text-[11px] font-sans font-medium text-zinc-400">
-                    Brand Campaign Manager
-                  </span>
-                  <span className="text-[10px] font-sans text-zinc-500">
-                    10:34 AM
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm font-sans text-zinc-200 leading-relaxed">
-                  &ldquo;That fits our brief perfectly. Let&apos;s finalize the timeline and deliverables so you can get started.&rdquo;
-                </p>
-              </div>
-            </div>
-          </ScrollReveal>
-
+              </ScrollReveal>
+            );
+          })}
         </div>
 
         {/* =========================================================
@@ -161,10 +164,10 @@ export default function CreatorCollaboration() {
               </div>
               <div>
                 <span className="text-[10px] font-bold tracking-widest uppercase text-zinc-400 font-sans block mb-0.5">
-                  COLLABORATION DETAILS
+                  {current.summaryEyebrow || "COLLABORATION DETAILS"}
                 </span>
                 <h3 className="font-serif text-lg sm:text-xl font-medium text-white tracking-wide">
-                  Mutual Agreement &amp; Timeline Alignment
+                  {current.summaryTitle || "Mutual Agreement & Timeline Alignment"}
                 </h3>
               </div>
             </div>
@@ -173,20 +176,20 @@ export default function CreatorCollaboration() {
             <div className="flex flex-wrap items-center gap-6 sm:gap-8 pt-4 sm:pt-0 border-t sm:border-t-0 border-zinc-800">
               <div>
                 <span className="text-[10px] font-bold tracking-widest uppercase text-zinc-400 font-sans block mb-0.5">
-                  DELIVERABLES
+                  {current.deliverablesLabel || "DELIVERABLES"}
                 </span>
                 <span className="font-sans font-medium text-sm sm:text-base text-white">
-                  1 Reel + 2 Stories
+                  {current.deliverablesValue || "1 Reel + 2 Stories"}
                 </span>
               </div>
 
               <div>
                 <span className="text-[10px] font-bold tracking-widest uppercase text-zinc-400 font-sans block mb-0.5">
-                  STATUS
+                  {current.statusLabel || "STATUS"}
                 </span>
                 <span className="font-sans font-bold text-xs sm:text-sm text-emerald-400 tracking-wider flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  AGREED &amp; CONFIRMED
+                  {current.statusValue || "AGREED & CONFIRMED"}
                 </span>
               </div>
             </div>

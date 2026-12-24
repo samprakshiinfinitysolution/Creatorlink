@@ -66,7 +66,7 @@ const MOBILE_TESTIMONIALS = [
 // =========================================================
 // MAIN COMPONENT
 // =========================================================
-export default function SalonTestimonials() {
+export default function SalonTestimonials({ data } = {}) {
   return (
     <section data-theme="light" className="relative overflow-hidden bg-background text-foreground pt-4 sm:pt-8 md:pt-10 lg:pt-12 pb-14 sm:pb-16 md:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       {/* Background Soft Pink Center Glow */}
@@ -81,7 +81,7 @@ export default function SalonTestimonials() {
             COMMUNITY STORIES
           </span>
           <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-[40px] font-serif font-medium tracking-tight text-foreground leading-[1.2]">
-            Trusted by Brands and Creators Alike.
+            {data?.title || "Trusted by Brands and Creators Alike."}
           </h2>
         </ScrollReveal>
 
@@ -89,7 +89,7 @@ export default function SalonTestimonials() {
             DESKTOP LAYOUT (3 EQUAL CARDS - VISIBLE ON MD+)
         ========================================================= */}
         <div className="hidden md:grid grid-cols-3 gap-6 lg:gap-8 items-stretch">
-          {DESKTOP_TESTIMONIALS.map((item, index) => (
+          {(Array.isArray(data?.items) && data.items.length > 0 ? data.items : DESKTOP_TESTIMONIALS).map((item, index) => (
             <ScrollReveal
               key={item.id}
               direction="up"

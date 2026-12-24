@@ -4,13 +4,19 @@ import React from "react";
 import Image from "next/image";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
-export default function HowItWorksCreateContent() {
-  const contentFormatLabels = [
-    "Reels & Short Videos",
-    "Photography",
-    "Product Features",
-    "Creative Stories",
-  ];
+import { howItWorksCreateContentData } from "./howItWorksData";
+
+export default function HowItWorksCreateContent({ data = howItWorksCreateContentData } = {}) {
+  const current = { ...howItWorksCreateContentData, ...(data || {}) };
+  const contentFormatLabels =
+    Array.isArray(current.formatPills) && current.formatPills.length > 0
+      ? current.formatPills
+      : [
+          "Reels & Short Videos",
+          "Photography",
+          "Product Features",
+          "Creative Stories",
+        ];
 
   return (
     <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground py-16 sm:py-20 lg:py-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
@@ -24,15 +30,15 @@ export default function HowItWorksCreateContent() {
           ------------------------------------------------------- */}
           <ScrollReveal direction="up" delay={0} className="lg:col-span-6 text-left">
             <span className="text-xs font-bold tracking-[0.2em] uppercase text-secondary block mb-4 font-sans">
-              CREATE CONTENT
+              {current.eyebrow}
             </span>
 
             <h2 className="text-4xl sm:text-5xl lg:text-[58px] xl:text-[62px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.08] mb-5">
-              Create Content That Tells Your Story.
+              {current.title}
             </h2>
 
             <p className="text-base sm:text-lg lg:text-xl text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-8 max-w-2xl">
-              Creators bring the campaign brief to life through engaging content. Whether it is a reel, video, photograph or another agreed format, the focus is on creating content that feels authentic and connects with the intended audience.
+              {current.subtitle}
             </p>
 
             <div className="flex flex-wrap gap-3 max-w-full">
@@ -53,7 +59,7 @@ export default function HowItWorksCreateContent() {
           <ScrollReveal direction="right" delay={120} className="lg:col-span-6 flex justify-center lg:justify-end">
             <div className="relative w-full max-w-[440px] sm:max-w-[520px] lg:max-w-[560px] h-[420px] sm:h-[480px] lg:h-[520px] rounded-[28px] sm:rounded-[36px] overflow-hidden bg-slate-900 shadow-xl hover:-translate-y-[6px] hover:scale-[1.01] transition-all duration-300 ease-out group text-left">
               <Image
-                src="https://res.cloudinary.com/atr5osne/image/upload/v1792054714/creatorlink/public/editorial/se3wpecdot8jphnowzci.webp"
+                src={current.image || howItWorksCreateContentData.image}
                 alt="Creator Filming Content"
                 fill
                 className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
@@ -68,15 +74,16 @@ export default function HowItWorksCreateContent() {
 
               <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 z-10 pointer-events-none">
                 <span className="bg-emerald-100/90 dark:bg-emerald-500/25 text-emerald-900 dark:text-emerald-300 backdrop-blur-md text-[10px] sm:text-xs font-bold font-sans uppercase tracking-wider px-3 py-1 rounded-full inline-block mb-2 shadow-2xs">
-                  AUTHENTIC STORYTELLING
+                  {current.overlayBadge || "AUTHENTIC STORYTELLING"}
                 </span>
 
                 <h3 className="font-serif text-lg sm:text-xl font-medium text-white drop-shadow-md mb-1 leading-snug">
-                  From Idea to Content.
+                  {current.overlayTitle || "From Idea to Content."}
                 </h3>
 
                 <p className="font-sans text-xs text-slate-300 drop-shadow-sm font-medium">
-                  Create original content while keeping the campaign&apos;s creative direction in mind.
+                  {current.overlaySubtitle ||
+                    "Create original content while keeping the campaign's creative direction in mind."}
                 </p>
               </div>
             </div>

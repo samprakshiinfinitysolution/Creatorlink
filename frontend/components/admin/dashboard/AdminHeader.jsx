@@ -79,7 +79,7 @@ export default function AdminHeader({ setMobileOpen = () => {} }) {
   };
 
   return (
-    <header className="sticky top-0 z-20 bg-surface/80 backdrop-blur-md border-b border-border-theme h-16 px-4 sm:px-6 flex items-center justify-between transition-colors duration-200">
+    <header className="sticky top-0 z-50 bg-surface/80 backdrop-blur-md border-b border-border-theme h-16 px-4 sm:px-6 flex items-center justify-between transition-colors duration-200">
       {/* Left: Mobile Menu Trigger */}
       <div className="flex items-center gap-3">
         <button

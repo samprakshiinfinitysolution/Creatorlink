@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { motion, useScroll, useTransform, useSpring } from "framer-motion";
 import axiosInstance from "@/lib/axios";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
@@ -115,8 +116,23 @@ export default function SpotlightCarousel() {
   const latest = collabData.latestCollaboration;
   const related = collabData.relatedCollaborations || [];
 
+  const sectionRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 24,
+    mass: 0.3,
+  });
+  const headerY = useTransform(smoothScroll, [0, 0.5, 1], [20, 0, -16]);
+  const cardY = useTransform(smoothScroll, [0, 0.5, 1], [32, 0, -24]);
+  const cardScale = useTransform(smoothScroll, [0, 0.5, 1], [0.96, 1.01, 0.98]);
+
   return (
 <section
+  ref={sectionRef}
   data-theme="light"
   className="relative w-full bg-white text-slate-900 py-16 sm:py-20 lg:py-24 px-5 sm:px-8 lg:px-14"
 >      {/* Ambient background aura */}
@@ -126,6 +142,7 @@ export default function SpotlightCarousel() {
         {/* =========================================================
             SECTION HEADER
         ========================================================= */}
+        <motion.div style={{ y: headerY }}>
         <ScrollReveal direction="up" className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 w-full">
           <div>
             <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-2 font-sans">
@@ -155,6 +172,8 @@ export default function SpotlightCarousel() {
             </svg>
           </Link>
         </ScrollReveal>
+        </motion.div>
+        <motion.div style={{ y: cardY, scale: cardScale }}>
 
         {/* =========================================================
             EMPTY STATE IF NO COLLABORATIONS IN DATABASE
@@ -320,6 +339,7 @@ export default function SpotlightCarousel() {
             </div>
           </ScrollReveal>
         )}
+        </motion.div>
 
       </div>
     </section>

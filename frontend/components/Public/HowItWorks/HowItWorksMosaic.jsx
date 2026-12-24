@@ -4,33 +4,14 @@ import React from "react";
 import Image from "next/image";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
-export default function HowItWorksMosaic() {
-  const cards = [
-    {
-      id: 1,
-      badge: "CREATOR IDENTITY",
-      title: "Creative Freedom",
-      description: "Bring your unique style and ideas to every collaboration.",
-      image: "https://res.cloudinary.com/atr5osne/image/upload/v1792056018/creatorlink/public/campaigns/kplj9loopnrtw679uypx.webp",
-      alt: "Creative Freedom Showcase",
-    },
-    {
-      id: 2,
-      badge: "ALIGNMENT",
-      title: "Clear Communication",
-      description: "Keep brands and creators aligned from the first conversation to the final deliverable.",
-      image: "https://res.cloudinary.com/atr5osne/image/upload/v1792056035/creatorlink/public/creators/ivls2e0jr20rlu4kncza.webp",
-      alt: "Clear Communication Showcase",
-    },
-    {
-      id: 3,
-      badge: "COLLABORATIVE SUCCESS",
-      title: "Shared Goals",
-      description: "Work together towards campaign outcomes that matter to both sides.",
-      image: "https://res.cloudinary.com/atr5osne/image/upload/v1792054733/creatorlink/public/campaigns/cru8rs8ckm8iszusol6z.webp",
-      alt: "Shared Goals Showcase",
-    },
-  ];
+import { howItWorksMosaicData } from "./howItWorksData";
+
+export default function HowItWorksMosaic({ data = howItWorksMosaicData } = {}) {
+  const current = { ...howItWorksMosaicData, ...(data || {}) };
+  const cards =
+    Array.isArray(current.cards) && current.cards.length > 0
+      ? current.cards
+      : howItWorksMosaicData.cards;
 
   return (
     <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground py-6 sm:py-8 lg:py-10 px-2 sm:px-4 border-b border-border-theme/60 transition-colors duration-300">
@@ -46,17 +27,17 @@ export default function HowItWorksMosaic() {
         <ScrollReveal direction="up" delay={0} className="max-w-none mx-auto mb-10 sm:mb-14">
           {/* Eyebrow */}
           <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-3 font-sans text-center">
-            THE CREATORLINK COMMUNITY
+            {current.eyebrow}
           </span>
 
           {/* Editorial Main Heading */}
           <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-4 text-center">
-            Better Connections Create Better Work.
+            {current.title}
           </h2>
 
           {/* Description */}
           <p className="text-xs sm:text-sm text-slate-600 dark:text-text-secondary font-sans leading-relaxed max-w-none mx-auto text-center">
-            Great collaborations happen when creativity, clear communication and shared expectations come together.
+            {current.subtitle}
           </p>
         </ScrollReveal>
 

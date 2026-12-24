@@ -797,9 +797,16 @@ const STAGES = [
   },
 ];
 
-export default function InteractiveJourney() {
+import { brandsInteractiveJourneyData } from "./brandsData";
+
+export default function InteractiveJourney({ data = brandsInteractiveJourneyData } = {}) {
+  const current = { ...brandsInteractiveJourneyData, ...(data || {}) };
+  const stages =
+    Array.isArray(current.steps) && current.steps.length > 0
+      ? current.steps
+      : STAGES;
   const [activeIndex, setActiveIndex] = useState(0);
-  const total = STAGES.length;
+  const total = stages.length;
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -841,14 +848,13 @@ export default function InteractiveJourney() {
         >
           <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans inline-flex items-center gap-1.5 mb-3">
             <span>✦</span>
-            <span>YOUR CAMPAIGN JOURNEY</span>
+            <span>{current.eyebrow}</span>
           </span>
           <h2 className="text-3xl sm:text-4xl lg:text-[40px] xl:text-5xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-3.5 xl:whitespace-nowrap">
-            From Campaign Idea to Creator Collaboration.
+            {current.title}
           </h2>
           <p className="text-sm sm:text-base text-text-secondary font-sans leading-relaxed max-w-none mx-auto xl:whitespace-nowrap">
-            A clear, seamless 7-step journey from initial brief to completed
-            deliverables and lasting partnerships.
+            {current.subtitle}
           </p>
         </ScrollReveal>
 
@@ -859,7 +865,7 @@ export default function InteractiveJourney() {
           className="relative w-full h-[330px] sm:h-[360px] lg:h-[390px] flex items-center justify-center"
           style={{ perspective: "1200px" }}
         >
-          {STAGES.map((stage, idx) => {
+          {stages.map((stage, idx) => {
             const pos = getRelativePosition(idx);
             if (pos === null) return null;
 
@@ -896,13 +902,10 @@ export default function InteractiveJourney() {
                 style={{ transformStyle: "preserve-3d" }}
               >
                 {/* Background Image */}
-                <Image
-                  src={stage.image}
+                <img
+                  src={stage.image || "https://res.cloudinary.com/atr5osne/image/upload/v1792055989/creatorlink/public/editorial/xedvtbznkr5xa0ueowdf.webp"}
                   alt={stage.label}
-                  fill
-                  priority={isCenter}
-                  sizes="(max-width: 640px) 92vw, (max-width: 1024px) 540px, 720px"
-                  className="object-cover object-center transition-transform duration-700"
+                  className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700"
                 />
 
                 {/* Smooth Dark Editorial Gradient Overlay */}
@@ -1001,7 +1004,7 @@ export default function InteractiveJourney() {
             3. BOTTOM PAGINATION DOTS
         ========================================================= */}
         <div className="flex items-center justify-center gap-2 mt-7 sm:mt-9">
-          {STAGES.map((stage, idx) => {
+          {stages.map((stage, idx) => {
             const isActive = idx === activeIndex;
             return (
               <button

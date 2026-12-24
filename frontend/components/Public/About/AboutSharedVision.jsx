@@ -4,7 +4,10 @@ import React from 'react';
 import Image from 'next/image';
 import ScrollReveal from '@/components/theme/ScrollReveal';
 
-export default function AboutSharedVision() {
+import { aboutSharedVisionData } from './aboutData';
+
+export default function AboutSharedVision({ data = aboutSharedVisionData } = {}) {
+  const current = { ...aboutSharedVisionData, ...(data || {}) };
   return (
     <section data-theme="dark" className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 bg-transparent text-white overflow-hidden border-t border-white/10">
       {/* Background Ambient Glow */}
@@ -19,24 +22,23 @@ export default function AboutSharedVision() {
               {/* Eyebrow Pill */}
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold tracking-wider text-secondary uppercase mb-6 shadow-xs font-sans">
                 <span className="text-secondary text-sm">✦</span>
-                <span>OUR VISION</span>
+                <span>{current.eyebrow}</span>
               </div>
 
               {/* Main Heading */}
               <h2 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-medium tracking-tight text-white leading-[1.12] mb-6">
-                <span>A Future Built on</span>
-                <br />
-                <span className="text-secondary italic">Creative Connections.</span>
+                {current.title}
               </h2>
 
               {/* Description */}
               <p className="font-sans text-sm sm:text-base text-gray-300 leading-relaxed max-w-xl mb-6">
-                We envision a creator economy where discovering opportunities and building relationships feels accessible. A space where brands value creativity and creators showcase their work and connect with businesses.                             </p>
+                {current.subtitle}
+              </p>
 
               {/* Supporting Statement Pill */}
               <div className="p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm max-w-xl mb-4">
                 <p className="text-xs sm:text-sm font-sans font-medium text-pink-200 italic">
-                  &ldquo;We want every good idea to find the right creative partner.&rdquo;
+                  {current.quote}
                 </p>
               </div>
             </ScrollReveal>
@@ -47,7 +49,7 @@ export default function AboutSharedVision() {
             <ScrollReveal direction="scale" delay={100}>
               <div className="relative rounded-[32px] overflow-hidden h-[300px] sm:h-[340px] lg:h-[360px] border border-white/15 shadow-2xl bg-white/5">
                 <Image
-                  src="https://res.cloudinary.com/atr5osne/image/upload/v1792054717/creatorlink/public/editorial/ir7hxl0x2guq9j4yoxto.webp"
+                  src={current.image || aboutSharedVisionData.image}
                   alt="Our Vision for Creator Collaborations"
                   fill
                   className="w-full h-full object-cover"

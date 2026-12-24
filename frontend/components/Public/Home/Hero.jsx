@@ -249,6 +249,7 @@ function RibbonCard({
 
   return (
     <motion.div
+      suppressHydrationWarning
       style={{
         x,
         y,
@@ -290,7 +291,8 @@ function RibbonCard({
   );
 }
 
-export default function Hero() {
+export default function Hero({ data } = {}) {
+  const cards = Array.isArray(data?.cards) && data.cards.length > 0 ? data.cards : COLLAB_CARDS;
   const sectionRef = useRef(null);
   const [hoveredId, setHoveredId] = useState(null);
   const [viewport, setViewport] = useState("desktop");
@@ -440,12 +442,12 @@ export default function Hero() {
         }}
         className="relative w-full h-[145px] min-[400px]:h-[165px] sm:h-[205px] lg:h-[245px] xl:h-[265px] flex items-center justify-center z-20 shrink-0 will-change-transform"
       >
-        {COLLAB_CARDS.map((card, index) => (
+        {cards.map((card, index) => (
           <RibbonCard
             key={card.id}
             card={card}
             index={index}
-            total={COLLAB_CARDS.length}
+            total={cards.length}
             progress={smoothProgress}
             scrollImpulse={scrollImpulse}
             intro={intro}
@@ -466,7 +468,7 @@ export default function Hero() {
           <span className="w-3.5 h-5 rounded-full border border-slate-400/60 flex items-start justify-center p-1">
             <span className="w-0.5 h-1.5 rounded-full bg-rose-500 animate-bounce" />
           </span>
-          <span>Scroll to Explore</span>
+          <span>{data?.scrollHint || "Scroll to Explore"}</span>
         </div>
       </motion.div>
     </section>

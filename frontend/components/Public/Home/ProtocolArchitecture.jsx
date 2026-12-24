@@ -74,7 +74,10 @@ const MOBILE_CARDS = [
 // =========================================================
 // MAIN COMPONENT
 // =========================================================
-export default function ProtocolArchitecture() {
+export default function ProtocolArchitecture({ data } = {}) {
+  const eyebrow = data?.eyebrow ?? "HOW IT WORKS";
+  const title = data?.title ?? "Simple, transparent collaboration in four steps.";
+  const desktopCards = Array.isArray(data?.cards) && data.cards.length > 0 ? data.cards : DESKTOP_CARDS;
   return (
     <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-0 pb-14 sm:pb-16 md:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
       {/* Background Soft Pink Glow */}
@@ -86,10 +89,10 @@ export default function ProtocolArchitecture() {
         ========================================================= */}
         <ScrollReveal direction="up" className="hidden md:block text-center max-w-none mx-auto mb-12 lg:mb-16">
           <span className="text-[11px] font-bold tracking-[0.25em] uppercase text-secondary block mb-3">
-            HOW IT WORKS
+            {eyebrow}
           </span>
           <h2 className="text-3xl md:text-4xl lg:text-[40px] font-serif font-medium tracking-tight text-foreground leading-[1.2] xl:whitespace-nowrap">
-            Simple, transparent collaboration in four steps.
+            {title}
           </h2>
         </ScrollReveal>
 
@@ -97,7 +100,7 @@ export default function ProtocolArchitecture() {
             DESKTOP LAYOUT (4 EQUAL CARDS IN ONE ROW - VISIBLE ON MD+)
         ========================================================= */}
         <div className="hidden md:grid grid-cols-4 gap-4 lg:gap-6 items-stretch">
-          {DESKTOP_CARDS.map((card, index) => (
+          {desktopCards.map((card, index) => (
             <ScrollReveal
               key={card.id}
               direction="up"

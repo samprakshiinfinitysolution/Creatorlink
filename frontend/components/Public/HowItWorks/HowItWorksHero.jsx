@@ -4,7 +4,10 @@ import React, { useRef } from "react";
 import Link from "next/link";
 import { motion, useScroll, useTransform, useSpring } from "framer-motion";
 
-export default function HowItWorksHero() {
+import { howItWorksHeroData } from "./howItWorksData";
+
+export default function HowItWorksHero({ data = howItWorksHeroData } = {}) {
+  const current = { ...howItWorksHeroData, ...(data || {}) };
   const sectionRef = useRef(null);
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -45,7 +48,7 @@ export default function HowItWorksHero() {
             >
               <span className="w-2 h-2 rounded-full bg-[#ff4f87]" />
               <span className="text-[11px] font-bold tracking-[0.18em] uppercase text-[#ff4f87]">
-                HOW CREATORLINK WORKS
+                {current.eyebrow}
               </span>
             </motion.div>
 
@@ -55,11 +58,7 @@ export default function HowItWorksHero() {
               transition={{ duration: 0.65, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
               className="font-serif text-4xl sm:text-5xl lg:text-[60px] xl:text-[64px] font-medium tracking-tight text-slate-950 dark:text-foreground leading-[1.08] mb-5"
             >
-              Great Collaborations Start With the{" "}
-              <span className="inline-block bg-[#FCE7F3] dark:bg-secondary/30 text-slate-950 dark:text-pink-100 rounded-2xl px-3.5 py-0.5 align-baseline shadow-2xs">
-                Right
-              </span>{" "}
-              Connection.
+              {current.title}
             </motion.h1>
 
             <motion.p
@@ -68,7 +67,7 @@ export default function HowItWorksHero() {
               transition={{ duration: 0.65, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
               className="text-base sm:text-lg text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-8 max-w-2xl"
             >
-              CreatorLink brings brands and creators together to turn ideas into meaningful collaborations. Discover the right people, connect with each other and create content that makes an impact.
+              {current.subtitle}
             </motion.p>
 
             <div className="flex flex-wrap items-center gap-3.5 mb-7">
@@ -105,7 +104,10 @@ export default function HowItWorksHero() {
                 style={{ y: pillsY }}
                 className="absolute top-0 left-0 z-20 flex flex-wrap gap-2 max-w-[240px]"
               >
-                {["DISCOVER", "CONNECT", "COLLABORATE"].map((pill) => (
+                {(Array.isArray(current.pills) && current.pills.length > 0
+                  ? current.pills
+                  : ["DISCOVER", "CONNECT", "COLLABORATE"]
+                ).map((pill) => (
                   <span
                     key={pill}
                     className="px-3.5 py-1.5 rounded-full bg-white dark:bg-[#1b1b1b] text-slate-800 dark:text-foreground text-[10px] font-bold tracking-widest uppercase border border-black/5 dark:border-white/10 shadow-sm"
@@ -121,7 +123,7 @@ export default function HowItWorksHero() {
                 className="relative rounded-[28px] overflow-hidden aspect-[4/3.6] bg-slate-900 shadow-xl border border-white/80 dark:border-white/10"
               >
                 <img
-                  src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80"
+                  src={current.imageUrl || howItWorksHeroData.imageUrl}
                   alt="Creator filming in studio"
                   className="w-full h-full object-cover"
                 />
@@ -137,11 +139,11 @@ export default function HowItWorksHero() {
               >
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <span className="text-[10px] font-bold tracking-widest uppercase text-slate-400">
-                    SHARED CAMPAIGN
+                    {current.cardEyebrow || "SHARED CAMPAIGN"}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    CONNECTED
+                    {current.cardStatus || "CONNECTED"}
                   </span>
                 </div>
 
@@ -156,10 +158,10 @@ export default function HowItWorksHero() {
                 </div>
 
                 <p className="text-sm font-bold text-slate-900 dark:text-foreground leading-snug">
-                  Product Launch &amp; Creative Storytelling
+                  {current.cardTitle || "Product Launch & Creative Storytelling"}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-text-secondary mt-1">
-                  Authentic Reach · Agreed Deliverables
+                  {current.cardSubtitle || "Authentic Reach · Agreed Deliverables"}
                 </p>
               </motion.div>
             </div>

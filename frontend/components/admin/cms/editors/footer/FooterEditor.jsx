@@ -235,6 +235,30 @@ export default function FooterEditor({ data = {}, onChange }) {
             className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-pink-400"
           />
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1">
+              Managed By Label
+            </label>
+            <input
+              type="text"
+              value={data.managedByText ?? "Managed By"}
+              onChange={(e) => updateField("managedByText", e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-pink-400"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1">
+              Managed By Name
+            </label>
+            <input
+              type="text"
+              value={data.managedByName ?? "Samprakshi Infinity Solution"}
+              onChange={(e) => updateField("managedByName", e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-pink-400"
+            />
+          </div>
+        </div>
       </div>
 
       {/* Legal & Support Links */}

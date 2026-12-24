@@ -126,7 +126,12 @@ export default function Footer({ data } = {}) {
 
         {/* BOTTOM COPYRIGHT & SYSTEM STATUS BAR */}
         <div className="pt-9 sm:pt-10 flex flex-col sm:flex-row items-center justify-between gap-5 text-xs sm:text-[13px] text-white/60 font-sans">
-          <p className="text-sm sm:text-[15px]">{current.copyrightText}</p>
+          <p className="text-sm sm:text-[15px]">
+            {current.copyrightText} {current.managedByText ?? "Managed By"}{" "}
+            <span className="text-white font-semibold">
+              {current.managedByName ?? "Samprakshi Infinity Solution"}
+            </span>
+          </p>
 
           <div className="flex flex-wrap items-center justify-center sm:justify-end gap-5 sm:gap-7">
             {legalLinks.map((item, idx) => (

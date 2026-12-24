@@ -128,7 +128,7 @@ export default function Footer({ data } = {}) {
         <div className="pt-9 sm:pt-10 flex flex-col sm:flex-row items-center justify-between gap-5 text-xs sm:text-[13px] text-white/60 font-sans">
           <p className="text-sm sm:text-[15px]">{current.copyrightText}</p>
 
-          <div className="flex flex-wrap items-center justify-center gap-5 sm:gap-7">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-5 sm:gap-7">
             {legalLinks.map((item, idx) => (
               <Link
                 key={`${item.label}-${idx}`}
@@ -139,23 +139,6 @@ export default function Footer({ data } = {}) {
                 <span>{item.label}</span>
               </Link>
             ))}
-          </div>
-
-          <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-end">
-            <span className="relative flex h-2.5 w-2.5 items-center justify-center shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-            </span>
-
-            <span className="font-semibold text-white whitespace-nowrap">
-              {current.statusText}
-            </span>
-
-            <span className="text-white/20 font-light select-none">|</span>
-
-            <span className="text-white/60 whitespace-nowrap">
-              {current.locationsText}
-            </span>
           </div>
         </div>
       </div>

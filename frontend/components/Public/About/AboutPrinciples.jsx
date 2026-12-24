@@ -3,41 +3,14 @@
 import React from 'react';
 import ScrollReveal from '@/components/theme/ScrollReveal';
 
-export default function AboutPrinciples() {
-  const principles = [
-    {
-      number: '01',
-      title: 'AUTHENTICITY',
-      quote: '"Real creativity starts with being yourself."',
-      description:
-        'Creators have their own voice, perspective and relationship with their audience. We believe collaborations should respect that individuality and encourage authentic content.',
-      icon: '✓',
-    },
-    {
-      number: '02',
-      title: 'TRANSPARENCY',
-      quote: '"Clear expectations create stronger partnerships."',
-      description:
-        'From campaign requirements to deliverables and compensation, both sides should understand what is expected before starting a collaboration.',
-      icon: '✦',
-    },
-    {
-      number: '03',
-      title: 'COLLABORATION',
-      quote: '"Better work happens when people work together."',
-      description:
-        'Brands and creators bring different strengths to the table. Open communication and shared goals can turn creative ideas into meaningful work.',
-      icon: '∞',
-    },
-    {
-      number: '04',
-      title: 'GROWTH',
-      quote: '"Every connection can open a new opportunity."',
-      description:
-        'We believe in building professional relationships that encourage creators and brands to learn, improve and explore future possibilities.',
-      icon: '↗',
-    },
-  ];
+import { aboutPrinciplesData } from './aboutData';
+
+export default function AboutPrinciples({ data = aboutPrinciplesData } = {}) {
+  const current = { ...aboutPrinciplesData, ...(data || {}) };
+  const principles =
+    Array.isArray(current.principles) && current.principles.length > 0
+      ? current.principles
+      : aboutPrinciplesData.principles;
 
   return (
     <section data-theme="light" className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-transparent text-foreground overflow-hidden border-t border-border-theme">
@@ -54,17 +27,17 @@ export default function AboutPrinciples() {
             {/* Eyebrow Pill */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border-theme text-xs font-bold tracking-wider text-secondary uppercase mb-4 shadow-xs font-sans">
               <span className="text-secondary text-sm">✦</span>
-              <span>WHAT WE BELIEVE</span>
+              <span>{current.eyebrow}</span>
             </div>
 
             {/* Main Heading */}
             <h2 className="text-3xl sm:text-5xl lg:text-5xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-5 max-w-none">
-              The Principles Behind Better Collaborations.
+              {current.title}
             </h2>
 
             {/* Supporting Paragraph */}
             <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-4xl">
-              We believe meaningful creator-brand partnerships begin with trust, respect and clear communication. These principles guide the experience we want to build through CreatorLink.
+              {current.subtitle}
             </p>
           </div>
         </ScrollReveal>

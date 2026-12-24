@@ -5,7 +5,10 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
 
-export default function AboutHero() {
+import { aboutHeroData } from './aboutData';
+
+export default function AboutHero({ data = aboutHeroData } = {}) {
+  const current = { ...aboutHeroData, ...(data || {}) };
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const sectionRef = useRef(null);
@@ -23,35 +26,10 @@ export default function AboutHero() {
   const contentOpacity = useTransform(smoothScroll, [0, 0.85], [1, 0.3]);
 
   // 3-Stage Growth & Journey Slides
-  const journeySlides = [
-    {
-      id: 1,
-      phase: 'PHASE 01 · THE FOUNDATION',
-      title: 'Where We Started: The Creative Spark',
-      subtitle: 'Breaking down opaque agency barriers so genuine creators could be recognized directly.',
-      image: 'https://res.cloudinary.com/atr5osne/image/upload/v1792054714/creatorlink/public/editorial/se3wpecdot8jphnowzci.webp',
-      badge: 'Authentic Craft',
-      stat: '0% Middleman Fees',
-    },
-    {
-      id: 2,
-      phase: 'PHASE 02 · THE CONNECTION',
-      title: 'How We Evolved: The Direct Bridge',
-      subtitle: 'Building a transparent collaboration pipeline connecting brands and creators with mutual clarity.',
-      image: 'https://res.cloudinary.com/atr5osne/image/upload/v1792054740/creatorlink/public/editorial/hwajtuk9gwkhujb9glj8.webp',
-      badge: 'Direct Partnerships',
-      stat: 'Verified Briefs & Milestones',
-    },
-    {
-      id: 3,
-      phase: 'PHASE 03 · THE EXPANSION',
-      title: 'Where We Are Heading: Scaled Impact',
-      subtitle: 'Nurturing a modern ecosystem where creator businesses scale and brands build lasting relationships.',
-      image: 'https://res.cloudinary.com/atr5osne/image/upload/v1792054730/creatorlink/public/editorial/kerribvpkxjoqrecd56w.webp',
-      badge: 'Ecosystem Growth',
-      stat: 'Built for Scale',
-    },
-  ];
+  const journeySlides =
+    Array.isArray(current.slides) && current.slides.length > 0
+      ? current.slides
+      : aboutHeroData.slides;
 
   // Auto-play sliding timer (4.5s)
   useEffect(() => {
@@ -218,27 +196,23 @@ export default function AboutHero() {
             <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-surface border border-border-theme shadow-xs backdrop-blur-md mb-5 self-start">
               <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />
               <span className="text-xs font-bold tracking-wider text-secondary uppercase font-sans">
-                ABOUT CREATORLINK
+                {current.eyebrow}
               </span>
             </div>
 
             {/* Main Heading */}
             <h1 className="text-3xl sm:text-5xl lg:text-[54px] xl:text-6xl font-serif font-medium tracking-tight leading-[1.12] text-foreground mb-4">
-              Bringing Brands and Creators{' '}
-              <span className="relative inline-block font-serif italic text-secondary px-3 sm:px-5 py-0.5 rounded-full bg-secondary/15 border border-secondary/20">
-                Together
-              </span>{' '}
-              to Create More.
+              {current.title}
             </h1>
 
             {/* Supporting Description */}
             <p className="text-base sm:text-lg text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-4 max-w-xl">
-              CreatorLink connects brands directly with verified creators—making discovery, briefs, and authentic partnerships effortless.
+              {current.subtitle}
             </p>
 
             {/* Supporting Line */}
             <p className="text-xs sm:text-sm font-semibold text-secondary dark:text-pink-300 font-sans mb-6">
-              One platform. Two sides. More opportunities to create together.
+              {current.supportingLine}
             </p>
 
             {/* Dual Action CTAs */}
@@ -247,7 +221,7 @@ export default function AboutHero() {
                 href="/creators"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-slate-950 dark:bg-white dark:text-slate-950 text-white font-sans font-semibold text-xs tracking-wider uppercase shadow-md hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white transition-all duration-300 hover:-translate-y-0.5 cursor-pointer"
               >
-                <span>Explore Creators</span>
+                <span>{current.primaryCtaText}</span>
                 <span>→</span>
               </Link>
 
@@ -255,38 +229,25 @@ export default function AboutHero() {
                 href="/brands"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-surface border border-border-theme hover:border-secondary text-foreground font-sans font-semibold text-xs tracking-wider uppercase shadow-xs transition-all duration-300 hover:-translate-y-0.5 cursor-pointer"
               >
-                <span>For Brands</span>
+                <span>{current.secondaryCtaText}</span>
               </Link>
             </div>
 
             {/* 3 Value Pillars */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-5 border-t border-slate-200/80 dark:border-white/10 font-sans">
-              <div className="flex items-center gap-2 bg-surface border border-border-theme rounded-2xl p-3 shadow-2xs">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
-                  ✓
-                </span>
-                <span className="text-xs font-semibold text-foreground">
-                  5-Day Brand Trial
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 bg-surface border border-border-theme rounded-2xl p-3 shadow-2xs">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
-                  ✓
-                </span>
-                <span className="text-xs font-semibold text-foreground">
-                  Free Creator Access
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 bg-surface border border-border-theme rounded-2xl p-3 shadow-2xs">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
-                  ✓
-                </span>
-                <span className="text-xs font-semibold text-foreground">
-                  100% Direct Collabs
-                </span>
-              </div>
+              {(Array.isArray(current.pillars) && current.pillars.length > 0
+                ? current.pillars
+                : aboutHeroData.pillars
+              ).map((pillar, idx) => (
+                <div key={idx} className="flex items-center gap-2 bg-surface border border-border-theme rounded-2xl p-3 shadow-2xs">
+                  <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
+                    ✓
+                  </span>
+                  <span className="text-xs font-semibold text-foreground">
+                    {pillar}
+                  </span>
+                </div>
+              ))}
             </div>
 
           </motion.div>

@@ -3,32 +3,32 @@
 import React from "react";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
-export default function TrustedBrands() {
-  const categories = [
-    { name: "Fashion & Beauty" },
-    { name: "Lifestyle" },
-    { name: "Food & Beverage" },
-    { name: "Travel" },
-    { name: "Technology" },
-    { name: "Health & Wellness" },
-  ];
+import { pricingTrustedBrandsData } from "./pricingData";
+
+export default function TrustedBrands({ data = pricingTrustedBrandsData } = {}) {
+  const current = { ...pricingTrustedBrandsData, ...(data || {}) };
+  const categories = (
+    Array.isArray(current.categories) && current.categories.length > 0
+      ? current.categories
+      : pricingTrustedBrandsData.categories
+  ).map((c) => (typeof c === "string" ? { name: c } : c));
 
   return (
     <section data-theme="light" className="w-full bg-transparent text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 border-t border-b border-border-theme/60 transition-colors duration-300">
       <ScrollReveal direction="up" delay={0} className="mx-auto max-w-none text-center">
         {/* Eyebrow */}
         <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-          ECOSYSTEM &amp; NICHES
+          {current.eyebrow}
         </span>
 
         {/* Heading */}
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium text-slate-900 dark:text-foreground mb-4">
-          Built for Brands and Creators to Work Together.
+          {current.title}
         </h2>
 
         {/* Description */}
         <p className="text-sm sm:text-base lg:text-[17px] text-slate-600 dark:text-text-secondary max-w-2xl mx-auto mb-8 font-sans leading-relaxed">
-          CreatorLink brings businesses and creative professionals together to build meaningful collaborations across diverse industries.
+          {current.subtitle}
         </p>
 
         {/* Category Labels Row */}

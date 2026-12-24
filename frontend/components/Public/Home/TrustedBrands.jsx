@@ -18,9 +18,11 @@ const BRANDS = [
 // =========================================================
 // MAIN COMPONENT
 // =========================================================
-export default function TrustedBrands() {
+export default function TrustedBrands({ data } = {}) {
   const [isPaused, setIsPaused] = useState(false);
-  const marqueeBrands = [...BRANDS, ...BRANDS];
+  const brandList = Array.isArray(data?.brands) && data.brands.length > 0 ? data.brands : BRANDS;
+  const marqueeBrands = [...brandList, ...brandList, ...brandList, ...brandList];
+  const eyebrow = data?.eyebrow || "TRUSTED BY LEADING BRANDS & AGENCIES";
 
   return (
     <section
@@ -33,7 +35,7 @@ export default function TrustedBrands() {
       <div className="mx-auto w-full max-w-none relative z-10">
         <ScrollReveal direction="up" className="text-center">
           <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.22em] sm:tracking-[0.25em] uppercase text-white/75 block mb-4 sm:mb-6">
-            TRUSTED BY LEADING BRANDS &amp; AGENCIES
+            {eyebrow}
           </span>
 
           {/* Smooth GPU-Accelerated Infinite Marquee (Pauses on Hover) */}

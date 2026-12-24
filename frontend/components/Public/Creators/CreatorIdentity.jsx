@@ -4,13 +4,23 @@ import React from "react";
 import Image from "next/image";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
-export default function CreatorIdentity() {
-  const profileFeatures = [
-    "Add your creator bio.",
-    "Highlight your niche and interests.",
-    "Share your social media profiles.",
-    "Showcase your services and creative strengths.",
-  ];
+import { creatorsIdentityData } from "./creatorsData";
+
+export default function CreatorIdentity({ data = creatorsIdentityData } = {}) {
+  const current = { ...creatorsIdentityData, ...(data || {}) };
+  const profileFeatures =
+    Array.isArray(current.profileFeatures) && current.profileFeatures.length > 0
+      ? current.profileFeatures
+      : creatorsIdentityData.profileFeatures;
+  const showcaseCards =
+    Array.isArray(current.showcaseCards) && current.showcaseCards.length > 0
+      ? current.showcaseCards
+      : [];
+  const card1 = showcaseCards[0] || {};
+  const card2 = showcaseCards[1] || {};
+  const card3 = showcaseCards[2] || {};
+  const card4 = showcaseCards[3] || {};
+  const card5 = showcaseCards[4] || {};
 
   return (
     <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-0 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
@@ -28,13 +38,14 @@ export default function CreatorIdentity() {
           {/* Left Intro Text */}
           <ScrollReveal direction="up" delay={0} className="max-w-2xl text-left">
             <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-              BUILD YOUR IDENTITY
+              {current.eyebrow}
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-4">
-              Let Your Work Introduce You.
+              {current.title}
             </h2>
             <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed">
-Create a professional creator profile that showcases your bio, niche, social links, content style, and experience, helping brands understand your identity and creative work. </p>
+              {current.subtitle}
+            </p>
           </ScrollReveal>
 
           {/* Right Creator Profile Pill */}
@@ -88,8 +99,8 @@ Create a professional creator profile that showcases your bio, niche, social lin
             {/* CARD 1: BEAUTY REEL */}
             <div className="group relative w-full h-[320px] sm:h-[350px] rounded-3xl overflow-hidden bg-slate-100 dark:bg-surface border border-black/[0.06] dark:border-white/10 shadow-sm hover:shadow-xl transition-all duration-300">
               <Image
-                src="https://res.cloudinary.com/atr5osne/image/upload/v1792054714/creatorlink/public/editorial/se3wpecdot8jphnowzci.webp"
-                alt="Beauty & Wellness Content Sample"
+                src={card1.image || "https://res.cloudinary.com/atr5osne/image/upload/v1792054714/creatorlink/public/editorial/se3wpecdot8jphnowzci.webp"}
+                alt={card1.title || "Beauty & Wellness Content Sample"}
                 fill
                 sizes="(max-width: 640px) 100vw, 350px"
                 className="object-cover group-hover:scale-[1.05] transition-transform duration-500 ease-out"
@@ -98,7 +109,7 @@ Create a professional creator profile that showcases your bio, niche, social lin
               {/* Top Tag Pill */}
               <div className="absolute top-4 left-4 z-10">
                 <span className="bg-white/90 dark:bg-surface/90 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase text-slate-900 dark:text-foreground border border-black/5 shadow-xs">
-                  BEAUTY &amp; WELLNESS
+                  {card1.badge || "BEAUTY & WELLNESS"}
                 </span>
               </div>
 
@@ -106,7 +117,7 @@ Create a professional creator profile that showcases your bio, niche, social lin
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-5 text-white text-left z-10 flex items-end justify-between">
                 <div>
                   <h4 className="font-sans font-semibold text-sm text-white">
-                    Video Feature &amp; Demo
+                    {card1.title || "Video Feature & Demo"}
                   </h4>
                   <p className="text-xs text-white/80 font-sans mt-0.5">
                     Original Creator Work
@@ -121,15 +132,15 @@ Create a professional creator profile that showcases your bio, niche, social lin
             {/* CARD 5: SPACES */}
             <div className="group relative w-full h-[220px] sm:h-[240px] rounded-3xl overflow-hidden bg-slate-100 dark:bg-surface border border-black/[0.06] dark:border-white/10 shadow-sm hover:shadow-xl transition-all duration-300">
               <Image
-                src="https://res.cloudinary.com/atr5osne/image/upload/v1792054740/creatorlink/public/editorial/hwajtuk9gwkhujb9glj8.webp"
-                alt="Interior Design Sample"
+                src={card5.image || "https://res.cloudinary.com/atr5osne/image/upload/v1792054740/creatorlink/public/editorial/hwajtuk9gwkhujb9glj8.webp"}
+                alt={card5.title || "Interior Design Sample"}
                 fill
                 sizes="(max-width: 640px) 100vw, 350px"
                 className="object-cover group-hover:scale-[1.05] transition-transform duration-500 ease-out"
               />
               <div className="absolute top-4 left-4 z-10">
                 <span className="bg-white/90 dark:bg-surface/90 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase text-slate-900 dark:text-foreground border border-black/5 shadow-xs">
-                  SPACES &amp; INTERIORS
+                  {card5.badge || "SPACES & INTERIORS"}
                 </span>
               </div>
             </div>
@@ -142,8 +153,8 @@ Create a professional creator profile that showcases your bio, niche, social lin
           <ScrollReveal direction="up" delay={160} className="lg:col-span-3">
             <div className="group relative w-full h-[566px] sm:h-[617px] rounded-3xl overflow-hidden bg-slate-100 dark:bg-surface border border-black/[0.06] dark:border-white/10 shadow-sm hover:shadow-xl transition-all duration-300">
               <Image
-                src="https://res.cloudinary.com/atr5osne/image/upload/v1792055946/creatorlink/public/editorial/pxw6resagifvayqppnqp.webp"
-                alt="Fashion & Editorial Photography Sample"
+                src={card2.image || "https://res.cloudinary.com/atr5osne/image/upload/v1792055946/creatorlink/public/editorial/pxw6resagifvayqppnqp.webp"}
+                alt={card2.title || "Fashion & Editorial Photography Sample"}
                 fill
                 sizes="(max-width: 640px) 100vw, 400px"
                 className="object-cover object-top group-hover:scale-[1.05] transition-transform duration-500 ease-out"
@@ -151,7 +162,7 @@ Create a professional creator profile that showcases your bio, niche, social lin
               
               <div className="absolute top-4 right-4 z-10">
                 <span className="bg-[#FCEFEF] dark:bg-secondary/20 text-secondary border border-secondary/30 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase shadow-xs">
-                  PORTFOLIO LOOKBOOK
+                  {card2.badge || "PORTFOLIO LOOKBOOK"}
                 </span>
               </div>
 
@@ -160,7 +171,7 @@ Create a professional creator profile that showcases your bio, niche, social lin
                   EDITORIAL SERIES
                 </span>
                 <h3 className="font-serif text-2xl sm:text-3xl font-medium text-white mb-1.5">
-                  Visual Aesthetics &amp; Styling
+                  {card2.title || "Visual Aesthetics & Styling"}
                 </h3>
                 <p className="text-xs font-sans text-white/80">
                   Curated photography and brand deliverables
@@ -180,15 +191,15 @@ Create a professional creator profile that showcases your bio, niche, social lin
               {/* CARD 3: UGC EDITORIAL */}
               <div className="group relative w-full h-[220px] sm:h-[240px] rounded-3xl overflow-hidden bg-slate-100 dark:bg-surface border border-black/[0.06] dark:border-white/10 shadow-sm hover:shadow-xl transition-all duration-300">
                 <Image
-                  src="https://res.cloudinary.com/atr5osne/image/upload/v1792054733/creatorlink/public/campaigns/cru8rs8ckm8iszusol6z.webp"
-                  alt="UGC Product Feature Sample"
+                  src={card3.image || "https://res.cloudinary.com/atr5osne/image/upload/v1792054733/creatorlink/public/campaigns/cru8rs8ckm8iszusol6z.webp"}
+                  alt={card3.title || "UGC Product Feature Sample"}
                   fill
                   sizes="(max-width: 640px) 100vw, 350px"
                   className="object-cover group-hover:scale-[1.05] transition-transform duration-500 ease-out"
                 />
                 <div className="absolute top-4 left-4 z-10">
                   <span className="bg-white/90 dark:bg-surface/90 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase text-slate-900 dark:text-foreground border border-black/5 shadow-xs">
-                    UGC CONTENT
+                    {card3.badge || "UGC CONTENT"}
                   </span>
                 </div>
               </div>
@@ -196,20 +207,20 @@ Create a professional creator profile that showcases your bio, niche, social lin
               {/* CARD 4: GASTRONOMY */}
               <div className="group relative w-full h-[220px] sm:h-[240px] rounded-3xl overflow-hidden bg-slate-100 dark:bg-surface border border-black/[0.06] dark:border-white/10 shadow-sm hover:shadow-xl transition-all duration-300">
                 <Image
-                  src="https://res.cloudinary.com/atr5osne/image/upload/v1792055958/creatorlink/public/editorial/wknylb4namiugiypc1sn.webp"
-                  alt="Lifestyle Content Sample"
+                  src={card4.image || "https://res.cloudinary.com/atr5osne/image/upload/v1792055958/creatorlink/public/editorial/wknylb4namiugiypc1sn.webp"}
+                  alt={card4.title || "Lifestyle Content Sample"}
                   fill
                   sizes="(max-width: 640px) 100vw, 350px"
                   className="object-cover group-hover:scale-[1.05] transition-transform duration-500 ease-out"
                 />
                 <div className="absolute top-4 left-4 z-10">
                   <span className="bg-[#FCEFEF]/90 dark:bg-secondary/20 text-secondary border border-secondary/30 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase shadow-xs">
-                    FOOD &amp; LIFESTYLE
+                    {card4.badge || "FOOD & LIFESTYLE"}
                   </span>
                 </div>
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 text-white text-left z-10">
                   <h4 className="font-sans font-semibold text-xs text-white">
-                    Morning Routine &amp; Storytelling
+                    {card4.title || "Morning Routine & Storytelling"}
                   </h4>
                 </div>
               </div>

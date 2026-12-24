@@ -100,10 +100,17 @@ const filters = [
   "Technology & More",
 ];
 
-export default function CreatorDiscovery() {
+import { brandsCreatorDiscoveryData } from "./brandsData";
+
+export default function CreatorDiscovery({ data = brandsCreatorDiscoveryData } = {}) {
+  const current = { ...brandsCreatorDiscoveryData, ...(data || {}) };
+  const activeCreators =
+    Array.isArray(current.creators) && current.creators.length > 0
+      ? current.creators
+      : sampleCreators;
   const [activeFilter, setActiveFilter] = useState("All Creators");
 
-  const filteredCreators = sampleCreators.filter((creator) => {
+  const filteredCreators = activeCreators.filter((creator) => {
     if (activeFilter === "All Creators") return true;
     return creator.category === activeFilter;
   });
@@ -146,13 +153,13 @@ export default function CreatorDiscovery() {
             {/* Left Text Intro */}
             <div className="max-w-2xl text-left">
               <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans block mb-3">
-                EXPLORE CREATIVE TALENT
+                {current.eyebrow}
               </span>
               <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-normal tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-4">
-                Meet the Creators Behind Your Next Great Campaign.
+                {current.title}
               </h2>
               <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed">
-                Every brand needs a creative voice that connects with its audience. Explore creator profiles across different niches, understand their content style and discover potential partners for your next campaign.
+                {current.subtitle}
               </p>
             </div>
 
@@ -222,13 +229,14 @@ export default function CreatorDiscovery() {
             {/* BRAND INVITE PANEL */}
             <div className="bg-[#FCEFEF] dark:bg-secondary/10 border border-[#F7D8DF] dark:border-secondary/30 rounded-3xl p-6 sm:p-7 shadow-sm text-left">
               <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-secondary font-sans block mb-2">
-                READY TO FIND YOUR CREATIVE PARTNER?
+                {current.inviteEyebrow || "READY TO FIND YOUR CREATIVE PARTNER?"}
               </span>
               <h3 className="text-xl sm:text-2xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-tight mb-3">
-                Your Next Creator Collaboration Starts Here.
+                {current.inviteTitle || "Your Next Creator Collaboration Starts Here."}
               </h3>
               <p className="text-xs text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-5">
-                Explore creator profiles, understand their creative style and find potential partners for your next campaign.
+                {current.inviteSubtitle ||
+                  "Explore creator profiles, understand their creative style and find potential partners for your next campaign."}
               </p>
 
               <div className="space-y-2.5 mb-6">
@@ -247,10 +255,10 @@ export default function CreatorDiscovery() {
               </div>
 
               <Link
-                href="/signup?role=brand"
+                href={current.inviteCtaLink || "/signup?role=brand"}
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#1C1917] dark:bg-white text-white dark:text-slate-900 hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white font-sans font-semibold text-xs tracking-wide shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300"
               >
-                <span>Join as a Brand</span>
+                <span>{current.inviteCtaText || "Join as a Brand"}</span>
                 <span>→</span>
               </Link>
             </div>

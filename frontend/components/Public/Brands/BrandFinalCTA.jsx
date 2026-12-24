@@ -4,7 +4,10 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
-export default function BrandFinalCTA() {
+import { brandsFinalCtaData } from "./brandsData";
+
+export default function BrandFinalCTA({ data = brandsFinalCtaData } = {}) {
+  const current = { ...brandsFinalCtaData, ...(data || {}) };
   const [activeStepIndex, setActiveStepIndex] = useState(0);
 
   useEffect(() => {
@@ -19,26 +22,10 @@ export default function BrandFinalCTA() {
     return () => clearInterval(interval);
   }, []);
 
-  const illustrativeMilestones = [
-    {
-      id: 1,
-      number: "01",
-      title: "Campaign Planned",
-      detail: "Define your campaign goals and requirements.",
-    },
-    {
-      id: 2,
-      number: "02",
-      title: "Creator Connected",
-      detail: "Discover creators and discuss the opportunity.",
-    },
-    {
-      id: 3,
-      number: "03",
-      title: "Content Completed",
-      detail: "Review the agreed content and complete the collaboration.",
-    },
-  ];
+  const illustrativeMilestones =
+    Array.isArray(current.milestones) && current.milestones.length > 0
+      ? current.milestones
+      : brandsFinalCtaData.milestones;
 
   return (
     <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-4 sm:pt-6 lg:pt-8 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
@@ -68,37 +55,37 @@ export default function BrandFinalCTA() {
                 <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-secondary/10 border border-secondary/20 mb-6">
                   <span className="text-secondary text-xs">•</span>
                   <span className="text-[11px] font-bold tracking-[0.18em] uppercase text-secondary font-sans">
-                    READY FOR YOUR NEXT CAMPAIGN?
+                    {current.eyebrow}
                   </span>
                 </div>
 
                 {/* Main Heading */}
                 <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-6">
-                  Let&apos;s Create Something Your Audience Will Remember.
+                  {current.title}
                 </h2>
 
                 {/* Supporting Text */}
                 <p className="text-base sm:text-lg text-text-secondary font-sans leading-relaxed max-w-xl mb-8 sm:mb-10">
-                  Find creative talent, build meaningful creator partnerships and bring your brand&apos;s ideas to life. Start exploring CreatorLink and take the first step towards your next collaboration.
+                  {current.subtitle}
                 </p>
 
                 {/* CTA Buttons */}
                 <div className="flex flex-wrap items-center gap-4 sm:gap-5 mb-8">
                   {/* Primary CTA */}
                   <Link
-                    href="/signup?role=brand"
+                    href={current.primaryCtaLink || "/signup?role=brand"}
                     className="group inline-flex items-center justify-center gap-2 px-7 py-3.5 sm:px-8 sm:py-4 rounded-full bg-secondary hover:bg-secondary-dark text-white font-sans font-semibold text-sm tracking-wide shadow-md hover:shadow-xl hover:shadow-secondary/30 hover:-translate-y-0.5 hover:scale-[1.02] active:translate-y-0 active:scale-100 transition-all duration-300"
                   >
-                    <span>Start a Campaign</span>
+                    <span>{current.primaryCtaText}</span>
                     <span className="text-base leading-none group-hover:translate-x-1 transition-transform duration-200">→</span>
                   </Link>
 
                   {/* Secondary CTA */}
                   <Link
-                    href="/creators"
+                    href={current.secondaryCtaLink || "/creators"}
                     className="inline-flex items-center justify-center gap-2 px-7 py-3.5 sm:px-8 sm:py-4 rounded-full bg-white dark:bg-surface/90 hover:bg-white/90 text-foreground border border-black/10 dark:border-white/10 hover:border-secondary/40 font-sans font-semibold text-sm tracking-wide shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300"
                   >
-                    <span>Explore Creators</span>
+                    <span>{current.secondaryCtaText}</span>
                     <span className="text-base leading-none">→</span>
                   </Link>
                 </div>

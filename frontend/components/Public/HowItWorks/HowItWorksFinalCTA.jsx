@@ -4,7 +4,10 @@ import React from "react";
 import Link from "next/link";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
-export default function HowItWorksFinalCTA() {
+import { howItWorksFinalCtaData } from "./howItWorksData";
+
+export default function HowItWorksFinalCTA({ data = howItWorksFinalCtaData } = {}) {
+  const current = { ...howItWorksFinalCtaData, ...(data || {}) };
   return (
     <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-4 sm:pt-6 lg:pt-8 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 transition-colors duration-300">
 
@@ -19,17 +22,17 @@ export default function HowItWorksFinalCTA() {
 
             {/* Eyebrow */}
             <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-slate-700 dark:text-slate-300 block mb-5 font-sans text-center">
-              YOUR NEXT COLLABORATION STARTS HERE
+              {current.eyebrow}
             </span>
 
             {/* Editorial Main Heading */}
             <h2 className="text-3xl sm:text-5xl lg:text-[56px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.12] mb-6 text-center max-w-none mx-auto">
-              Ready to Create Something Great Together?
+              {current.title}
             </h2>
 
             {/* Description */}
             <p className="text-sm sm:text-base text-slate-700 dark:text-text-secondary font-sans font-medium leading-relaxed mb-10 text-center max-w-3xl mx-auto">
-              Whether you&apos;re a brand looking for creative talent or a creator ready to work with exciting brands, CreatorLink is the place to start building meaningful connections.
+              {current.subtitle}
             </p>
 
             {/* Two Action Buttons Row */}
@@ -37,25 +40,25 @@ export default function HowItWorksFinalCTA() {
 
               {/* Button 1: Join CreatorLink */}
               <Link
-                href="/signup"
+                href={current.primaryCtaLink || "/signup"}
                 className="text-center bg-slate-900 dark:bg-foreground text-white dark:text-slate-900 font-sans font-semibold text-xs sm:text-sm px-8 py-3.5 rounded-full hover:bg-secondary hover:text-white dark:hover:bg-secondary dark:hover:text-white hover:-translate-y-[2px] hover:scale-[1.02] hover:shadow-lg transition-all duration-300 cursor-pointer shadow-md"
               >
-                Join CreatorLink
+                {current.primaryCtaText}
               </Link>
 
               {/* Button 2: Explore Creators */}
               <Link
-                href="/creators"
+                href={current.secondaryCtaLink || "/creators"}
                 className="text-center bg-white dark:bg-slate-900/90 text-slate-900 dark:text-foreground border border-slate-200/80 dark:border-white/20 font-sans font-semibold text-xs sm:text-sm px-8 py-3.5 rounded-full hover:bg-secondary hover:text-white dark:hover:bg-secondary dark:hover:text-white hover:border-secondary hover:-translate-y-[2px] hover:scale-[1.02] hover:shadow-lg transition-all duration-300 cursor-pointer shadow-2xs"
               >
-                Explore Creators
+                {current.secondaryCtaText || "Explore Creators"}
               </Link>
 
             </div>
 
             {/* Bottom Supporting Text */}
             <p className="text-xs sm:text-sm font-sans font-medium text-slate-600 dark:text-slate-400 text-center max-w-xl mx-auto">
-              Discover opportunities. Connect with people. Create together.
+              {current.footerText || "Discover opportunities. Connect with people. Create together."}
             </p>
 
           </div>

@@ -4,7 +4,10 @@ import React from 'react';
 import Link from 'next/link';
 import ScrollReveal from '@/components/theme/ScrollReveal';
 
-export default function AboutHorizon() {
+import { aboutHorizonData } from './aboutData';
+
+export default function AboutHorizon({ data = aboutHorizonData } = {}) {
+  const current = { ...aboutHorizonData, ...(data || {}) };
   return (
     <section data-theme="light" className="relative pt-8 sm:pt-10 lg:pt-12 pb-20 lg:pb-28 bg-transparent text-foreground overflow-hidden border-t border-border-theme">
       {/* Background Ambient Glow */}
@@ -21,17 +24,17 @@ export default function AboutHorizon() {
             {/* Eyebrow Pill */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border-theme text-xs font-bold tracking-wider text-secondary uppercase mb-6 sm:mb-8 shadow-xs font-sans">
               <span className="text-secondary text-sm">✦</span>
-              <span>BE PART OF CREATORLINK</span>
+              <span>{current.eyebrow}</span>
             </div>
 
             {/* Main Heading */}
             <h2 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-5">
-              Your Next Great Connection Starts Here.
+              {current.title}
             </h2>
 
             {/* Supporting Paragraph */}
             <p className="text-sm sm:text-base lg:text-lg font-sans text-text-secondary leading-relaxed max-w-3xl mx-auto text-center mb-8 sm:mb-10">
-              Whether you&apos;re a creator ready to showcase your talent or a brand looking for fresh creative perspectives, CreatorLink is a place to start exploring new possibilities.
+              {current.subtitle}
             </p>
 
             {/* Two Action Buttons */}
@@ -40,7 +43,7 @@ export default function AboutHorizon() {
                 href="/signup"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-slate-950 dark:bg-white dark:text-slate-950 text-white font-sans font-semibold text-xs tracking-wider uppercase shadow-md hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white transition-all duration-300 hover:-translate-y-0.5 cursor-pointer"
               >
-                <span>Join CreatorLink</span>
+                <span>{current.primaryCtaText}</span>
                 <span>→</span>
               </Link>
 
@@ -48,13 +51,13 @@ export default function AboutHorizon() {
                 href="/how-it-works"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-surface border border-border-theme hover:border-secondary text-foreground font-sans font-semibold text-xs tracking-wider uppercase shadow-xs transition-all duration-300 hover:-translate-y-0.5 cursor-pointer"
               >
-                <span>Explore How It Works</span>
+                <span>{current.secondaryCtaText}</span>
               </Link>
             </div>
 
             {/* Supporting Text */}
             <p className="text-xs sm:text-sm font-sans font-semibold tracking-widest uppercase text-text-secondary">
-              Discover. Connect. Create. Grow.
+              {current.tagline}
             </p>
           </ScrollReveal>
 

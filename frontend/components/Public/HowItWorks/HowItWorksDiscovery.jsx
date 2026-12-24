@@ -4,40 +4,49 @@ import React from "react";
 import Image from "next/image";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
-export default function HowItWorksDiscovery() {
-  const creators = [
-    {
-      id: 1,
-      name: "Aarohi Mehta",
-      niche: "Clean Beauty & Skincare",
-      tag: "Beauty",
-      image: "https://res.cloudinary.com/atr5osne/image/upload/v1792054698/creatorlink/public/avatars/gye9m9prpdv81gc9ipkp.webp",
-      staggerClass: "lg:translate-y-4",
-    },
-    {
-      id: 2,
-      name: "Riya Sharma",
-      niche: "Visual Storytelling & Art",
-      tag: "Lifestyle",
-      image: "https://res.cloudinary.com/atr5osne/image/upload/v1792054701/creatorlink/public/avatars/qooau1mzc4okikpsrqri.webp",
-      staggerClass: "lg:-translate-y-2",
-    },
-    {
-      id: 3,
-      name: "Maya Kapoor",
-      niche: "Fashion & Creative Styling",
-      tag: "Fashion",
-      image: "https://res.cloudinary.com/atr5osne/image/upload/v1792056014/creatorlink/public/avatars/bqycu9zbswhrpnc7aznv.webp",
-      staggerClass: "lg:translate-y-2",
-    },
-  ];
+import { howItWorksDiscoveryData } from "./howItWorksData";
 
-  const supportingPoints = [
-    "Explore creator profiles.",
-    "Discover different content niches.",
-    "Understand each creator's style.",
-    "Find potential collaboration partners.",
-  ];
+export default function HowItWorksDiscovery({ data = howItWorksDiscoveryData } = {}) {
+  const current = { ...howItWorksDiscoveryData, ...(data || {}) };
+  const creators =
+    Array.isArray(current.creators) && current.creators.length > 0
+      ? current.creators
+      : [
+          {
+            id: 1,
+            name: "Aarohi Mehta",
+            niche: "Clean Beauty & Skincare",
+            tag: "Beauty",
+            image: "https://res.cloudinary.com/atr5osne/image/upload/v1792054698/creatorlink/public/avatars/gye9m9prpdv81gc9ipkp.webp",
+            staggerClass: "lg:translate-y-4",
+          },
+          {
+            id: 2,
+            name: "Riya Sharma",
+            niche: "Visual Storytelling & Art",
+            tag: "Lifestyle",
+            image: "https://res.cloudinary.com/atr5osne/image/upload/v1792054701/creatorlink/public/avatars/qooau1mzc4okikpsrqri.webp",
+            staggerClass: "lg:-translate-y-2",
+          },
+          {
+            id: 3,
+            name: "Maya Kapoor",
+            niche: "Fashion & Creative Styling",
+            tag: "Fashion",
+            image: "https://res.cloudinary.com/atr5osne/image/upload/v1792056014/creatorlink/public/avatars/bqycu9zbswhrpnc7aznv.webp",
+            staggerClass: "lg:translate-y-2",
+          },
+        ];
+
+  const supportingPoints =
+    Array.isArray(current.bulletPoints) && current.bulletPoints.length > 0
+      ? current.bulletPoints
+      : [
+          "Explore creator profiles.",
+          "Discover different content niches.",
+          "Understand each creator's style.",
+          "Find potential collaboration partners.",
+        ];
 
   return (
     <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground py-6 sm:py-8 lg:py-10 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
@@ -51,11 +60,11 @@ export default function HowItWorksDiscovery() {
           ------------------------------------------------------- */}
           <ScrollReveal direction="up" delay={0} className="lg:col-span-5 lg:order-2 text-left">
             <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-4 font-sans">
-              DISCOVER
+              {current.eyebrow}
             </span>
 
             <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-5">
-              Find the Right Creator for Your Brand.
+              {current.title}
             </h2>
 
             <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-6 max-w-md">
@@ -73,10 +82,10 @@ export default function HowItWorksDiscovery() {
 
             <div className="bg-white/95 dark:bg-surface border border-slate-200/80 dark:border-white/10 rounded-2xl p-4 shadow-xs text-left max-w-md">
               <h4 className="font-sans text-xs sm:text-sm font-bold text-slate-900 dark:text-foreground mb-1">
-                Discover Creators
+                {current.infoBoxTitle || "Discover Creators"}
               </h4>
               <p className="font-sans text-xs text-slate-500 dark:text-text-muted">
-                Explore profiles and find creative talent that matches your brand&apos;s vision.
+                {current.infoBoxText || "Explore profiles and find creative talent that matches your brand's vision."}
               </p>
             </div>
           </ScrollReveal>

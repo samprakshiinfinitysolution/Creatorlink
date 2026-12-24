@@ -288,7 +288,11 @@ const headingWords = [
   "Opportunities.",
 ];
 
-export default function CreatorsHero() {
+import { creatorsHeroData } from "./creatorsData";
+
+export default function CreatorsHero({ data = creatorsHeroData } = {}) {
+  const current = { ...creatorsHeroData, ...(data || {}) };
+  const activeHeadingWords = (current.title || creatorsHeroData.title).split(" ");
   const sectionRef = useRef(null);
 
   // Scroll progress for the entire hero section
@@ -432,12 +436,12 @@ export default function CreatorsHero() {
               transition={{ duration: 0.6, delay: 0.05, ease: LUXURY_EASE }}
               className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-3 font-sans"
             >
-              BUILT FOR CREATORS
+              {current.eyebrow}
             </motion.span>
 
             {/* Word-by-word animated heading */}
             <h1 className="font-serif font-medium tracking-tight text-slate-900 dark:text-foreground text-4xl sm:text-5xl md:text-[54px] lg:text-[52px] xl:text-[60px] leading-[1.08] mb-6 flex flex-wrap gap-x-[0.26em]">
-              {headingWords.map((word, idx) => (
+              {activeHeadingWords.map((word, idx) => (
                 <motion.span
                   key={word + idx}
                   initial={{ opacity: 0, x: -22, y: 12 }}
@@ -460,9 +464,7 @@ export default function CreatorsHero() {
               transition={{ duration: 0.7, delay: 0.28, ease: LUXURY_EASE }}
               className="text-base sm:text-lg text-slate-600 dark:text-text-secondary font-sans leading-relaxed max-w-lg mb-8"
             >
-              You have the ideas, the talent and the passion to create. CreatorLink
-              helps you showcase your work, connect with brands and explore
-              collaboration opportunities that match your creative style.
+              {current.subtitle}
             </motion.p>
 
             {/* Two CTA Buttons */}
@@ -473,20 +475,20 @@ export default function CreatorsHero() {
               className="flex flex-wrap items-center gap-3 sm:gap-4 mb-3.5"
             >
               <Link
-                href="/signup?role=creator"
+                href={current.primaryCtaLink || "/signup?role=creator"}
                 className="group inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#1C1917] dark:bg-white text-white dark:text-black hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white font-sans font-semibold text-xs tracking-wider uppercase shadow-sm hover:shadow-[0_12px_30px_rgba(255,79,135,0.3)] hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-300"
               >
-                <span>JOIN AS A CREATOR</span>
+                <span>{current.primaryCtaText}</span>
                 <span className="text-sm leading-none group-hover:translate-x-1 transition-transform duration-200">
                   →
                 </span>
               </Link>
 
               <Link
-                href="/how-it-works"
+                href={current.secondaryCtaLink || "/how-it-works"}
                 className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-transparent border border-slate-300 dark:border-white/20 text-slate-900 dark:text-foreground hover:border-secondary hover:text-secondary font-sans font-semibold text-xs tracking-wider uppercase transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98]"
               >
-                <span>EXPLORE HOW IT WORKS</span>
+                <span>{current.secondaryCtaText}</span>
               </Link>
             </motion.div>
 
@@ -556,7 +558,7 @@ export default function CreatorsHero() {
                     className="relative w-full h-full will-change-transform"
                   >
                     <Image
-                      src="https://res.cloudinary.com/atr5osne/image/upload/v1792054754/creatorlink/public/creators/asaeu3b0m8gtfekaphzu.webp"
+                      src={current.mainImage || creatorsHeroData.mainImage}
                       alt="Creator Visual Portrait"
                       fill
                       preload
@@ -595,7 +597,7 @@ export default function CreatorsHero() {
                 >
                   <div className="relative w-full h-full idle-float-1">
                     <Image
-                      src="https://res.cloudinary.com/atr5osne/image/upload/v1792054758/creatorlink/public/editorial/avjxgors8karuxcb8p43.webp"
+                      src={current.floatImage1 || creatorsHeroData.floatImage1}
                       alt="Lifestyle Imagery"
                       fill
                       sizes="(max-width: 640px) 104px, 160px"
@@ -615,7 +617,7 @@ export default function CreatorsHero() {
                   <div className="w-8 h-2.5 bg-pink-200/90 dark:bg-secondary/40 rounded-sm absolute -top-1 left-1/2 -translate-x-1/2 z-30 shadow-xs" />
                   <div className="relative w-full h-full idle-float-2">
                     <Image
-                      src="https://res.cloudinary.com/atr5osne/image/upload/v1792054745/creatorlink/public/campaigns/tt4slqpoo1tprmx7ndss.webp"
+                      src={current.floatImage2 || creatorsHeroData.floatImage2}
                       alt="Content Aesthetics"
                       fill
                       sizes="(max-width: 640px) 96px, 144px"
@@ -634,7 +636,7 @@ export default function CreatorsHero() {
                 >
                   <div className="relative w-full h-full idle-float-3">
                     <Image
-                      src="https://res.cloudinary.com/atr5osne/image/upload/v1792054860/creatorlink/public/campaigns/tmkqzb5b64olyrrvyscm.webp"
+                      src={current.floatImage3 || creatorsHeroData.floatImage3}
                       alt="Product Details"
                       fill
                       sizes="(max-width: 640px) 104px, 160px"

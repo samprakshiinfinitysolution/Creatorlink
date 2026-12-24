@@ -322,7 +322,14 @@ const itemVariants = {
   },
 };
 
-export default function BrandsHero() {
+import { brandsHeroData } from "./brandsData";
+
+export default function BrandsHero({ data = brandsHeroData } = {}) {
+  const current = { ...brandsHeroData, ...(data || {}) };
+  const activeCards =
+    Array.isArray(current.creatorCards) && current.creatorCards.length > 0
+      ? creatorCards.map((c, idx) => ({ ...c, ...(current.creatorCards[idx] || {}) }))
+      : creatorCards;
   const heroRef = useRef(null);
   const [hoveredId, setHoveredId] = useState(null);
 
@@ -382,7 +389,7 @@ export default function BrandsHero() {
             >
               <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" />
               <span className="text-[11px] font-bold tracking-[0.18em] uppercase text-secondary font-sans">
-                FOR BRANDS
+                {current.eyebrow}
               </span>
             </motion.div>
 
@@ -391,7 +398,7 @@ export default function BrandsHero() {
               variants={itemVariants}
               className="text-4xl sm:text-5xl lg:text-[54px] xl:text-6xl font-serif font-medium tracking-tight text-foreground leading-[1.12] mb-6"
             >
-              Find the Creators Who Bring Your Brand to Life.
+              {current.title}
             </motion.h1>
 
             {/* Supporting Text */}
@@ -399,9 +406,7 @@ export default function BrandsHero() {
               variants={itemVariants}
               className="text-base sm:text-lg text-text-secondary font-sans leading-relaxed max-w-xl mb-8 sm:mb-10"
             >
-              Your brand has a story worth sharing. CreatorLink helps you
-              discover creative talent, connect with the right creators and turn
-              your campaign ideas into meaningful content.
+              {current.subtitle}
             </motion.p>
 
             {/* CTA Buttons */}
@@ -411,10 +416,10 @@ export default function BrandsHero() {
             >
               <motion.div whileHover={{ y: -2, scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                 <Link
-                  href="/signup?role=brand"
+                  href={current.primaryCtaLink || "/signup?role=brand"}
                   className="group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-secondary hover:bg-secondary-dark text-white font-sans font-semibold text-sm tracking-wide shadow-md hover:shadow-[0_12px_28px_rgba(255,79,135,0.32)] transition-all duration-300"
                 >
-                  <span>Start a Campaign</span>
+                  <span>{current.primaryCtaText}</span>
                   <span className="text-base leading-none group-hover:translate-x-1 transition-transform duration-200">
                     →
                   </span>
@@ -423,10 +428,10 @@ export default function BrandsHero() {
 
               <motion.div whileHover={{ y: -2, scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                 <Link
-                  href="/creators"
+                  href={current.secondaryCtaLink || "/creators"}
                   className="group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-surface hover:bg-surface-muted border border-foreground/30 text-foreground font-sans font-semibold text-sm tracking-wide hover:border-secondary transition-all duration-300"
                 >
-                  <span>Explore Creators</span>
+                  <span>{current.secondaryCtaText}</span>
                   <span className="text-base leading-none group-hover:translate-x-1 transition-transform duration-200">
                     →
                   </span>
@@ -458,7 +463,7 @@ export default function BrandsHero() {
               style={{ y: leftColY }}
               className="flex flex-col gap-4 sm:gap-5"
             >
-              {creatorCards.slice(0, 2).map((card, idx) => {
+              {activeCards.slice(0, 2).map((card, idx) => {
                 const isDimmed = hoveredId && hoveredId !== card.id;
                 return (
                   <motion.div
@@ -483,9 +488,10 @@ export default function BrandsHero() {
                       className={`group relative w-full ${card.aspect} rounded-[24px] overflow-hidden bg-surface-muted shadow-md hover:shadow-[0_22px_45px_-12px_rgba(255,79,135,0.28)] transition-shadow duration-300 cursor-pointer`}
                     >
                       <Image
-                        src={card.image}
+                        src={card.image || creatorCards[idx]?.image}
                         alt={card.title}
                         fill
+                        unoptimized
                         priority={idx === 0}
                         sizes="(max-width: 640px) 46vw, (max-width: 1024px) 42vw, 320px"
                         className="object-cover object-center group-hover:scale-[1.07] transition-transform duration-700 ease-out"
@@ -514,7 +520,7 @@ export default function BrandsHero() {
               style={{ y: rightColY }}
               className="flex flex-col gap-4 sm:gap-5 pt-8 sm:pt-12"
             >
-              {creatorCards.slice(2, 4).map((card, idx) => {
+              {activeCards.slice(2, 4).map((card, idx) => {
                 const isDimmed = hoveredId && hoveredId !== card.id;
                 return (
                   <motion.div
@@ -540,9 +546,10 @@ export default function BrandsHero() {
                       className={`group relative w-full ${card.aspect} rounded-[24px] overflow-hidden bg-surface-muted shadow-md hover:shadow-[0_22px_45px_-12px_rgba(255,79,135,0.28)] transition-shadow duration-300 cursor-pointer`}
                     >
                       <Image
-                        src={card.image}
+                        src={card.image || creatorCards[idx + 2]?.image}
                         alt={card.title}
                         fill
+                        unoptimized
                         sizes="(max-width: 640px) 46vw, (max-width: 1024px) 42vw, 320px"
                         className="object-cover object-center group-hover:scale-[1.07] transition-transform duration-700 ease-out"
                       />

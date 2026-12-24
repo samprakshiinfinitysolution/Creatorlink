@@ -71,7 +71,14 @@ const opportunities = [
   },
 ];
 
-export default function CreatorDiscovery() {
+import { creatorsDiscoveryData } from "./creatorsData";
+
+export default function CreatorDiscovery({ data = creatorsDiscoveryData } = {}) {
+  const current = { ...creatorsDiscoveryData, ...(data || {}) };
+  const activeOpportunities =
+    Array.isArray(current.opportunities) && current.opportunities.length > 0
+      ? current.opportunities
+      : opportunities;
   const [selectedBrief, setSelectedBrief] = useState(null);
 
   return (
@@ -92,15 +99,13 @@ export default function CreatorDiscovery() {
           className="text-center max-w-6xl mx-auto mb-8 sm:mb-12 lg:mb-14"
         >
           <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-secondary font-sans inline-flex items-center gap-1.5 mb-3">
-            <span>DISCOVER OPPORTUNITIES</span>
+            <span>{current.eyebrow}</span>
           </span>
           <h2 className="text-[28px] sm:text-4xl lg:text-[42px] xl:text-5xl font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-3 sm:mb-4 xl:whitespace-nowrap">
-            Find Brands That Match Your Creative World.
+            {current.title}
           </h2>
           <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed max-w-4xl mx-auto px-1">
-            Explore collaboration opportunities and discover brands looking for
-            creative talent. No generic bidding boards — opportunities are matched
-            to your precise category, visual palette, and audience demographics.
+            {current.subtitle}
           </p>
         </ScrollReveal>
 
@@ -120,7 +125,7 @@ export default function CreatorDiscovery() {
               [scrollbar-width:none] [&::-webkit-scrollbar]:hidden
             "
           >
-            {opportunities.map((item) => (
+            {activeOpportunities.map((item) => (
               <div
                 key={item.id}
                 className="
@@ -195,10 +200,10 @@ export default function CreatorDiscovery() {
           className="flex flex-col items-center text-center"
         >
           <Link
-            href="/signup?role=creator"
+            href={current.ctaLink || "/signup?role=creator"}
             className="group inline-flex items-center justify-center gap-2 bg-[#1C1917] dark:bg-white text-white dark:text-black hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white font-sans font-bold text-xs tracking-wider uppercase py-3.5 px-7 rounded-full shadow-sm hover:shadow-[0_12px_28px_rgba(255,79,135,0.28)] hover:-translate-y-0.5 transition-all duration-300 mb-6"
           >
-            <span>EXPLORE ALL OPPORTUNITIES</span>
+            <span>{current.ctaText}</span>
             <span className="group-hover:translate-x-1 transition-transform duration-200">
               →
             </span>
@@ -206,10 +211,13 @@ export default function CreatorDiscovery() {
 
           {/* Clean Borderless 4-Point Strip */}
           <div className="flex flex-wrap xl:flex-nowrap items-center justify-center gap-x-3 lg:gap-x-4 gap-y-2 text-xs sm:text-[13px] font-sans text-slate-500 dark:text-text-muted max-w-none xl:whitespace-nowrap">
-            {discoveryFeatures.map((feature, idx) => (
-              <React.Fragment key={feature}>
+            {(Array.isArray(current.tickerItems) && current.tickerItems.length > 0
+              ? current.tickerItems
+              : discoveryFeatures
+            ).map((feature, idx, arr) => (
+              <React.Fragment key={feature + idx}>
                 <span>{feature}</span>
-                {idx < discoveryFeatures.length - 1 && (
+                {idx < arr.length - 1 && (
                   <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-secondary/40 flex-shrink-0" />
                 )}
               </React.Fragment>

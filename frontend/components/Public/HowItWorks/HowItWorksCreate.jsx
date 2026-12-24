@@ -3,19 +3,19 @@
 import React from "react";
 import ScrollReveal from "@/components/theme/ScrollReveal";
 
-export default function HowItWorksCreate() {
-  const supportingPoints = [
-    "Set your campaign goal & content format.",
-    "Define deliverables and timeline.",
-    "Share clear creative guidelines.",
-  ];
+import { howItWorksCreateData } from "./howItWorksData";
 
-  const briefFields = [
-    { id: 1, label: "CAMPAIGN GOAL", value: "Product Awareness" },
-    { id: 2, label: "CONTENT TYPE", value: "Short-form Video" },
-    { id: 3, label: "DELIVERABLES", value: "Reels & Stories" },
-    { id: 4, label: "TIMELINE", value: "Flexible / Agreed" },
-  ];
+export default function HowItWorksCreate({ data = howItWorksCreateData } = {}) {
+  const current = { ...howItWorksCreateData, ...(data || {}) };
+  const supportingPoints =
+    Array.isArray(current.leftPoints) && current.leftPoints.length > 0
+      ? current.leftPoints
+      : howItWorksCreateData.leftPoints;
+
+  const briefFields =
+    Array.isArray(current.briefStats) && current.briefStats.length > 0
+      ? current.briefStats
+      : howItWorksCreateData.briefStats;
 
   return (
     <section data-theme="light" className="relative overflow-hidden bg-transparent text-foreground pt-16 sm:pt-20 lg:pt-24 pb-16 sm:pb-20 lg:pb-28 px-4 sm:px-6 lg:px-10 xl:px-12 border-b border-border-theme/60 transition-colors duration-300">
@@ -29,15 +29,15 @@ export default function HowItWorksCreate() {
           ------------------------------------------------------- */}
           <ScrollReveal direction="up" delay={0} className="lg:col-span-5 text-left">
             <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-secondary block mb-4 font-sans">
-              CREATE
+              {current.eyebrow}
             </span>
 
             <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-serif font-medium tracking-tight text-slate-900 dark:text-foreground leading-[1.15] mb-5">
-              Have an Idea? Turn It Into a Campaign.
+              {current.title}
             </h2>
 
             <p className="text-sm sm:text-base text-slate-600 dark:text-text-secondary font-sans leading-relaxed mb-6 max-w-md">
-              Share your goals, deliverables, and timeline in one clear brief so creators immediately understand the opportunity.
+              {current.subtitle}
             </p>
 
             <ul className="space-y-2.5 mb-8 font-sans text-xs sm:text-sm text-slate-700 dark:text-slate-300">
@@ -61,19 +61,19 @@ export default function HowItWorksCreate() {
                     CAMPAIGN OVERVIEW
                   </span>
                   <h3 className="font-serif text-2xl sm:text-3xl font-medium text-slate-900 dark:text-foreground leading-snug">
-                    Build Your Campaign Brief
+                    {current.briefTitle}
                   </h3>
                 </div>
                 <div className="self-start sm:self-auto">
                   <span className="bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/20 text-[10px] sm:text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full font-sans inline-flex items-center gap-1.5 shadow-2xs">
-                    <span>CLEAR BRIEF</span>
+                    <span>{current.briefBadge}</span>
                     <span className="font-bold">✓</span>
                   </span>
                 </div>
               </div>
 
               <p className="font-sans text-xs sm:text-sm text-slate-600 dark:text-text-secondary mb-6">
-                Give creators a clear picture of your campaign and what you want to achieve.
+                {current.briefSubtitle}
               </p>
 
               <div className="border-t border-slate-100 dark:border-white/10 my-6" />
@@ -96,10 +96,10 @@ export default function HowItWorksCreate() {
 
               <div className="bg-[#FFF5F7]/70 dark:bg-secondary/[0.05] border border-pink-100/80 dark:border-pink-500/15 rounded-2xl p-4.5 sm:p-5">
                 <span className="text-[10px] font-bold tracking-widest uppercase text-slate-500 dark:text-slate-400 font-sans block mb-1.5">
-                  CREATIVE REQUIREMENTS
+                  {current.requirementsLabel}
                 </span>
                 <p className="font-sans text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-                  Clear details about product highlights, content tone, format specifications, and expected deliverables.
+                  {current.requirementsText}
                 </p>
               </div>
             </div>

@@ -3,34 +3,14 @@
 import React from 'react';
 import ScrollReveal from '@/components/theme/ScrollReveal';
 
-const COMMUNITY_CARDS = [
-  {
-    id: '01',
-    title: 'Creative Expression',
-    description:
-      'Give creators space to showcase their unique ideas, skills and content style.',
-    badge: 'FOR CREATORS',
-    icon: '✦',
-  },
-  {
-    id: '02',
-    title: 'Brand Discovery',
-    description:
-      'Help businesses explore creative talent and discover potential collaboration partners.',
-    badge: 'FOR BRANDS',
-    icon: '🔍',
-  },
-  {
-    id: '03',
-    title: 'Meaningful Relationships',
-    description:
-      'Encourage clear conversations, shared expectations and professional connections.',
-    badge: 'FOR PARTNERSHIPS',
-    icon: '🤝',
-  },
-];
+import { aboutImpactData } from './aboutData';
 
-export default function AboutImpact() {
+export default function AboutImpact({ data = aboutImpactData } = {}) {
+  const current = { ...aboutImpactData, ...(data || {}) };
+  const cards =
+    Array.isArray(current.cards) && current.cards.length > 0
+      ? current.cards
+      : aboutImpactData.cards;
   return (
     <section data-theme="light" className="relative pt-8 sm:pt-10 lg:pt-12 pb-16 sm:pb-20 lg:pb-28 bg-transparent text-foreground overflow-hidden border-t border-border-theme">
       {/* Ambient Glow */}
@@ -46,17 +26,17 @@ export default function AboutImpact() {
             {/* Eyebrow Pill */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border-theme text-xs font-bold tracking-wider text-secondary uppercase mb-4 shadow-xs font-sans">
               <span className="text-secondary text-sm">✦</span>
-              <span>BETTER TOGETHER</span>
+              <span>{current.eyebrow}</span>
             </div>
 
             {/* Main Heading */}
             <h2 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-medium tracking-tight text-foreground leading-[1.15] mb-5">
-              Different Talents. Shared Possibilities.
+              {current.title}
             </h2>
 
             {/* Supporting Paragraph */}
             <p className="text-base sm:text-lg font-sans text-text-secondary leading-relaxed max-w-4xl mx-auto text-center">
-              Every creator brings a different perspective, and every brand has a different story. CreatorLink is designed to bring those differences together and create opportunities for people to work towards shared goals.
+              {current.subtitle}
             </p>
           </div>
         </ScrollReveal>
@@ -65,7 +45,7 @@ export default function AboutImpact() {
             2. THREE COMMUNITY CARDS
         ==================================================== */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch max-w-none mx-auto">
-          {COMMUNITY_CARDS.map((card, idx) => (
+          {cards.map((card, idx) => (
             <ScrollReveal
               key={card.id}
               direction="up"

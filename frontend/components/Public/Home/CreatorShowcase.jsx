@@ -102,7 +102,7 @@ const EMPTY_CREATOR = {
   isDemo: false
 };
 
-export default function CreatorShowcase() {
+export default function CreatorShowcase({ data } = {}) {
   const [featuredData, setFeaturedData] = useState({
     topCreators: [],
     latestCollaboration: null
@@ -169,6 +169,44 @@ export default function CreatorShowcase() {
   const creator3 = getCreator(3);
 
   const latestCollab = featuredData.latestCollaboration;
+  const recentCollabs = [
+    latestCollab,
+    ...(Array.isArray(featuredData.relatedCollaborations) ? featuredData.relatedCollaborations : []),
+  ].filter(Boolean);
+
+  const getRecentBrand = (idx, fallbackCreator) => {
+    const collab = recentCollabs[idx];
+    if (collab?.brand?.name) {
+      return {
+        name: collab.brand.name,
+        handle: collab.title || "Brand Partner",
+        category: collab.category || "Recent Collab",
+        displayImage: collab.brand.logo || collab.brand.profileImage || collab.coverImage || fallbackCreator.displayImage,
+        isDemo: false,
+      };
+    }
+    return fallbackCreator;
+  };
+
+  const getRecentCreator = (idx, fallbackCreator) => {
+    const collab = recentCollabs[idx];
+    if (collab?.creator?.name) {
+      return {
+        ...fallbackCreator,
+        name: collab.creator.name,
+        handle: collab.creator.handle || fallbackCreator.handle,
+        category: collab.category || collab.creator.category || fallbackCreator.category,
+        displayImage: collab.creator.profileImage || collab.coverImage || fallbackCreator.displayImage,
+        isDemo: false,
+      };
+    }
+    return fallbackCreator;
+  };
+
+  const leftCreatorTop = getRecentCreator(0, creator0);
+  const leftCreatorBottom = getRecentCreator(1, creator2);
+  const rightBrandTop = getRecentBrand(0, creator1);
+  const rightBrandBottom = getRecentBrand(1, creator3);
 
   return (
     <section
@@ -228,12 +266,12 @@ export default function CreatorShowcase() {
       ===================================================== */}
       <ScrollReveal direction="up" delay={100} className="relative z-20 text-center max-w-4xl mx-auto px-4 mb-6 sm:mb-8">
         <h2 className="font-serif font-semibold text-3xl sm:text-5xl lg:text-[54px] leading-[1.08] tracking-tight text-slate-950 dark:text-white">
-          Where Brands &amp;{" "}
+          {data?.titlePrefix || "Where Brands &"}{" "}
           <span className="italic bg-gradient-to-r from-[#ff4f87] to-[#8b5cf6] bg-clip-text text-transparent pr-1">
-            Creators
+            {data?.titleHighlight || "Creators"}
           </span>
           <br />
-          Build Powerful Collaborations.
+          {data?.titleSuffix || "Build Powerful Collaborations."}
         </h2>
 
         <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -241,13 +279,13 @@ export default function CreatorShowcase() {
             href="/creators"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold bg-[#0f172a] text-white dark:bg-white dark:text-[#111111] shadow-md hover:opacity-90 transition-opacity"
           >
-            Find Creators <span aria-hidden="true">→</span>
+            {data?.primaryCtaText || "Find Creators"} <span aria-hidden="true">→</span>
           </Link>
           <Link
             href="/campaigns"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold bg-white dark:bg-white/10 text-slate-900 dark:text-white border border-black/10 dark:border-white/15 shadow-xs hover:bg-slate-50 dark:hover:bg-white/15 transition-colors"
           >
-            Explore Opportunities
+            {data?.secondaryCtaText || "Explore Opportunities"}
           </Link>
         </div>
       </ScrollReveal>
@@ -274,11 +312,11 @@ export default function CreatorShowcase() {
             creator-line-top
             pointer-events-none
             absolute
-            left-[17%]
+            left-[5%]
             top-[27%]
             z-0
             h-[180px]
-            w-[66%]
+            w-[90%]
           "
           viewBox="0 0 900 180"
           fill="none"
@@ -299,11 +337,11 @@ export default function CreatorShowcase() {
             creator-line-bottom
             pointer-events-none
             absolute
-            left-[17%]
+            left-[5%]
             top-[51%]
             z-0
             h-[180px]
-            w-[66%]
+            w-[90%]
           "
           viewBox="0 0 900 180"
           fill="none"
@@ -319,7 +357,7 @@ export default function CreatorShowcase() {
 
         {/* ================= FIRST CREATOR (TOP LEFT) ================= */}
 
-        <div className="creator-float absolute left-[7%] top-[5%] z-10 w-[270px] -rotate-[3deg]">
+        <div className="creator-float absolute left-[0%] top-[5%] z-10 w-[270px] -rotate-[3deg]">
           <div
             className="
               overflow-hidden
@@ -338,12 +376,12 @@ export default function CreatorShowcase() {
           >
             <div className="relative h-[235px] overflow-hidden rounded-[19px] bg-secondary/5">
               <CardMedia
-                image={creator0.displayImage}
-                name={creator0.name}
-                category={creator0.category}
+                image={leftCreatorTop.displayImage}
+                name={leftCreatorTop.name}
+                category={leftCreatorTop.category}
               />
 
-              {creator0.isDemo && (
+              {leftCreatorTop.isDemo && (
                 <div className="absolute left-3 top-3 rounded-full bg-black/60 backdrop-blur-xs px-2.5 py-0.5 text-[9.5px] font-medium text-white/90 border border-white/10 tracking-wide">
                   Demo Profile
                 </div>
@@ -398,7 +436,7 @@ export default function CreatorShowcase() {
 
         {/* ================= SECOND CREATOR (TOP RIGHT) ================= */}
 
-        <div className="creator-float-slow absolute right-[7%] top-[1%] z-10 w-[270px] rotate-[3deg]">
+        <div className="creator-float-slow absolute right-[0%] top-[1%] z-10 w-[270px] rotate-[3deg]">
           <div
             className="
               overflow-hidden
@@ -417,12 +455,12 @@ export default function CreatorShowcase() {
           >
             <div className="relative h-[235px] overflow-hidden rounded-[19px] bg-secondary/5">
               <CardMedia
-                image={creator1.displayImage}
-                name={creator1.name}
-                category={creator1.category}
+                image={rightBrandTop.displayImage}
+                name={rightBrandTop.name}
+                category={rightBrandTop.category}
               />
 
-              {creator1.isDemo && (
+              {rightBrandTop.isDemo && (
                 <div className="absolute left-3 top-3 rounded-full bg-black/60 backdrop-blur-xs px-2.5 py-0.5 text-[9.5px] font-medium text-white/90 border border-white/10 tracking-wide">
                   Demo Profile
                 </div>
@@ -525,7 +563,7 @@ export default function CreatorShowcase() {
 
         {/* ================= THIRD CREATOR (BOTTOM LEFT) ================= */}
 
-        <div className="creator-float-slow absolute bottom-[8%] left-[15%] z-20 w-[300px] rotate-[2deg]">
+        <div className="creator-float-slow absolute bottom-[8%] left-[4%] z-20 w-[300px] rotate-[2deg]">
           <div
             className="
               overflow-hidden
@@ -544,12 +582,12 @@ export default function CreatorShowcase() {
           >
             <div className="relative h-[190px] overflow-hidden rounded-[18px] bg-secondary/5">
               <CardMedia
-                image={creator2.displayImage}
-                name={creator2.name}
-                category={creator2.category}
+                image={leftCreatorBottom.displayImage}
+                name={leftCreatorBottom.name}
+                category={leftCreatorBottom.category}
               />
 
-              {creator2.isDemo && (
+              {leftCreatorBottom.isDemo && (
                 <div className="absolute right-3 top-3 rounded-full bg-black/60 backdrop-blur-xs px-2.5 py-0.5 text-[9.5px] font-medium text-white/90 border border-white/10 tracking-wide">
                   Demo Profile
                 </div>
@@ -594,7 +632,7 @@ export default function CreatorShowcase() {
 
         {/* ================= FOURTH CREATOR (BOTTOM RIGHT) ================= */}
 
-        <div className="creator-float absolute bottom-[8%] right-[15%] z-20 w-[300px] -rotate-[2deg]">
+        <div className="creator-float absolute bottom-[8%] right-[4%] z-20 w-[300px] -rotate-[2deg]">
           <div
             className="
               overflow-hidden
@@ -613,12 +651,12 @@ export default function CreatorShowcase() {
           >
             <div className="relative h-[190px] overflow-hidden rounded-[18px] bg-secondary/5">
               <CardMedia
-                image={creator3.displayImage}
-                name={creator3.name}
-                category={creator3.category}
+                image={rightBrandBottom.displayImage}
+                name={rightBrandBottom.name}
+                category={rightBrandBottom.category}
               />
 
-              {creator3.isDemo && (
+              {rightBrandBottom.isDemo && (
                 <div className="absolute right-3 top-3 rounded-full bg-black/60 backdrop-blur-xs px-2.5 py-0.5 text-[9.5px] font-medium text-white/90 border border-white/10 tracking-wide">
                   Demo Profile
                 </div>

@@ -111,6 +111,38 @@ const paymentSchema = new mongoose.Schema(
         // Timestamp when the payment was successfully captured/verified.
         paidAt: {
             type: Date
+        },
+
+        // RazorpayX Automated Creator Payout Tracking
+        payoutStatus: {
+            type: String,
+            enum: ["not_initiated", "pending_setup", "processing", "processed", "failed"],
+            default: "not_initiated"
+        },
+        payoutMode: {
+            type: String,
+            enum: ["UPI", "IMPS", null],
+            default: null
+        },
+        razorpayxContactId: {
+            type: String,
+            default: ""
+        },
+        razorpayxFundAccountId: {
+            type: String,
+            default: ""
+        },
+        razorpayxPayoutId: {
+            type: String,
+            default: ""
+        },
+        payoutError: {
+            type: String,
+            default: ""
+        },
+        payoutInitiatedAt: {
+            type: Date,
+            default: null
         }
     },
     {

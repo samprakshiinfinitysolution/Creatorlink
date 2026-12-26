@@ -117,13 +117,16 @@ export default function BrandPaymentDetailModal({ isOpen, onClose, payment }) {
             <div className="flex items-center justify-between border-t border-border-theme/40 pt-2">
               <span className="text-text-secondary font-medium">Payment Mode</span>
               <span className="font-semibold text-foreground px-2 py-0.5 bg-secondary/10 text-secondary rounded border border-secondary/20 font-mono text-[11px]">
-                {payment.paymentMethod || "RAZORPAY_TEST"}
+                {payment.payoutMode ||
+                  (!payment.paymentMethod || payment.paymentMethod === "RAZORPAY_TEST"
+                    ? "Razorpay"
+                    : payment.paymentMethod)}
               </span>
             </div>
 
             {payment.isTestMode && (
               <div className="flex items-center gap-1.5 text-[11px] text-amber-500 bg-amber-500/10 p-2 rounded-lg border border-amber-500/20">
-                <span>⚠️ Razorpay Test Mode Simulation</span>
+                <span>Razorpay Payment</span>
               </div>
             )}
           </div>

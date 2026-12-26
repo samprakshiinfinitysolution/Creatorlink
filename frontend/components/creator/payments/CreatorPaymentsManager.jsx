@@ -337,7 +337,7 @@ export default function CreatorPaymentsManager() {
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <span className="font-bold text-[11px] tracking-wider uppercase text-[#ff2d6c] dark:text-[#ff4f87] font-sans">
-                  {hasTestModeRecord ? "RAZORPAY TEST MODE ENABLED" : "PAYMENTS & EARNINGS"}
+                  PAYMENTS & EARNINGS
                 </span>
               </div>
               <h1 className="font-serif font-medium text-2xl sm:text-3xl text-foreground tracking-tight mt-1">
@@ -574,12 +574,38 @@ export default function CreatorPaymentsManager() {
                               )}
                               <span>{badge.label}</span>
                             </span>
+                            {payment.payoutStatus === "processed" && (
+                              <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                                Payout Sent
+                              </span>
+                            )}
+                            {payment.payoutStatus === "processing" && (
+                              <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                                Payout Processing
+                              </span>
+                            )}
+                            {payment.payoutStatus === "pending_setup" && (
+                              <span className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                                Payout Pending
+                              </span>
+                            )}
+                            {payment.payoutStatus === "failed" && (
+                              <span
+                                title={payment.payoutError || "Payout failed"}
+                                className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
+                              >
+                                Payout Failed
+                              </span>
+                            )}
                           </td>
 
                           {/* Payment Method */}
                           <td className="py-3 px-4 whitespace-nowrap">
                             <span className="inline-block font-mono text-[10.5px] px-2.5 py-0.5 rounded-md bg-neutral-100 dark:bg-surface-muted text-neutral-700 dark:text-neutral-300 border border-neutral-200/70 dark:border-border-theme font-medium tracking-wide">
-                              {payment.paymentMethod || "RAZORPAY_TEST"}
+                              {payment.payoutMode ||
+                                (!payment.paymentMethod || payment.paymentMethod === "RAZORPAY_TEST"
+                                  ? "Razorpay"
+                                  : payment.paymentMethod)}
                             </span>
                           </td>
 

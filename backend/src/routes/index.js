@@ -29,7 +29,8 @@ import {
 } from "../modules/messages/messages.route.js";
 import {
     creatorPaymentRouter,
-    brandPaymentRouter
+    brandPaymentRouter,
+    paymentWebhookRouter
 } from "../modules/payments/payment.route.js";
 import {
     creatorReviewRouter,
@@ -63,6 +64,9 @@ router.use("/auth", authRoutes);
 
 // User device / FCM token routes.
 router.use("/users", authenticateUser, usersRoutes);
+
+// Public RazorpayX webhook route.
+router.use("/payments", paymentWebhookRouter);
 
 // Notification routes (shared endpoints and role aliases).
 router.use("/notifications", authenticateUser, notificationRouter);

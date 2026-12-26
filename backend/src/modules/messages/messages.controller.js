@@ -90,10 +90,11 @@ const markCreatorConversationRead = asyncHandler(async (req, res) => {
     const io = req.app.get("io");
 
     if (io) {
-        io.to(`conversation:${req.params.id}`).emit(
+        const canonicalId = result.conversationId || req.params.id;
+        io.to(`conversation:${canonicalId}`).emit(
             "conversation:read",
             {
-                conversationId: req.params.id,
+                conversationId: canonicalId,
                 readerId: req.user.userId
             }
         );
@@ -184,10 +185,11 @@ const markBrandConversationRead = asyncHandler(async (req, res) => {
     const io = req.app.get("io");
 
     if (io) {
-        io.to(`conversation:${req.params.id}`).emit(
+        const canonicalId = result.conversationId || req.params.id;
+        io.to(`conversation:${canonicalId}`).emit(
             "conversation:read",
             {
-                conversationId: req.params.id,
+                conversationId: canonicalId,
                 readerId: req.user.userId
             }
         );

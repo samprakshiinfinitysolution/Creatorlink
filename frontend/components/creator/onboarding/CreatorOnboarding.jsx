@@ -620,6 +620,15 @@ export default function CreatorOnboarding() {
   const [currentStep, setCurrentStep] = useState(1);
 
   // Consolidated Step 1 form data (Basic Info + Demographics)
+  const [payoutDetails, setPayoutDetails] = useState({
+    upiId: "",
+    bankAccount: {
+      accountHolderName: "",
+      accountNumber: "",
+      ifscCode: "",
+      bankName: "",
+    },
+  });
   const [formData, setFormData] = useState({
     name: "",
     profileImage: "",
@@ -1840,6 +1849,15 @@ export default function CreatorOnboarding() {
         languages: formData.languages,
         ethnicity: formData.ethnicity ? formData.ethnicity.trim() : "",
         ...(formData.profileImage ? { profileImage: formData.profileImage } : {}),
+        payoutDetails: {
+          upiId: payoutDetails.upiId.trim(),
+          bankAccount: {
+            accountHolderName: payoutDetails.bankAccount.accountHolderName.trim(),
+            accountNumber: payoutDetails.bankAccount.accountNumber.trim(),
+            ifscCode: payoutDetails.bankAccount.ifscCode.trim().toUpperCase(),
+            bankName: payoutDetails.bankAccount.bankName.trim(),
+          },
+        },
       };
 
       try {
@@ -1975,6 +1993,15 @@ export default function CreatorOnboarding() {
         languages: formData.languages,
         ethnicity: formData.ethnicity ? formData.ethnicity.trim() : "",
         ...(formData.profileImage ? { profileImage: formData.profileImage } : {}),
+        payoutDetails: {
+          upiId: payoutDetails.upiId.trim(),
+          bankAccount: {
+            accountHolderName: payoutDetails.bankAccount.accountHolderName.trim(),
+            accountNumber: payoutDetails.bankAccount.accountNumber.trim(),
+            ifscCode: payoutDetails.bankAccount.ifscCode.trim().toUpperCase(),
+            bankName: payoutDetails.bankAccount.bankName.trim(),
+          },
+        },
       };
 
       try {
@@ -3408,98 +3435,129 @@ export default function CreatorOnboarding() {
               ========================================================= */}
               {currentStep === 4 && (
                 <div className="max-w-xl mx-auto py-2 sm:py-6">
-                  <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/90 dark:border-neutral-800 p-6 sm:p-8 shadow-xs">
-                    {/* Card Inputs Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 sm:gap-4">
-                      {/* Card Number */}
-                      <div className="col-span-2 sm:col-span-6 space-y-1.5">
-                        <label className="block text-xs sm:text-sm font-normal text-neutral-700 dark:text-neutral-300">
-                          Card number
-                        </label>
-                        <div className="relative">
-                          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-400">
-                            <CreditCardIcon className="w-5 h-5 text-neutral-400" />
-                          </div>
-                          <input
-                            ref={cardNumberRef}
-                            type="text"
-                            inputMode="numeric"
-                            autoComplete="cc-number"
-                            placeholder="1234 1234 1234 1234"
-                            onInput={handleCardNumberInput}
-                            className="w-full pl-11 pr-3 py-2.5 sm:py-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-500 focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500 transition-colors"
-                          />
-                        </div>
+                  <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/90 dark:border-neutral-800 p-6 sm:p-8 shadow-xs space-y-6">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h3 className="text-base sm:text-lg font-semibold text-neutral-900 dark:text-white">
+                          Payout Details (Optional)
+                        </h3>
+                        <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+                          Add your UPI ID or Bank Account so brands can pay you directly after approving deliverables. Zero platform commission.
+                        </p>
                       </div>
-
-                      {/* Expiry */}
-                      <div className="col-span-1 sm:col-span-3 space-y-1.5">
-                        <label className="block text-xs sm:text-sm font-normal text-neutral-700 dark:text-neutral-300">
-                          Expiry
-                        </label>
-                        <input
-                          ref={cardExpiryRef}
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="cc-exp"
-                          placeholder="MM / YY"
-                          onInput={handleExpiryInput}
-                          className="w-full px-3.5 py-2.5 sm:py-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-500 focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500 transition-colors"
-                        />
-                      </div>
-
-                      {/* CVC */}
-                      <div className="col-span-1 sm:col-span-3 space-y-1.5">
-                        <label className="block text-xs sm:text-sm font-normal text-neutral-700 dark:text-neutral-300">
-                          CVC
-                        </label>
-                        <input
-                          ref={cardCvcRef}
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="cc-csc"
-                          placeholder="CVC"
-                          onInput={handleCvcInput}
-                          className="w-full px-3.5 py-2.5 sm:py-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-500 focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500 transition-colors"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Verify Button */}
-                    <div className="mt-5 sm:mt-6">
                       <button
                         type="button"
-                        onClick={handleVerifyCard}
-                        disabled={isVerifyingCard}
-                        className="w-full py-3 sm:py-3.5 px-4 rounded-xl bg-[#222222] hover:bg-black dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-white text-white text-sm font-semibold transition-all shadow-xs cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                        onClick={handleContinue}
+                        disabled={isSubmitting}
+                        className="shrink-0 text-xs font-semibold text-[#ff4f87] hover:underline cursor-pointer disabled:opacity-50"
                       >
-                        {isVerifyingCard ? (
-                          <>
-                            <svg className="animate-spin w-4 h-4 text-white dark:text-neutral-950" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                            </svg>
-                            <span>Verifying...</span>
-                          </>
-                        ) : (
-                          <span>Verify</span>
-                        )}
+                        Skip for now →
                       </button>
                     </div>
 
-                    {/* Status Message */}
-                    {cardVerifyStatus && (
-                      <div
-                        className={
-                          cardVerifyStatus.type === "error"
-                            ? "mt-4 p-3 rounded-xl text-xs font-medium leading-relaxed bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400"
-                            : "mt-4 p-3 rounded-xl text-xs font-medium leading-relaxed bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300"
+                    {/* UPI ID */}
+                    <div className="space-y-1.5">
+                      <label className="block text-xs sm:text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                        UPI ID
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. yourname@okaxis"
+                        value={payoutDetails.upiId}
+                        onChange={(e) =>
+                          setPayoutDetails((prev) => ({ ...prev, upiId: e.target.value }))
                         }
-                      >
-                        {cardVerifyStatus.type === "error" ? "⚠ " : "ℹ "}
-                        {cardVerifyStatus.message}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                      />
+                    </div>
+
+                    <div className="relative flex items-center py-1">
+                      <div className="flex-grow border-t border-neutral-200 dark:border-neutral-800" />
+                      <span className="shrink-0 mx-3 text-[11px] font-medium uppercase tracking-wider text-neutral-400">
+                        And / Or Bank Account
+                      </span>
+                      <div className="flex-grow border-t border-neutral-200 dark:border-neutral-800" />
+                    </div>
+
+                    {/* Bank Account Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs sm:text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                          Account Holder Name
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Full name as per bank"
+                          value={payoutDetails.bankAccount.accountHolderName}
+                          onChange={(e) =>
+                            setPayoutDetails((prev) => ({
+                              ...prev,
+                              bankAccount: { ...prev.bankAccount, accountHolderName: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                        />
                       </div>
-                    )}
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs sm:text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                          Bank Name (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. HDFC Bank"
+                          value={payoutDetails.bankAccount.bankName}
+                          onChange={(e) =>
+                            setPayoutDetails((prev) => ({
+                              ...prev,
+                              bankAccount: { ...prev.bankAccount, bankName: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs sm:text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                          Account Number
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="Enter account number"
+                          value={payoutDetails.bankAccount.accountNumber}
+                          onChange={(e) =>
+                            setPayoutDetails((prev) => ({
+                              ...prev,
+                              bankAccount: { ...prev.bankAccount, accountNumber: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs sm:text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                          IFSC Code
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={11}
+                          placeholder="e.g. HDFC0001234"
+                          value={payoutDetails.bankAccount.ifscCode}
+                          onChange={(e) =>
+                            setPayoutDetails((prev) => ({
+                              ...prev,
+                              bankAccount: {
+                                ...prev.bankAccount,
+                                ifscCode: e.target.value.toUpperCase(),
+                              },
+                            }))
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs sm:text-sm text-neutral-900 dark:text-white uppercase placeholder:text-neutral-400 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}

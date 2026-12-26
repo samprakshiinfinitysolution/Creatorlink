@@ -15,6 +15,17 @@ import {
     getPaginationData
 } from "../../utils/pagination.js";
 
+// Centralized messaging eligibility constants (verified against Booking & Workspace schemas).
+const ELIGIBLE_BOOKING_STATUSES = ["accepted", "completed"];
+const INELIGIBLE_WORKSPACE_STATUS = "cancelled";
+
+// Deterministic pair key ensuring exactly one active unified conversation per Brand-Creator pair.
+const buildPairKey = (userIdA, userIdB) => {
+    const a = userIdA.toString();
+    const b = userIdB.toString();
+    return a < b ? `${a}:${b}` : `${b}:${a}`;
+};
+
 // Helper to enrich conversation participants with profile photo / brand logo
 const attachConversationProfiles = async (conversations) => {
     if (!conversations) return conversations;
@@ -35,18 +46,28 @@ const attachConversationProfiles = async (conversations) => {
     if (idList.length === 0) return conversations;
 
     const [brandProfiles, creatorProfiles] = await Promise.all([
-        BrandProfile.find({ user: { $in: idList } }).select("user logo").lean(),
-        CreatorProfile.find({ user: { $in: idList } }).select("user profileImage").lean()
+        BrandProfile.find({ user: { $in: idList } }).select("user logo companyName").lean(),
+        CreatorProfile.find({ user: { $in: idList } }).select("user name profileImage").lean()
     ]);
 
     const brandMap = new Map();
     brandProfiles.forEach((bp) => {
-        if (bp.user) brandMap.set(bp.user.toString(), bp.logo || "");
+        if (bp.user) {
+            brandMap.set(bp.user.toString(), {
+                companyName: typeof bp.companyName === "string" ? bp.companyName.trim() : "",
+                logo: bp.logo || ""
+            });
+        }
     });
 
     const creatorMap = new Map();
     creatorProfiles.forEach((cp) => {
-        if (cp.user) creatorMap.set(cp.user.toString(), cp.profileImage || "");
+        if (cp.user) {
+            creatorMap.set(cp.user.toString(), {
+                name: typeof cp.name === "string" ? cp.name.trim() : "",
+                profileImage: cp.profileImage || ""
+            });
+        }
     });
 
     const enriched = list.map((conv) => {
@@ -56,16 +77,33 @@ const attachConversationProfiles = async (conversations) => {
                 if (!p || typeof p !== "object") return p;
                 const pObj = p.toObject ? p.toObject() : { ...p };
                 const pId = pObj._id?.toString();
-                const brandLogo = pId ? brandMap.get(pId) : null;
-                const creatorImage = pId ? creatorMap.get(pId) : null;
-                const image = creatorImage || brandLogo || "";
+                const bp = pId ? brandMap.get(pId) : null;
+                const cp = pId ? creatorMap.get(pId) : null;
+                const isBrandRole = (pObj.role || "").toLowerCase() === "brand";
 
+                if (isBrandRole || (bp && !cp)) {
+                    const resolvedName = bp?.companyName || pObj.name || "";
+                    const resolvedLogo = bp?.logo || "";
+                    return {
+                        ...pObj,
+                        name: resolvedName,
+                        companyName: bp?.companyName || resolvedName,
+                        profileImage: resolvedLogo,
+                        avatar: resolvedLogo,
+                        logo: resolvedLogo,
+                        image: resolvedLogo
+                    };
+                }
+
+                const resolvedCreatorName = cp?.name || pObj.name || "";
+                const resolvedCreatorImage = cp?.profileImage || "";
                 return {
                     ...pObj,
-                    profileImage: image,
-                    avatar: image,
-                    logo: brandLogo || "",
-                    image: image
+                    name: resolvedCreatorName,
+                    profileImage: resolvedCreatorImage,
+                    avatar: resolvedCreatorImage,
+                    logo: "",
+                    image: resolvedCreatorImage
                 };
             });
         }
@@ -75,7 +113,7 @@ const attachConversationProfiles = async (conversations) => {
     return isSingle ? enriched[0] : enriched;
 };
 
-// Helper function to verify booking ownership, accepted status, workspace existence, and participant eligibility
+// Strict booking verification when an explicit bookingId is supplied.
 const verifyBookingAccess = async (userId, bookingId, recipientId, campaignId) => {
     if (!mongoose.Types.ObjectId.isValid(bookingId)) {
         throw createApiError(400, "Invalid booking ID");
@@ -95,121 +133,463 @@ const verifyBookingAccess = async (userId, bookingId, recipientId, campaignId) =
     const userIdStr = userId.toString();
     const recipientIdStr = recipientId.toString();
 
-    // Authenticated user must be either brand or creator of this booking
     if (userIdStr !== brandIdStr && userIdStr !== creatorIdStr) {
         throw createApiError(403, "Access denied. You are not a participant in this booking.");
     }
 
-    // Recipient must be the other participant of this booking
     const expectedRecipientId = userIdStr === brandIdStr ? creatorIdStr : brandIdStr;
     if (recipientIdStr !== expectedRecipientId) {
         throw createApiError(400, "Recipient does not match the other participant of this booking.");
     }
 
-    // FIX 1: Booking status must be "accepted"
-    if (booking.status !== "accepted") {
+    if (!ELIGIBLE_BOOKING_STATUSES.includes(booking.status)) {
         throw createApiError(
             403,
-            "Messaging is available only after the booking is accepted."
+            "Messaging requires an accepted or completed booking."
         );
     }
 
-    // FIX 3: Campaign consistency check if client passed campaignId
     if (campaignId) {
         if (!booking.campaign) {
-            throw createApiError(
-                400,
-                "Booking is not linked to a campaign."
-            );
+            throw createApiError(400, "Booking is not linked to a campaign.");
         }
 
         if (
             !mongoose.Types.ObjectId.isValid(campaignId) ||
             campaignId.toString() !== booking.campaign.toString()
         ) {
-            throw createApiError(
-                400,
-                "Campaign does not match the booking."
-            );
+            throw createApiError(400, "Campaign does not match the booking.");
         }
     }
 
-    // FIX 2: Workspace must exist for this booking
     const workspace = await Workspace.findOne({
-        booking: bookingId
-    });
-
+        booking: bookingId,
+        status: { $ne: INELIGIBLE_WORKSPACE_STATUS }
+    }).select("_id");
     if (!workspace) {
         throw createApiError(
             403,
-            "Messaging is available only after the workspace is created."
+            "Messaging requires a valid workspace for this collaboration."
         );
     }
 
     return booking;
 };
 
+// Pair-level messaging eligibility check:
+// Messaging is allowed if and only if at least one accepted booking with an existing workspace
+// exists between the authenticated user and recipient.
+const verifyMessagingEligibility = async (senderId, recipientId, bookingId = null, campaignId = null) => {
+    if (!mongoose.Types.ObjectId.isValid(recipientId)) {
+        throw createApiError(400, "Invalid recipient ID");
+    }
+
+    const senderIdStr = senderId.toString();
+    const recipientIdStr = recipientId.toString();
+    if (senderIdStr === recipientIdStr) {
+        throw createApiError(400, "You cannot send a message to yourself.");
+    }
+
+    // Verify both sender and recipient Auth accounts actually exist.
+    const existingUsersCount = await Auth.countDocuments({
+        _id: { $in: [senderId, recipientId] }
+    });
+    if (existingUsersCount < 2) {
+        throw createApiError(404, "Recipient account is no longer available.");
+    }
+
+    const hasExplicitBooking = Boolean(bookingId);
+    const hasExplicitCampaign = Boolean(campaignId);
+
+    if (hasExplicitBooking) {
+        const booking = await verifyBookingAccess(senderId, bookingId, recipientId, campaignId);
+        return {
+            eligibleBooking: booking,
+            explicitBookingId: booking._id,
+            explicitCampaignId: hasExplicitCampaign ? booking.campaign : null
+        };
+    }
+
+    const acceptedBookings = await Booking.find({
+        status: { $in: ELIGIBLE_BOOKING_STATUSES },
+        $or: [
+            { brand: senderId, creator: recipientId },
+            { brand: recipientId, creator: senderId }
+        ]
+    })
+        .select("_id brand creator campaign status updatedAt")
+        .sort({ updatedAt: -1 });
+
+    if (!acceptedBookings || acceptedBookings.length === 0) {
+        throw createApiError(
+            403,
+            "Messaging requires an accepted or completed booking."
+        );
+    }
+
+    const acceptedIds = acceptedBookings.map((b) => b._id);
+    const eligibleWorkspaces = await Workspace.find({
+        booking: { $in: acceptedIds },
+        status: { $ne: INELIGIBLE_WORKSPACE_STATUS }
+    })
+        .select("booking")
+        .lean();
+
+    if (!eligibleWorkspaces || eligibleWorkspaces.length === 0) {
+        throw createApiError(
+            403,
+            "Messaging is available only after the workspace is created."
+        );
+    }
+
+    const workspaceBookingSet = new Set(
+        eligibleWorkspaces.map((w) => w.booking.toString())
+    );
+    const eligibleBookings = acceptedBookings.filter((b) =>
+        workspaceBookingSet.has(b._id.toString())
+    );
+
+    if (eligibleBookings.length === 0) {
+        throw createApiError(
+            403,
+            "Messaging is available only after the workspace is created."
+        );
+    }
+
+    let matchedBooking = eligibleBookings[0];
+    if (hasExplicitCampaign) {
+        if (!mongoose.Types.ObjectId.isValid(campaignId)) {
+            throw createApiError(400, "Invalid campaignId format");
+        }
+        const campaignMatch = eligibleBookings.find(
+            (b) => b.campaign && b.campaign.toString() === campaignId.toString()
+        );
+        if (!campaignMatch) {
+            throw createApiError(
+                403,
+                "No eligible accepted booking found for this campaign."
+            );
+        }
+        matchedBooking = campaignMatch;
+    }
+
+    return {
+        eligibleBooking: matchedBooking,
+        explicitBookingId: null,
+        explicitCampaignId: hasExplicitCampaign ? matchedBooking.campaign : null
+    };
+};
+
+// Returns eligible bookings and Set of pairKeys that have at least one accepted booking + workspace.
+const getEligiblePairKeysForUser = async (userId) => {
+    const acceptedBookings = await Booking.find({
+        $or: [{ brand: userId }, { creator: userId }],
+        status: { $in: ELIGIBLE_BOOKING_STATUSES }
+    })
+        .select("_id brand creator campaign updatedAt")
+        .lean();
+
+    if (!acceptedBookings || acceptedBookings.length === 0) {
+        return { eligibleBookings: [], eligiblePairKeys: new Set() };
+    }
+
+    const bookingIds = acceptedBookings.map((b) => b._id);
+    const workspaces = await Workspace.find({
+        booking: { $in: bookingIds },
+        status: { $ne: INELIGIBLE_WORKSPACE_STATUS }
+    })
+        .select("booking")
+        .lean();
+
+    const workspaceBookingSet = new Set(
+        workspaces.map((w) => w.booking.toString())
+    );
+
+    const eligiblePairKeys = new Set();
+    const eligibleBookings = [];
+    const candidateParticipantIds = new Set();
+    acceptedBookings.forEach((b) => {
+        if (workspaceBookingSet.has(b._id.toString())) {
+            eligibleBookings.push(b);
+            candidateParticipantIds.add(b.brand.toString());
+            candidateParticipantIds.add(b.creator.toString());
+        }
+    });
+
+    // Only treat pairs as eligible for backfill/messaging if BOTH Auth accounts still exist.
+    const existingAuths = candidateParticipantIds.size > 0
+        ? await Auth.find({
+            _id: { $in: Array.from(candidateParticipantIds).map((id) => new mongoose.Types.ObjectId(id)) }
+        })
+            .select("_id")
+            .lean()
+        : [];
+    const existingAuthSet = new Set(existingAuths.map((a) => a._id.toString()));
+
+    const activeEligibleBookings = [];
+    eligibleBookings.forEach((b) => {
+        if (existingAuthSet.has(b.brand.toString()) && existingAuthSet.has(b.creator.toString())) {
+            activeEligibleBookings.push(b);
+            eligiblePairKeys.add(buildPairKey(b.brand, b.creator));
+        }
+    });
+
+    return { eligibleBookings: activeEligibleBookings, eligiblePairKeys };
+};
+
+// Concurrency-safe atomic upsert for a single unified conversation per Brand-Creator pair.
+// Uses an atomic conditional update for lastMessage/lastMessageAt so older concurrent
+// requests never overwrite newer messages.
+const upsertUnifiedConversation = async ({
+    brandId,
+    creatorId,
+    bookingId = null,
+    campaignId = null,
+    lastMessage = null,
+    lastMessageAt = null
+}) => {
+    const pairKey = buildPairKey(brandId, creatorId);
+    const addToSetFields = {};
+    const setOnInsertFields = {
+        pairKey,
+        participants: [brandId, creatorId],
+        isArchived: false,
+        mergedInto: null
+    };
+
+    if (lastMessage === null) {
+        setOnInsertFields.lastMessage = "";
+    }
+    if (lastMessageAt === null) {
+        setOnInsertFields.lastMessageAt = new Date();
+    }
+
+    if (bookingId) {
+        setOnInsertFields.booking = bookingId;
+        addToSetFields.bookings = bookingId;
+    }
+
+    if (campaignId) {
+        setOnInsertFields.campaign = campaignId;
+        addToSetFields.campaigns = campaignId;
+    }
+
+    const updateDoc = { $setOnInsert: setOnInsertFields };
+    if (Object.keys(addToSetFields).length > 0) updateDoc.$addToSet = addToSetFields;
+
+    let conv = await Conversation.findOne({
+        $or: [
+            { pairKey, isArchived: false },
+            { participants: { $all: [brandId, creatorId], $size: 2 }, isArchived: { $ne: true } }
+        ]
+    }).sort({ pairKey: -1, lastMessageAt: -1, updatedAt: -1 });
+
+    if (conv) {
+        const updateExisting = {
+            $set: {
+                ...(conv.pairKey ? {} : { pairKey }),
+                ...(conv.isArchived !== false ? { isArchived: false } : {})
+            },
+            ...(Object.keys(addToSetFields).length > 0 ? { $addToSet: addToSetFields } : {})
+        };
+        if (Object.keys(updateExisting.$set).length === 0) {
+            delete updateExisting.$set;
+        }
+        if (Object.keys(updateExisting).length > 0) {
+            try {
+                conv = await Conversation.findOneAndUpdate(
+                    { _id: conv._id },
+                    updateExisting,
+                    { new: true }
+                ) || conv;
+            } catch (err) {
+                if (err?.code === 11000) {
+                    conv = await Conversation.findOne({ pairKey, isArchived: false }) || conv;
+                } else {
+                    throw err;
+                }
+            }
+        }
+    } else {
+        try {
+            conv = await Conversation.findOneAndUpdate(
+                { pairKey, isArchived: false },
+                updateDoc,
+                { upsert: true, new: true }
+            );
+        } catch (err) {
+            // Handle simultaneous creation race cleanly (E11000 duplicate key on unique pairKey).
+            if (err?.code === 11000) {
+                conv = await Conversation.findOneAndUpdate(
+                    { pairKey, isArchived: false },
+                    Object.keys(addToSetFields).length > 0 ? { $addToSet: addToSetFields } : { $set: { isArchived: false } },
+                    { new: true }
+                );
+            } else {
+                throw err;
+            }
+        }
+    }
+
+    // Atomic conditional update: only update lastMessage/lastMessageAt if no newer message exists.
+    if (conv && lastMessage !== null && lastMessageAt !== null) {
+        const updated = await Conversation.findOneAndUpdate(
+            {
+                _id: conv._id,
+                $or: [
+                    { lastMessageAt: null },
+                    { lastMessageAt: { $lte: lastMessageAt } }
+                ]
+            },
+            {
+                $set: {
+                    lastMessage,
+                    lastMessageAt
+                }
+            },
+            { new: true }
+        );
+        if (updated) conv = updated;
+    }
+
+    return conv;
+};
+
+// Resolves a conversation ID (including legacy/merged IDs) ensuring user is a participant.
+const resolveAccessibleConversation = async (userId, conversationId) => {
+    if (!mongoose.Types.ObjectId.isValid(conversationId)) {
+        throw createApiError(400, "Invalid conversation ID");
+    }
+
+    let conversation = await Conversation.findOne({
+        $or: [
+            { _id: conversationId },
+            { legacyConversationIds: conversationId }
+        ],
+        participants: userId
+    })
+        .populate("participants", "name email role")
+        .populate("booking", "brand creator agreedPrice status deliverables startDate deadline")
+        .populate("campaign", "title category platform budget");
+
+    if (conversation && conversation.isArchived && conversation.mergedInto) {
+        conversation = await Conversation.findOne({
+            _id: conversation.mergedInto,
+            participants: userId,
+            isArchived: { $ne: true }
+        })
+            .populate("participants", "name email role")
+            .populate("booking", "brand creator agreedPrice status deliverables startDate deadline")
+            .populate("campaign", "title category platform budget");
+    }
+
+    if (!conversation) {
+        throw createApiError(404, "Conversation not found or access denied");
+    }
+
+    const validParticipantCount = (conversation.participants || []).filter(
+        (p) => p && (p._id || typeof p === "string")
+    ).length;
+    if (validParticipantCount < 2) {
+        throw createApiError(404, "Conversation not found or participant account is no longer available");
+    }
+
+    return conversation;
+};
+
+// Finds all conversation IDs belonging to the exact same 2-participant pair (canonical + legacy/unmigrated)
+// so historical messages remain 100% accessible before, during, and after migration.
+const getAllPairConversationIds = async (conversation) => {
+    const canonicalId = conversation._id;
+    const legacyIds = Array.isArray(conversation.legacyConversationIds)
+        ? conversation.legacyConversationIds
+        : [];
+    const pIds = (conversation.participants || [])
+        .map((p) => p?._id || p)
+        .filter(Boolean);
+
+    if (pIds.length !== 2) {
+        return [canonicalId, ...legacyIds];
+    }
+
+    const pairConvs = await Conversation.find({
+        participants: { $all: pIds, $size: 2 }
+    })
+        .select("_id")
+        .lean();
+
+    const idSet = new Set([
+        canonicalId.toString(),
+        ...legacyIds.map((id) => id.toString()),
+        ...pairConvs.map((c) => c._id.toString())
+    ]);
+
+    return Array.from(idSet).map((id) => new mongoose.Types.ObjectId(id));
+};
+
 // Common service to send a message
 const sendMessageService = async (senderId, payload) => {
     const { recipientId, bookingId, campaignId, message, attachments } = payload;
 
-    // 1. Verify booking access, accepted status, campaign consistency, and workspace existence
-    const booking = await verifyBookingAccess(senderId, bookingId, recipientId, campaignId);
+    const {
+        eligibleBooking,
+        explicitBookingId,
+        explicitCampaignId
+    } = await verifyMessagingEligibility(
+        senderId,
+        recipientId,
+        bookingId || null,
+        campaignId || null
+    );
 
-    const resolvedCampaignId = booking.campaign;
+    const trimmedMessage = typeof message === "string" ? message.trim() : "";
+    const safeAttachments = Array.isArray(attachments) ? attachments : [];
+    const previewText = trimmedMessage || (safeAttachments.length > 0 ? "Sent an attachment" : "");
+    const now = new Date();
 
-    // 2. Lookup existing conversation for this specific booking
-    let conversation = await Conversation.findOne({
-        booking: bookingId
+    const brandIdStr = eligibleBooking.brand.toString();
+    const creatorIdStr = eligibleBooking.creator.toString();
+
+    const conversation = await upsertUnifiedConversation({
+        brandId: eligibleBooking.brand,
+        creatorId: eligibleBooking.creator,
+        bookingId: explicitBookingId || eligibleBooking._id,
+        campaignId: explicitCampaignId || eligibleBooking.campaign || null,
+        lastMessage: previewText,
+        lastMessageAt: now
     });
 
     if (!conversation) {
-        conversation = await Conversation.create({
-            participants: [senderId, recipientId],
-            booking: bookingId,
-            campaign: resolvedCampaignId,
-            lastMessage: message.trim(),
-            lastMessageAt: new Date()
-        });
-    } else {
-        const participantStrs = conversation.participants.map((p) => p.toString());
-        const senderIdStr = senderId.toString();
-        const recipientIdStr = recipientId.toString();
-        const brandIdStr = booking.brand.toString();
-        const creatorIdStr = booking.creator.toString();
-
-        const hasSender = participantStrs.includes(senderIdStr);
-        const hasRecipient = participantStrs.includes(recipientIdStr);
-
-        if (!hasSender || !hasRecipient) {
-            throw createApiError(403, "Access denied. Both sender and recipient must be participants in this conversation.");
-        }
-
-        const hasBrand = participantStrs.includes(brandIdStr);
-        const hasCreator = participantStrs.includes(creatorIdStr);
-
-        if (!hasBrand || !hasCreator || participantStrs.length !== 2) {
-            throw createApiError(403, "Access denied. Conversation participants do not match the booking brand and creator.");
-        }
-
-        conversation.lastMessage = message.trim();
-        conversation.lastMessageAt = new Date();
-        await conversation.save();
+        throw createApiError(500, "Unable to resolve conversation.");
     }
 
-    // 3. Create new message document
+    const participantStrs = (conversation.participants || []).map((p) => p.toString());
+    if (
+        participantStrs.length !== 2 ||
+        !participantStrs.includes(brandIdStr) ||
+        !participantStrs.includes(creatorIdStr) ||
+        !participantStrs.includes(senderId.toString()) ||
+        !participantStrs.includes(recipientId.toString())
+    ) {
+        throw createApiError(
+            403,
+            "Access denied. Conversation participants do not match the authorized Brand and Creator."
+        );
+    }
+
     const newMessage = await Message.create({
         conversation: conversation._id,
         sender: senderId,
         receiver: recipientId,
-        message: message.trim(),
-        attachments: Array.isArray(attachments) ? attachments : [],
+        message: previewText,
+        attachments: safeAttachments,
+        booking: explicitBookingId || null,
+        campaign: explicitCampaignId || null,
         isRead: false
     });
 
-    // 4. Create notification for the recipient (non-blocking)
-    const isSenderBrand = senderId.toString() === booking.brand.toString();
-    const verifiedRecipientId = isSenderBrand ? booking.creator : booking.brand;
+    const isSenderBrand = senderId.toString() === brandIdStr;
+    const verifiedRecipientId = isSenderBrand ? eligibleBooking.creator : eligibleBooking.brand;
     const destination = isSenderBrand
         ? `/creator/messages?conversationId=${conversation._id}`
         : `/brand/messages?conversationId=${conversation._id}`;
@@ -229,14 +609,14 @@ const sendMessageService = async (senderId, payload) => {
         sender: senderId,
         type: "message:received",
         title: `New Message from ${senderDisplayName}`,
-        message: message.trim().slice(0, 150),
+        message: previewText.slice(0, 150),
         entityType: "message",
         entityId: conversation._id,
         destination,
         metadata: {
             conversationId: conversation._id,
             messageId: newMessage._id,
-            bookingId: booking._id
+            ...(explicitBookingId ? { bookingId: explicitBookingId } : {})
         },
         idempotencyKey: `message:${newMessage._id}`
     });
@@ -247,57 +627,101 @@ const sendMessageService = async (senderId, payload) => {
     };
 };
 
-// Common service to get conversations list for user
+// Common service to get unified conversations list for user.
+// Deduplicates by pairKey BEFORE pagination so totalItems & totalPages reflect unique pairs,
+// and avoids unnecessary DB writes on normal GET requests.
 const getConversationsService = async (userId, query = {}) => {
     const { page, limit } = query;
     const { page: currentPage, limit: itemsPerPage, skip } = getPagination(page, limit);
 
-    // Auto-backfill conversations for any accepted bookings belonging to this user
-    const acceptedBookings = await Booking.find({
-        $or: [{ brand: userId }, { creator: userId }],
-        status: "accepted"
-    }).select("_id brand creator campaign updatedAt");
-
-    if (acceptedBookings.length > 0) {
-        const bulkOps = acceptedBookings.map((b) => ({
-            updateOne: {
-                filter: { booking: b._id },
-                update: {
-                    $setOnInsert: {
-                        participants: [b.brand, b.creator],
-                        booking: b._id,
-                        campaign: b.campaign,
-                        lastMessage: "",
-                        lastMessageAt: b.updatedAt || new Date()
-                    }
-                },
-                upsert: true
-            }
-        }));
-        await Conversation.bulkWrite(bulkOps);
-    }
-
-    const filter = {
-        participants: userId
-    };
-
-    const [conversations, totalItems] = await Promise.all([
-        Conversation.find(filter)
+    const [{ eligibleBookings, eligiblePairKeys }, existingConvs] = await Promise.all([
+        getEligiblePairKeysForUser(userId),
+        Conversation.find({
+            participants: userId,
+            isArchived: { $ne: true }
+        })
             .populate("participants", "name email role")
-            .populate("booking", "brand creator agreedPrice status deliverables startDate deadline")
-            .populate("campaign", "title category platform budget")
             .sort({ lastMessageAt: -1, updatedAt: -1 })
-            .skip(skip)
-            .limit(itemsPerPage),
-        Conversation.countDocuments(filter)
     ]);
 
-    const enrichedConversations = await attachConversationProfiles(conversations);
+    // Group existing unarchived conversations by pairKey BEFORE pagination.
+    const pairGroups = new Map();
+    for (const conv of existingConvs || []) {
+        const validParticipants = (conv.participants || []).filter((p) => p && (p._id || typeof p === "string"));
+        const validPIds = validParticipants.map((p) => (p?._id || p)?.toString()).filter(Boolean);
 
-    const convIds = (conversations || []).map((c) => c._id);
-    const unreadMap = new Map();
+        // Exclude conversations belonging to genuinely deleted/nonexistent participant accounts
+        // before pagination, counts, and unread calculations (preserving DB records intact).
+        if (validPIds.length < 2) {
+            continue;
+        }
 
-    if (convIds.length > 0) {
+        const pk = conv.pairKey || buildPairKey(validPIds[0], validPIds[1]);
+        if (!pairGroups.has(pk)) {
+            pairGroups.set(pk, { canonical: conv, allConvIds: [conv._id] });
+        } else {
+            pairGroups.get(pk).allConvIds.push(conv._id);
+        }
+    }
+
+    // Only create missing conversations if an eligible accepted booking + workspace has no conversation yet.
+    const missingPairs = [];
+    for (const b of eligibleBookings) {
+        const pk = buildPairKey(b.brand, b.creator);
+        if (!pairGroups.has(pk)) {
+            missingPairs.push({ pk, booking: b });
+        }
+    }
+
+    if (missingPairs.length > 0) {
+        const created = await Promise.all(
+            missingPairs.map(({ booking }) =>
+                upsertUnifiedConversation({
+                    brandId: booking.brand,
+                    creatorId: booking.creator,
+                    bookingId: booking._id,
+                    campaignId: booking.campaign || null
+                }).catch(() => null)
+            )
+        );
+        const createdIds = created.filter(Boolean).map((c) => c._id);
+        if (createdIds.length > 0) {
+            const populatedCreated = await Conversation.find({ _id: { $in: createdIds } })
+                .populate("participants", "name email role");
+            for (const conv of populatedCreated) {
+                const pIds = (conv.participants || []).map((p) => (p?._id || p)?.toString()).filter(Boolean);
+                const pk = conv.pairKey || (pIds.length === 2 ? buildPairKey(pIds[0], pIds[1]) : conv._id.toString());
+                if (!pairGroups.has(pk)) {
+                    pairGroups.set(pk, { canonical: conv, allConvIds: [conv._id] });
+                }
+            }
+        }
+    }
+
+    const uniqueEntries = Array.from(pairGroups.entries()).sort(([, a], [, b]) => {
+        const dateA = new Date(a.canonical.lastMessageAt || a.canonical.updatedAt || 0).getTime();
+        const dateB = new Date(b.canonical.lastMessageAt || b.canonical.updatedAt || 0).getTime();
+        return dateB - dateA;
+    });
+
+    const totalItems = uniqueEntries.length;
+    const pagedEntries = uniqueEntries.slice(skip, skip + itemsPerPage);
+    const pagedConvs = pagedEntries.map(([, entry]) => entry.canonical);
+
+    const enrichedConversations = await attachConversationProfiles(pagedConvs);
+
+    // Aggregate unread counts across ALL conversation IDs belonging to each paged pair.
+    const convIdToPairMap = new Map();
+    const allPagedConvIds = [];
+    for (const [pk, entry] of pagedEntries) {
+        for (const id of entry.allConvIds) {
+            convIdToPairMap.set(id.toString(), pk);
+            allPagedConvIds.push(id);
+        }
+    }
+
+    const pairUnreadMap = new Map();
+    if (allPagedConvIds.length > 0) {
         const userObjId = mongoose.Types.ObjectId.isValid(userId)
             ? new mongoose.Types.ObjectId(userId)
             : userId;
@@ -305,7 +729,7 @@ const getConversationsService = async (userId, query = {}) => {
         const unreadCounts = await Message.aggregate([
             {
                 $match: {
-                    conversation: { $in: convIds },
+                    conversation: { $in: allPagedConvIds },
                     receiver: userObjId,
                     isRead: false
                 }
@@ -320,51 +744,57 @@ const getConversationsService = async (userId, query = {}) => {
 
         unreadCounts.forEach((item) => {
             if (item._id) {
-                unreadMap.set(item._id.toString(), item.count);
+                const pk = convIdToPairMap.get(item._id.toString());
+                if (pk) {
+                    pairUnreadMap.set(pk, (pairUnreadMap.get(pk) || 0) + item.count);
+                }
             }
         });
     }
 
-    const conversationsWithUnread = enrichedConversations.map((conv) => {
-        const idStr = (conv._id || conv.id)?.toString();
+    const conversationsWithMeta = enrichedConversations.map((conv, idx) => {
+        const entry = pagedEntries[idx];
+        const pk = entry?.[0] || "";
+        const isUnavailableAccount = Boolean(entry?.[1]?.isUnavailableAccount);
+        const canSendMessage = !isUnavailableAccount && pk ? eligiblePairKeys.has(pk) : false;
+
         return {
             ...conv,
-            unreadCount: idStr ? (unreadMap.get(idStr) || 0) : 0
+            pairKey: pk || conv.pairKey,
+            isUnavailableAccount,
+            canSendMessage,
+            unreadCount: pk ? (pairUnreadMap.get(pk) || 0) : 0
         };
     });
 
     return {
-        conversations: conversationsWithUnread,
+        conversations: conversationsWithMeta,
         pagination: getPaginationData(currentPage, itemsPerPage, totalItems)
     };
 };
 
-// Common service to get single conversation and message thread
+// Common service to get single conversation and COMPLETE historical message thread
 const getConversationByIdService = async (userId, conversationId) => {
-    if (!mongoose.Types.ObjectId.isValid(conversationId)) {
-        throw createApiError(400, "Invalid conversation ID");
-    }
+    const conversation = await resolveAccessibleConversation(userId, conversationId);
+    const [enrichedConversation, allPairConvIds, { eligiblePairKeys }] = await Promise.all([
+        attachConversationProfiles(conversation),
+        getAllPairConversationIds(conversation),
+        getEligiblePairKeysForUser(userId)
+    ]);
 
-    const conversation = await Conversation.findOne({
-        _id: conversationId,
-        participants: userId
-    })
-        .populate("participants", "name email role")
-        .populate("booking")
-        .populate("campaign");
-
-    if (!conversation) {
-        throw createApiError(404, "Conversation not found or access denied");
-    }
-
-    const enrichedConversation = await attachConversationProfiles(conversation);
+    const pIds = (conversation.participants || []).map((p) => (p?._id || p)?.toString()).filter(Boolean);
+    const isUnavailableAccount = pIds.length < 2;
+    const pk = conversation.pairKey || (pIds.length === 2 ? buildPairKey(pIds[0], pIds[1]) : "");
+    enrichedConversation.pairKey = pk || enrichedConversation.pairKey;
+    enrichedConversation.isUnavailableAccount = isUnavailableAccount;
+    enrichedConversation.canSendMessage = !isUnavailableAccount && pk ? eligiblePairKeys.has(pk) : false;
 
     const messages = await Message.find({
-        conversation: conversationId
+        conversation: { $in: allPairConvIds }
     })
         .populate("sender", "name email role")
         .populate("receiver", "name email role")
-        .sort({ createdAt: 1 });
+        .sort({ createdAt: 1, _id: 1 });
 
     return {
         conversation: enrichedConversation,
@@ -372,24 +802,15 @@ const getConversationByIdService = async (userId, conversationId) => {
     };
 };
 
-// Common service to mark unread messages in conversation as read
+// Common service to mark unread messages in conversation (including historical pair IDs) as read
 const markConversationReadService = async (userId, conversationId) => {
-    if (!mongoose.Types.ObjectId.isValid(conversationId)) {
-        throw createApiError(400, "Invalid conversation ID");
-    }
-
-    const conversation = await Conversation.findOne({
-        _id: conversationId,
-        participants: userId
-    });
-
-    if (!conversation) {
-        throw createApiError(404, "Conversation not found or access denied");
-    }
+    const conversation = await resolveAccessibleConversation(userId, conversationId);
+    const canonicalId = conversation._id;
+    const allPairConvIds = await getAllPairConversationIds(conversation);
 
     const result = await Message.updateMany(
         {
-            conversation: conversationId,
+            conversation: { $in: allPairConvIds },
             receiver: userId,
             isRead: false
         },
@@ -398,18 +819,14 @@ const markConversationReadService = async (userId, conversationId) => {
         }
     );
 
-    // Identify and mark associated unread message notifications as read
-    const conversationObjId = new mongoose.Types.ObjectId(conversationId);
-    const conversationIdStr = conversationId.toString();
+    const allIdStrs = allPairConvIds.map((id) => id.toString());
 
     const unreadMessageNotifications = await Notification.find({
         recipient: userId,
         entityType: "message",
         $or: [
-            { entityId: conversationObjId },
-            { entityId: conversationIdStr },
-            { "metadata.conversationId": conversationObjId },
-            { "metadata.conversationId": conversationIdStr }
+            { entityId: { $in: [...allPairConvIds, ...allIdStrs] } },
+            { "metadata.conversationId": { $in: [...allPairConvIds, ...allIdStrs] } }
         ],
         isRead: false
     }).select("_id");
@@ -429,6 +846,7 @@ const markConversationReadService = async (userId, conversationId) => {
     }
 
     return {
+        conversationId: canonicalId,
         modifiedCount: result.modifiedCount,
         markedNotificationIds
     };
@@ -465,6 +883,14 @@ const markBrandConversationReadService = (brandId, conversationId) =>
     markConversationReadService(brandId, conversationId);
 
 export {
+    buildPairKey,
+    verifyBookingAccess,
+    verifyMessagingEligibility,
+    upsertUnifiedConversation,
+    getAllPairConversationIds,
+    getConversationsService,
+    getConversationByIdService,
+    markConversationReadService,
     getCreatorConversationsService,
     getCreatorConversationByIdService,
     sendCreatorMessageService,

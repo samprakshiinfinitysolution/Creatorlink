@@ -436,14 +436,24 @@ export default function CreatorMessages() {
     }
   };
 
-  // Auto-select conversation matching URL query parameter (bookingId or conversationId)
+  // Auto-select conversation matching URL query parameter (bookingId or conversationId, including legacy IDs)
   useEffect(() => {
     if (!conversationsLoading && conversations.length > 0 && (targetBookingId || targetConversationId)) {
-      const matchedConv = conversations.find(
-        (c) =>
-          (targetConversationId && String(c._id) === String(targetConversationId)) ||
-          (targetBookingId && String(c.booking?._id || c.booking) === String(targetBookingId))
-      );
+      const matchedConv = conversations.find((c) => {
+        if (targetConversationId) {
+          const idMatch = String(c._id) === String(targetConversationId);
+          const legacyMatch = Array.isArray(c.legacyConversationIds)
+            && c.legacyConversationIds.some((lid) => String(lid) === String(targetConversationId));
+          if (idMatch || legacyMatch) return true;
+        }
+        if (targetBookingId) {
+          const primaryMatch = String(c.booking?._id || c.booking) === String(targetBookingId);
+          const arrayMatch = Array.isArray(c.bookings)
+            && c.bookings.some((b) => String(b?._id || b) === String(targetBookingId));
+          if (primaryMatch || arrayMatch) return true;
+        }
+        return false;
+      });
 
       if (matchedConv && String(selectedConversation?._id) !== String(matchedConv._id)) {
         handleSelectConversation(matchedConv._id);
@@ -451,11 +461,12 @@ export default function CreatorMessages() {
     }
   }, [conversations, conversationsLoading, targetBookingId, targetConversationId]);
 
-  // Handle message submission
+  // Handle message submission (unified direct messaging — no campaign/booking selection required)
   const handleSendMessage = async (e) => {
     e?.preventDefault();
     const trimmedMessage = messageInput.trim();
     if (!trimmedMessage || sending || !selectedConversation) return;
+    if (selectedConversation.canSendMessage === false) return;
 
     // Identify recipient brand participant
     const recipient = selectedConversation.participants?.find(
@@ -467,15 +478,10 @@ export default function CreatorMessages() {
     ) || selectedConversation.participants?.[0];
 
     const recipientId = recipient?._id || recipient?.id;
-    const bookingId = selectedConversation.booking?._id || selectedConversation.booking;
-    const campaignId = selectedConversation.campaign?._id || selectedConversation.campaign;
-
-    if (!recipientId || !bookingId) return;
+    if (!recipientId) return;
 
     const payload = {
       recipientId,
-      bookingId,
-      campaignId,
       message: trimmedMessage
     };
 
@@ -485,24 +491,33 @@ export default function CreatorMessages() {
     }
   };
 
-  // Filter conversations by search term
-  const filteredConversations = conversations.filter((item) => {
+  // Deduplicate conversations defensively (one unique thread per Brand-Creator pair) and filter by search term
+  const filteredConversations = [];
+  const seenParticipantPairs = new Set();
+  const query = searchQuery.toLowerCase();
+
+  for (const item of conversations) {
     const brand = item.participants?.find(
       (p) =>
         (p.role && p.role.toLowerCase() === "brand") ||
         (currentCreatorId && String(p._id || p.id) !== String(currentCreatorId))
     ) || item.participants?.[0];
 
-    const brandName = brand?.name || "";
-    const campaignTitle = item.campaign?.title || "";
-    const query = searchQuery.toLowerCase();
+    const validPIds = (item.participants || []).map((p) => p?._id || p).filter(Boolean);
+    if (item.isUnavailableAccount || validPIds.length < 2 || !brand) continue;
 
-    return (
+    const pairId = String(item.pairKey || brand?._id || brand?.id || item._id);
+    if (seenParticipantPairs.has(pairId)) continue;
+    seenParticipantPairs.add(pairId);
+
+    const brandName = brand?.companyName || brand?.name || "";
+    if (
       brandName.toLowerCase().includes(query) ||
-      campaignTitle.toLowerCase().includes(query) ||
       (item.lastMessage || "").toLowerCase().includes(query)
-    );
-  });
+    ) {
+      filteredConversations.push(item);
+    }
+  }
 
   // Extract selected thread's brand participant details
   const activeBrand = selectedConversation?.participants?.find(
@@ -513,7 +528,7 @@ export default function CreatorMessages() {
     (p) => String(p._id || p.id) !== String(currentCreatorId)
   ) || selectedConversation?.participants?.[0];
 
-  const activeBrandName = activeBrand?.name || "Brand";
+  const activeBrandName = activeBrand?.companyName || activeBrand?.name || "Brand";
   const activeBrandEmail = activeBrand?.email || "";
   const activeBrandInitials = getInitials(activeBrandName, activeBrandEmail);
   const selectedConvFromList = conversations.find(
@@ -582,7 +597,7 @@ export default function CreatorMessages() {
               <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary" />
               <input
                 type="text"
-                placeholder="Search brand or campaign..."
+                placeholder="Search brands..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-muted border border-border-theme text-xs text-foreground placeholder:text-text-secondary focus:outline-none focus:border-neutral-950 dark:focus:border-neutral-300 transition-colors min-w-0"
@@ -625,7 +640,7 @@ export default function CreatorMessages() {
                   (p) => String(p._id || p.id) !== String(currentCreatorId)
                 ) || item.participants?.[0];
 
-                const brandName = brand?.name || "Brand";
+                const brandName = brand?.companyName || brand?.name || "Brand";
                 const brandInitials = getInitials(brandName, brand?.email);
                 const brandImage = brand?.profileImage || brand?.logo || brand?.avatar || brand?.image;
                 const isSelected = selectedConversation?._id && String(selectedConversation._id) === String(item._id);
@@ -662,23 +677,18 @@ export default function CreatorMessages() {
                         </span>
                       </div>
 
-                      {/* Campaign Badge / Subtitle */}
-                      {item.campaign?.title && (
-                        <span className="inline-block text-[10px] font-medium text-neutral-800 dark:text-neutral-200 truncate max-w-full">
-                          {item.campaign.title}
-                        </span>
-                      )}
-
-                      {/* Last Message Snippet & Unread Dot */}
+                      {/* Last Message Snippet & Unread Count */}
                       <div className="flex items-center justify-between gap-2 mt-0.5">
                         <p className="text-[11px] text-text-secondary truncate flex-1 min-w-0">
                           {item.lastMessage || "No messages yet"}
                         </p>
                         {hasUnread && (
                           <span
-                            className="w-2 h-2 rounded-full bg-red-500 shrink-0"
-                            aria-label="Unread message"
-                          />
+                            className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-semibold flex items-center justify-center shrink-0"
+                            aria-label="Unread messages"
+                          >
+                            {item.unreadCount > 99 ? "99+" : item.unreadCount}
+                          </span>
                         )}
                       </div>
                     </div>
@@ -725,16 +735,6 @@ export default function CreatorMessages() {
                     <h3 className="text-xs sm:text-sm font-sans font-semibold text-foreground truncate">
                       {activeBrandName}
                     </h3>
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] text-text-secondary min-w-0">
-                      {activeCampaignTitle && (
-                        <span className="break-words line-clamp-1">{activeCampaignTitle}</span>
-                      )}
-                      {activeBookingPrice && (
-                        <span className="text-emerald-500 font-medium shrink-0">
-                          • {activeBookingPrice}
-                        </span>
-                      )}
-                    </div>
                   </div>
                 </div>
               </div>
@@ -847,6 +847,13 @@ export default function CreatorMessages() {
 
               {/* Message Input Box */}
               <div className="p-2.5 sm:p-3.5 px-3 sm:px-6 bg-surface border-t border-border-theme shrink-0 min-w-0 max-w-full">
+                {selectedConversation.isUnavailableAccount || selectedConversation.canSendMessage === false ? (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-800 dark:text-amber-300 text-center">
+                    {selectedConversation.isUnavailableAccount
+                      ? "This account is no longer available. Historical messages are preserved in read-only mode."
+                      : "Messaging requires an accepted or completed booking with a valid workspace."}
+                  </div>
+                ) : (
                 <form onSubmit={handleSendMessage} className="flex items-center gap-2 min-w-0 w-full">
                   <input
                     ref={inputRef}
@@ -866,6 +873,7 @@ export default function CreatorMessages() {
                     <SendIcon />
                   </button>
                 </form>
+                )}
               </div>
             </>
           ) : (

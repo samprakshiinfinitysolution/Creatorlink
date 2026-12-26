@@ -12,6 +12,7 @@ import FooterLivePreview from "./FooterLivePreview";
 import PrivacyPolicyLivePreview from "./PrivacyPolicyLivePreview";
 import TermsConditionsLivePreview from "./TermsConditionsLivePreview";
 import HelpSupportLivePreview from "./HelpSupportLivePreview";
+import BlogsLivePreview from "./BlogsLivePreview";
 
 const PREVIEW_COMPONENTS = {
   home: HomeLivePreview,
@@ -24,6 +25,7 @@ const PREVIEW_COMPONENTS = {
   "privacy-policy": PrivacyPolicyLivePreview,
   "terms-and-conditions": TermsConditionsLivePreview,
   "help-and-support": HelpSupportLivePreview,
+  blogs: BlogsLivePreview,
 };
 
 export default function PageLivePreview({

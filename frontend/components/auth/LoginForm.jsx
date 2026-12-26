@@ -606,11 +606,11 @@ export default function LoginForm() {
           BOTTOM TERMS & PRIVACY POLICY FOOTER
       ========================================================= */}
       <div className="mt-6 text-center text-xs text-text-secondary font-sans">
-        <a href="#" className="hover:text-foreground transition-colors">
+        <a href="/terms-and-conditions" className="hover:text-foreground transition-colors">
           Terms
         </a>
         <span className="mx-2 text-border-theme">✦</span>
-        <a href="#" className="hover:text-foreground transition-colors">
+        <a href="/privacy-policy" className="hover:text-foreground transition-colors">
           Privacy Policy
         </a>
       </div>

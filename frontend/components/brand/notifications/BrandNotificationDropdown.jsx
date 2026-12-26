@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useId } from "react";
 import Link from "next/link";
+import { registerWebPushToken, subscribeForegroundMessages } from "@/lib/firebaseMessaging";
 import { useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -107,8 +108,8 @@ function NotificationTypeIcon({ entityType, className = "w-4 h-4" }) {
 
 export default function BrandNotificationDropdown({
   isOpen = false,
-  onToggle = () => {},
-  onClose = () => {}
+  onToggle = () => { },
+  onClose = () => { }
 }) {
   const router = useRouter();
   const dispatch = useDispatch();
@@ -147,6 +148,7 @@ export default function BrandNotificationDropdown({
     }
 
     registerSocketConsumer(consumerId, currentUserId);
+    registerWebPushToken();
 
     const handleNewNotification = (notification) => {
       if (!notification || !notification._id) return;
@@ -179,7 +181,23 @@ export default function BrandNotificationDropdown({
     socket.on("notification:new", handleNewNotification);
     socket.on("connect_error", handleConnectError);
 
+    let unsubscribeForeground = () => {};
+    let isMounted = true;
+    subscribeForegroundMessages(() => {
+      if (!isMounted) return;
+      dispatch(fetchBrandUnreadNotificationCount());
+      dispatch(fetchBrandDropdownNotifications());
+    }).then((unsub) => {
+      if (isMounted && typeof unsub === "function") {
+        unsubscribeForeground = unsub;
+      } else if (typeof unsub === "function") {
+        unsub();
+      }
+    });
+
     return () => {
+      isMounted = false;
+      unsubscribeForeground();
       unregisterSocketConsumer(consumerId);
       socket.off("connect", handleConnectSuccess);
       socket.off("notification:new", handleNewNotification);
@@ -401,11 +419,10 @@ export default function BrandNotificationDropdown({
                   <div
                     key={item._id}
                     onClick={() => handleItemClick(item)}
-                    className={`p-3 sm:p-3.5 flex items-start gap-3 transition-colors cursor-pointer text-left ${
-                      isUnread
-                        ? "bg-secondary/5 hover:bg-secondary/10"
-                        : "hover:bg-surface-muted"
-                    }`}
+                    className={`p-3 sm:p-3.5 flex items-start gap-3 transition-colors cursor-pointer text-left ${isUnread
+                      ? "bg-secondary/5 hover:bg-secondary/10"
+                      : "hover:bg-surface-muted"
+                      }`}
                   >
                     <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-surface-muted text-neutral-800 dark:text-neutral-200 border border-border-theme">
                       <NotificationTypeIcon
@@ -417,11 +434,10 @@ export default function BrandNotificationDropdown({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-1.5">
                         <h3
-                          className={`text-xs leading-snug truncate ${
-                            isUnread
-                              ? "font-semibold text-foreground"
-                              : "font-medium text-foreground/90"
-                          }`}
+                          className={`text-xs leading-snug truncate ${isUnread
+                            ? "font-semibold text-foreground"
+                            : "font-medium text-foreground/90"
+                            }`}
                         >
                           {item.title}
                         </h3>

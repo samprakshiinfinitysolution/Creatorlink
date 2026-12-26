@@ -305,7 +305,7 @@ export default function EnterpriseLuxury({ data } = {}) {
             </div>
 
             <Link
-              href="/signup?role=brand"
+              href={data?.ctaLink || "/signup?role=brand"}
               className="relative z-10 inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-gradient-to-r from-[#3b82f6] to-[#ff4f87] text-white text-xs lg:text-sm font-semibold shadow-[0_0_25px_rgba(255,79,135,0.4)] hover:shadow-[0_0_35px_rgba(59,130,246,0.45),0_0_35px_rgba(255,79,135,0.55)] transition-all duration-300 group cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>{cta.desktopButtonText}</span>
@@ -334,23 +334,34 @@ export default function EnterpriseLuxury({ data } = {}) {
           </p>
 
           <div className="grid grid-cols-2 gap-3 mb-6">
-            {metrics.map((metric) => (
+            {metrics.map((metric, idx) => (
               <div
                 key={metric.id}
-                className="p-4 rounded-2xl bg-white/[0.04] border border-blue-500/20 flex flex-col justify-between min-h-[100px]"
+                className="relative p-[1px] rounded-2xl overflow-hidden bg-blue-500/20"
               >
-                <div className="text-2xl font-bold font-serif tracking-tight text-white">
-                  {metric.value}
-                </div>
-                <div className="text-[11px] text-zinc-400 font-medium leading-tight mt-2">
-                  {metric.label}
+                {/* Animated glowing border beam */}
+                <div
+                  className="pointer-events-none absolute -inset-[100%] animate-[spin_5s_linear_infinite]"
+                  style={{
+                    animationDelay: `${idx * -1.25}s`,
+                    background:
+                      "conic-gradient(from 0deg, transparent 0deg 280deg, #ff4f87 315deg, #3b82f6 345deg, transparent 360deg)",
+                  }}
+                />
+                <div className="relative h-full p-4 rounded-[15px] bg-[#12121c] flex flex-col justify-between min-h-[100px]">
+                  <div className="text-2xl font-bold font-serif tracking-tight text-white">
+                    {metric.value}
+                  </div>
+                  <div className="text-[11px] text-zinc-400 font-medium leading-tight mt-2">
+                    {metric.label}
+                  </div>
                 </div>
               </div>
             ))}
           </div>
 
           <Link
-            href="/signup?role=brand"
+            href={data?.ctaLink || "/signup?role=brand"}
             className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-full bg-gradient-to-r from-[#3b82f6] to-[#ff4f87] text-white font-semibold text-xs tracking-wider uppercase shadow-[0_0_20px_rgba(255,79,135,0.4)] active:scale-[0.98] transition-all cursor-pointer"
           >
             <span>{cta.mobileButtonText}</span>

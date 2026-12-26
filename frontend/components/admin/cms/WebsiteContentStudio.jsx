@@ -15,6 +15,7 @@ import { mapFooterSections } from "@/components/Public/Footer/footerData";
 import { mapPrivacyPolicySections } from "@/components/Public/PrivacyPolicy/privacyPolicyData";
 import { mapTermsConditionsSections } from "@/components/Public/Terms/termsConditionsData";
 import { mapHelpSupportSections } from "@/components/Public/Support/helpSupportData";
+import { mapBlogsSections } from "@/components/Public/Blogs/blogsData";
 
 const MAP_PAGE_SECTIONS = {
   home: mapHomeSections,
@@ -27,6 +28,7 @@ const MAP_PAGE_SECTIONS = {
   "privacy-policy": mapPrivacyPolicySections,
   "terms-and-conditions": mapTermsConditionsSections,
   "help-and-support": mapHelpSupportSections,
+  blogs: mapBlogsSections,
 };
 
 import HomeHeroEditor from "@/components/admin/cms/editors/home/HomeHeroEditor";
@@ -100,6 +102,8 @@ import FooterEditor from "./editors/footer/FooterEditor";
 import PrivacyPolicyEditor from "./editors/privacy-policy/PrivacyPolicyEditor";
 import TermsConditionsEditor from "./editors/terms/TermsConditionsEditor";
 import HelpSupportEditor from "./editors/support/HelpSupportEditor";
+import BlogsHeroEditor from "./editors/blogs/BlogsHeroEditor";
+import BlogsPostsEditor from "./editors/blogs/BlogsPostsEditor";
 
 const CREATORS_EDITORS = {
   hero: CreatorsHeroEditor,
@@ -131,6 +135,11 @@ const LEGAL_SUPPORT_EDITORS = {
   "privacy-policy": PrivacyPolicyEditor,
   "terms-and-conditions": TermsConditionsEditor,
   "help-and-support": HelpSupportEditor,
+};
+
+const BLOGS_EDITORS = {
+  hero: BlogsHeroEditor,
+  posts: BlogsPostsEditor,
 };
 
 export default function WebsiteContentStudio({ slug }) {
@@ -266,7 +275,9 @@ export default function WebsiteContentStudio({ slug }) {
                 ? PRICING_EDITORS[activeSection]
                 : pageConfig.slug === "footer"
                   ? FOOTER_EDITORS[activeSection]
-                  : LEGAL_SUPPORT_EDITORS[pageConfig.slug] || null;
+                  : pageConfig.slug === "blogs"
+                    ? BLOGS_EDITORS[activeSection]
+                    : LEGAL_SUPPORT_EDITORS[pageConfig.slug] || null;
 
   const editorPanel = (
     <div className="bg-white dark:bg-surface border border-gray-200 dark:border-border-theme rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
@@ -296,8 +307,12 @@ export default function WebsiteContentStudio({ slug }) {
                 ? BRANDS_EDITORS
                 : pageConfig.slug === "pricing"
                 ? PRICING_EDITORS
+                : pageConfig.slug === "blogs"
+                ? BLOGS_EDITORS
+                : pageConfig.slug === "footer"
+                ? FOOTER_EDITORS
                 : {};
-            const SecEditor = EditorMap[sec.id];
+            const SecEditor = EditorMap[sec.id] || LEGAL_SUPPORT_EDITORS[pageConfig.slug] || null;
             const secData = sections[sec.id] || {};
             return (
               <div key={sec.id} className="p-4 border border-gray-200 dark:border-border-theme rounded-xl space-y-3">

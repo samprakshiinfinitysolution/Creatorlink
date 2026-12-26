@@ -17,7 +17,8 @@ const ALLOWED_PROFILE_FIELDS = [
     "languages",
     "ethnicity",
     "followerCount",
-    "engagementRate"
+    "engagementRate",
+    "payoutDetails"
 ];
 
 
@@ -292,6 +293,28 @@ const createProfileValidation = (req, res, next) => {
         }
     }
 
+
+    // Validate payoutDetails (optional).
+    if (req.body.payoutDetails !== undefined) {
+        const pd = req.body.payoutDetails;
+        if (typeof pd !== "object" || pd === null || Array.isArray(pd)) {
+            throw createApiError(400, "payoutDetails must be an object");
+        }
+        if (pd.upiId !== undefined && typeof pd.upiId === "string" && pd.upiId.trim() !== "") {
+            if (!/^[\w.-]+@[\w.-]+$/.test(pd.upiId.trim())) {
+                throw createApiError(400, "Invalid UPI ID format (e.g. name@upi)");
+            }
+        }
+        if (pd.bankAccount !== undefined) {
+            if (typeof pd.bankAccount !== "object" || pd.bankAccount === null || Array.isArray(pd.bankAccount)) {
+                throw createApiError(400, "bankAccount must be an object");
+            }
+            const ifsc = typeof pd.bankAccount.ifscCode === "string" ? pd.bankAccount.ifscCode.trim().toUpperCase() : "";
+            if (ifsc && !/^[A-Z0-9]{11}$/.test(ifsc)) {
+                throw createApiError(400, "IFSC code must be 11 alphanumeric characters");
+            }
+        }
+    }
 
     // Validate title.
     if (title !== undefined) {

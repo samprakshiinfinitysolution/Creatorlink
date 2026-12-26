@@ -133,6 +133,14 @@ function FacebookIcon({ className = "w-3.5 h-3.5" }) {
   );
 }
 
+function YouTubeIcon({ className = "w-3.5 h-3.5" }) {
+  return (
+    <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+    </svg>
+  );
+}
+
 // =========================================================
 // HELPER FORMATTERS
 // =========================================================
@@ -240,6 +248,10 @@ function CreatorCard({ creator, onViewProfile, isSaved, isSaving, onToggleSave, 
     creator?.socialPresence?.facebook && creator.socialPresence.facebook.status !== "DISCONNECTED"
       ? creator.socialPresence.facebook
       : null;
+  const ytPresence =
+    creator?.socialPresence?.youtube && creator.socialPresence.youtube.status !== "DISCONNECTED"
+      ? creator.socialPresence.youtube
+      : null;
 
   return (
     <div className="bg-surface border border-border-theme hover:border-secondary/40 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between group">
@@ -325,8 +337,8 @@ function CreatorCard({ creator, onViewProfile, isSaved, isSaving, onToggleSave, 
           {bio}
         </p>
 
-        {/* Compact Social Presence Pills (separate Instagram & Facebook accounts) */}
-        {(igPresence || fbPresence) && (
+        {/* Compact Social Presence Pills (Instagram, Facebook & YouTube) */}
+        {(igPresence || fbPresence || ytPresence) && (
           <div className="flex flex-wrap items-center gap-2 mb-3">
             {igPresence && (
               <div
@@ -357,6 +369,24 @@ function CreatorCard({ creator, onViewProfile, isSaved, isSaving, onToggleSave, 
                 </span>
                 <span className="text-text-secondary text-[10px]">Followers</span>
                 {fbPresence.status === "EXPIRED" && (
+                  <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    Expired
+                  </span>
+                )}
+              </div>
+            )}
+
+            {ytPresence && (
+              <div
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200/70 dark:border-red-800/40 text-[11px] font-medium text-foreground max-w-full"
+                title={ytPresence.channelTitle ? `YouTube: ${ytPresence.channelTitle}` : "YouTube"}
+              >
+                <YouTubeIcon className="w-3.5 h-3.5 text-[#FF0000] shrink-0" />
+                <span className="font-bold text-foreground">
+                  {formatFollowers(ytPresence.subscriberCount)}
+                </span>
+                <span className="text-text-secondary text-[10px]">Subscribers</span>
+                {ytPresence.status === "EXPIRED" && (
                   <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
                     Expired
                   </span>

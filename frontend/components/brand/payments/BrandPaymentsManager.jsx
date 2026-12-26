@@ -275,7 +275,7 @@ export default function BrandPaymentsManager() {
             <div>
               <div className="mb-2">
                 <span className="font-bold text-[11px] tracking-wider uppercase text-[#ff2d6c] dark:text-[#ff4f87] font-sans">
-                  TEST MODE ENABLED
+                  PAYMENTS & TRANSACTIONS
                 </span>
               </div>
               <h1 className="font-serif font-medium text-2xl sm:text-3xl text-foreground mt-1">
@@ -495,7 +495,10 @@ export default function BrandPaymentsManager() {
                           {/* Method */}
                           <td className="py-3.5 px-4">
                             <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-surface-muted text-foreground border border-border-theme">
-                              {payment.paymentMethod || "RAZORPAY_TEST"}
+                              {payment.payoutMode ||
+                                (!payment.paymentMethod || payment.paymentMethod === "RAZORPAY_TEST"
+                                  ? "Razorpay"
+                                  : payment.paymentMethod)}
                             </span>
                           </td>
 

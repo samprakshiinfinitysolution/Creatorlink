@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import api from "@/lib/axios";
 import { useDispatch, useSelector } from "react-redux";
 import {
   fetchBrandWorkspaceById,
@@ -746,6 +747,20 @@ export default function BrandWorkspaceDetail({ workspaceId }) {
     dispatch(clearPaymentError());
     dispatch(clearPaymentSuccessMessage());
 
+    try {
+      const payoutRes = await api.get(
+        `/brand/payments/creator-payout-methods/${selectedWorkspace._id}`
+      );
+      const payoutInfo = payoutRes?.data?.data || {};
+      if (!payoutInfo.hasUpi && !payoutInfo.hasBank) {
+        setPaymentActionError("Creator hasn't added payout details yet.");
+        setIsInitiatingPayment(false);
+        return;
+      }
+    } catch {
+      // Allow fallback if payout check endpoint is temporarily unreachable
+    }
+
     let scriptLoaded = false;
     try {
       scriptLoaded = await loadRazorpayScript();
@@ -1429,9 +1444,34 @@ export default function BrandWorkspaceDetail({ workspaceId }) {
 
                     {/* Payment Action / Paid Badge */}
                     {isPaid ? (
-                      <div className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 text-xs font-semibold dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
-                        <CheckCircleIcon className="w-4 h-4" />
-                        <span>Payment Completed ({formatPrice(existingPaidPayment.amount, existingPaidPayment.currency)})</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 text-xs font-semibold dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                          <CheckCircleIcon className="w-4 h-4" />
+                          <span>Payment Completed ({formatPrice(existingPaidPayment.amount, existingPaidPayment.currency)})</span>
+                        </div>
+                        {existingPaidPayment.payoutStatus === "processed" && (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                            Payout Sent
+                          </span>
+                        )}
+                        {existingPaidPayment.payoutStatus === "processing" && (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                            Payout Processing
+                          </span>
+                        )}
+                        {existingPaidPayment.payoutStatus === "pending_setup" && (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                            Payout Pending (Setup Required)
+                          </span>
+                        )}
+                        {existingPaidPayment.payoutStatus === "failed" && (
+                          <span
+                            title={existingPaidPayment.payoutError || "Payout failed"}
+                            className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
+                          >
+                            Payout Failed
+                          </span>
+                        )}
                       </div>
                     ) : (workspace.status === "approved" || workspace.status === "completed") ? (
                       <button
@@ -1448,7 +1488,7 @@ export default function BrandWorkspaceDetail({ workspaceId }) {
                         ) : (
                           <>
                             <CreditCardIcon className="w-4 h-4" />
-                            <span>Pay Now (Razorpay Test)</span>
+                            <span>Pay Now</span>
                           </>
                         )}
                       </button>

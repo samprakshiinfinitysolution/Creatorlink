@@ -1,7 +1,9 @@
 import { Router } from "express";
 
 import authRoutes from "../modules/auth/auth.route.js";
+import usersRoutes from "../modules/users/users.route.js";
 import contentRoutes from "../modules/content/content.route.js";
+import blogRoutes from "../modules/blogs/blog.route.js";
 import creatorProfileRoutes from "../modules/creator/profile/profile.route.js";
 import creatorInstagramRoutes from "../modules/creator/instagram/instagram.route.js";
 import creatorFacebookRoutes from "../modules/creator/facebook/facebook.route.js";
@@ -27,7 +29,8 @@ import {
 } from "../modules/messages/messages.route.js";
 import {
     creatorPaymentRouter,
-    brandPaymentRouter
+    brandPaymentRouter,
+    paymentWebhookRouter
 } from "../modules/payments/payment.route.js";
 import {
     creatorReviewRouter,
@@ -58,6 +61,12 @@ router.use("/homepage", homepageRoutes);
 
 // Authentication routes.
 router.use("/auth", authRoutes);
+
+// User device / FCM token routes.
+router.use("/users", authenticateUser, usersRoutes);
+
+// Public RazorpayX webhook route.
+router.use("/payments", paymentWebhookRouter);
 
 // Notification routes (shared endpoints and role aliases).
 router.use("/notifications", authenticateUser, notificationRouter);
@@ -113,5 +122,6 @@ router.use("/upload", uploadRoutes);
 
 // Dynamic CMS content routes.
 router.use("/", contentRoutes);
+router.use("/", blogRoutes);
 
 export default router;

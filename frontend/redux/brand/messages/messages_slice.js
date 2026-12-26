@@ -129,9 +129,33 @@ const brandMessagesSlice = createSlice({
             if (!conversationId || !message?._id) return;
 
             const convIdStr = String(conversationId);
-            const selectedId = state.selectedConversation?._id;
+            const selected = state.selectedConversation;
+            const selectedId = selected?._id;
+            const msgSenderId =
+                typeof message.sender === "string"
+                    ? message.sender
+                    : (message.sender?._id || message.sender?.id);
+            const msgReceiverId =
+                typeof message.receiver === "string"
+                    ? message.receiver
+                    : (message.receiver?._id || message.receiver?.id);
 
-            if (selectedId && String(selectedId) === convIdStr) {
+            const selectedParticipantIds = (selected?.participants || [])
+                .map((p) => String(p?._id || p?.id || p))
+                .filter(Boolean);
+            const matchesSelectedParticipants =
+                selectedParticipantIds.length === 2 &&
+                msgSenderId &&
+                msgReceiverId &&
+                selectedParticipantIds.includes(String(msgSenderId)) &&
+                selectedParticipantIds.includes(String(msgReceiverId));
+
+            const matchesSelected =
+                Boolean(selectedId && String(selectedId) === convIdStr) ||
+                Boolean(selected?.legacyConversationIds?.some((id) => String(id) === convIdStr)) ||
+                matchesSelectedParticipants;
+
+            if (matchesSelected) {
                 const alreadyExists = state.messages.some(
                     (item) => item._id && String(item._id) === String(message._id)
                 );
@@ -142,7 +166,12 @@ const brandMessagesSlice = createSlice({
             }
 
             const index = state.conversations.findIndex(
-                (conversation) => String(conversation._id) === convIdStr
+                (conversation) => {
+                    if (String(conversation._id) === convIdStr) return true;
+                    if (conversation.legacyConversationIds?.some((id) => String(id) === convIdStr)) return true;
+                    const pIds = (conversation.participants || []).map((p) => String(p?._id || p?.id || p)).filter(Boolean);
+                    return pIds.length === 2 && msgSenderId && msgReceiverId && pIds.includes(String(msgSenderId)) && pIds.includes(String(msgReceiverId));
+                }
             );
 
             if (index !== -1) {
@@ -150,11 +179,7 @@ const brandMessagesSlice = createSlice({
                 state.conversations[index].lastMessageAt =
                     message.createdAt || message.updatedAt || new Date().toISOString();
 
-                const isCurrentConvSelected = selectedId && String(selectedId) === convIdStr;
-                const msgSenderId =
-                    typeof message.sender === "string"
-                        ? message.sender
-                        : (message.sender?._id || message.sender?.id);
+                const isCurrentConvSelected = matchesSelected;
                 const isSentBySelf =
                     Boolean(currentUserId && msgSenderId && String(msgSenderId) === String(currentUserId));
 
@@ -326,13 +351,32 @@ const brandMessagesSlice = createSlice({
                         : sentMessage?.conversation?._id);
 
                 if (sentMessage) {
-                    const selectedId = state.selectedConversation?._id;
+                    const selected = state.selectedConversation;
+                    const selectedId = selected?._id;
+                    const msgSenderId =
+                        typeof sentMessage.sender === "string"
+                            ? sentMessage.sender
+                            : (sentMessage.sender?._id || sentMessage.sender?.id);
+                    const msgReceiverId =
+                        typeof sentMessage.receiver === "string"
+                            ? sentMessage.receiver
+                            : (sentMessage.receiver?._id || sentMessage.receiver?.id);
+                    const selectedParticipantIds = (selected?.participants || [])
+                        .map((p) => String(p?._id || p?.id || p))
+                        .filter(Boolean);
+                    const matchesSelectedParticipants =
+                        selectedParticipantIds.length === 2 &&
+                        msgSenderId &&
+                        msgReceiverId &&
+                        selectedParticipantIds.includes(String(msgSenderId)) &&
+                        selectedParticipantIds.includes(String(msgReceiverId));
 
-                    if (
-                        selectedId &&
-                        sentConversationId &&
-                        String(selectedId) === String(sentConversationId)
-                    ) {
+                    const matchesSelected =
+                        Boolean(selectedId && sentConversationId && String(selectedId) === String(sentConversationId)) ||
+                        Boolean(selected?.legacyConversationIds?.some((id) => String(id) === String(sentConversationId))) ||
+                        matchesSelectedParticipants;
+
+                    if (matchesSelected) {
                         const alreadyExists = state.messages.some(
                             (message) =>
                                 message._id &&
@@ -346,9 +390,12 @@ const brandMessagesSlice = createSlice({
                     }
 
                     const index = state.conversations.findIndex(
-                        (conversation) =>
-                            String(conversation._id) ===
-                            String(sentConversationId)
+                        (conversation) => {
+                            if (String(conversation._id) === String(sentConversationId)) return true;
+                            if (conversation.legacyConversationIds?.some((id) => String(id) === String(sentConversationId))) return true;
+                            const pIds = (conversation.participants || []).map((p) => String(p?._id || p?.id || p)).filter(Boolean);
+                            return pIds.length === 2 && msgSenderId && msgReceiverId && pIds.includes(String(msgSenderId)) && pIds.includes(String(msgReceiverId));
+                        }
                     );
 
                     if (index !== -1) {

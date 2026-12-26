@@ -218,6 +218,37 @@ const profileSchema = new mongoose.Schema(
                 lowercase: true,
                 default: ""
             }
+        },
+
+        payoutDetails: {
+            upiId: {
+                type: String,
+                trim: true,
+                default: ""
+            },
+            bankAccount: {
+                accountHolderName: {
+                    type: String,
+                    trim: true,
+                    default: ""
+                },
+                accountNumber: {
+                    type: String,
+                    trim: true,
+                    default: ""
+                },
+                ifscCode: {
+                    type: String,
+                    trim: true,
+                    uppercase: true,
+                    default: ""
+                },
+                bankName: {
+                    type: String,
+                    trim: true,
+                    default: ""
+                }
+            }
         }
     },
     {

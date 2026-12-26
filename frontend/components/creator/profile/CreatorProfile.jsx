@@ -1673,6 +1673,57 @@ export default function CreatorProfile() {
   });
 
   const [keywordInput, setKeywordInput] = useState("");
+  const [payoutDetails, setPayoutDetails] = useState({
+    upiId: "",
+    bankAccount: {
+      accountHolderName: "",
+      accountNumber: "",
+      ifscCode: "",
+      bankName: "",
+    },
+  });
+  const [isSavingPayout, setIsSavingPayout] = useState(false);
+  const [isEditingPayout, setIsEditingPayout] = useState(false);
+
+  useEffect(() => {
+    if (profile?.payoutDetails) {
+      setPayoutDetails({
+        upiId: profile.payoutDetails.upiId || "",
+        bankAccount: {
+          accountHolderName: profile.payoutDetails.bankAccount?.accountHolderName || "",
+          accountNumber: profile.payoutDetails.bankAccount?.accountNumber || "",
+          ifscCode: profile.payoutDetails.bankAccount?.ifscCode || "",
+          bankName: profile.payoutDetails.bankAccount?.bankName || "",
+        },
+      });
+    }
+  }, [profile]);
+
+  const handleSavePayoutDetails = async () => {
+    setIsSavingPayout(true);
+    setSuccessMessage("");
+    try {
+      const actionResult = await dispatch(
+        updateCreatorProfile({
+          payoutDetails: {
+            upiId: payoutDetails.upiId.trim(),
+            bankAccount: {
+              accountHolderName: payoutDetails.bankAccount.accountHolderName.trim(),
+              accountNumber: payoutDetails.bankAccount.accountNumber.trim(),
+              ifscCode: payoutDetails.bankAccount.ifscCode.trim().toUpperCase(),
+              bankName: payoutDetails.bankAccount.bankName.trim(),
+            },
+          },
+        })
+      );
+      if (updateCreatorProfile.fulfilled.match(actionResult)) {
+        setSuccessMessage("Payout details saved successfully!");
+        setIsEditingPayout(false);
+      }
+    } finally {
+      setIsSavingPayout(false);
+    }
+  };
   const [languageInput, setLanguageInput] = useState("");
 
   // Fetch creator profile and collaborations on mount
@@ -3196,6 +3247,173 @@ export default function CreatorProfile() {
                         )}
                       </div>
                     </div>
+                  </div>
+
+                  {/* Card 5: Payout Details (Optional) */}
+                  <div className="bg-white dark:bg-[#131318] border border-border-theme dark:border-[#22222e] rounded-3xl p-6 sm:p-7 shadow-xs space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-semibold text-base text-slate-900 dark:text-foreground font-sans tracking-wide">
+                            Payout Details
+                          </h3>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary/10 text-secondary">
+                            Optional
+                          </span>
+                        </div>
+                        <p className="text-xs text-text-secondary mt-1">
+                          Add your UPI ID or bank account so brands can pay you directly after deliverable approval.
+                        </p>
+                      </div>
+                      {!isEditingPayout && (
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingPayout(true)}
+                          className="shrink-0 px-3 py-1.5 rounded-xl border border-border-theme text-xs font-semibold text-foreground hover:border-[#ff4f87] hover:text-[#ff4f87] transition-colors cursor-pointer"
+                        >
+                          {payoutDetails.upiId || payoutDetails.bankAccount.accountNumber ? "Edit" : "Add"}
+                        </button>
+                      )}
+                    </div>
+
+                    {!isEditingPayout ? (
+                      <div className="space-y-3 font-sans text-xs">
+                        <div className="flex items-center justify-between gap-3 py-1.5 border-b border-border-theme/40">
+                          <span className="font-medium text-text-secondary">UPI ID</span>
+                          <span className="font-medium text-slate-900 dark:text-foreground text-right">
+                            {payoutDetails.upiId || "Not added"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 py-1.5 border-b border-border-theme/40">
+                          <span className="font-medium text-text-secondary">Bank Account</span>
+                          <span className="font-medium text-slate-900 dark:text-foreground text-right">
+                            {payoutDetails.bankAccount.accountNumber
+                              ? `${payoutDetails.bankAccount.bankName ? `${payoutDetails.bankAccount.bankName} • ` : ""}••••${payoutDetails.bankAccount.accountNumber.slice(-4)} (${payoutDetails.bankAccount.ifscCode})`
+                              : "Not added"}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-medium text-text-secondary mb-1">
+                          UPI ID
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="yourname@okhdfcbank"
+                          value={payoutDetails.upiId}
+                          onChange={(e) =>
+                            setPayoutDetails((prev) => ({ ...prev, upiId: e.target.value }))
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface-muted/40 dark:bg-neutral-950 border border-border-theme text-xs sm:text-sm text-foreground placeholder:text-text-secondary/60 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                        />
+                      </div>
+
+                      <div className="pt-2 border-t border-border-theme/50">
+                        <span className="text-[11px] uppercase tracking-wider font-semibold text-text-secondary block mb-2.5">
+                          Bank Account Details
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-text-secondary mb-1">
+                              Account Holder Name
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="Full name as per bank"
+                              value={payoutDetails.bankAccount.accountHolderName}
+                              onChange={(e) =>
+                                setPayoutDetails((prev) => ({
+                                  ...prev,
+                                  bankAccount: { ...prev.bankAccount, accountHolderName: e.target.value },
+                                }))
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-muted/40 dark:bg-neutral-950 border border-border-theme text-xs sm:text-sm text-foreground placeholder:text-text-secondary/60 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-text-secondary mb-1">
+                              Bank Name
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="e.g. HDFC Bank"
+                              value={payoutDetails.bankAccount.bankName}
+                              onChange={(e) =>
+                                setPayoutDetails((prev) => ({
+                                  ...prev,
+                                  bankAccount: { ...prev.bankAccount, bankName: e.target.value },
+                                }))
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-muted/40 dark:bg-neutral-950 border border-border-theme text-xs sm:text-sm text-foreground placeholder:text-text-secondary/60 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-text-secondary mb-1">
+                              Account Number
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              placeholder="Enter account number"
+                              value={payoutDetails.bankAccount.accountNumber}
+                              onChange={(e) =>
+                                setPayoutDetails((prev) => ({
+                                  ...prev,
+                                  bankAccount: { ...prev.bankAccount, accountNumber: e.target.value },
+                                }))
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-muted/40 dark:bg-neutral-950 border border-border-theme text-xs sm:text-sm text-foreground placeholder:text-text-secondary/60 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-text-secondary mb-1">
+                              IFSC Code
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={11}
+                              placeholder="e.g. HDFC0001234"
+                              value={payoutDetails.bankAccount.ifscCode}
+                              onChange={(e) =>
+                                setPayoutDetails((prev) => ({
+                                  ...prev,
+                                  bankAccount: {
+                                    ...prev.bankAccount,
+                                    ifscCode: e.target.value.toUpperCase(),
+                                  },
+                                }))
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-muted/40 dark:bg-neutral-950 border border-border-theme text-xs sm:text-sm text-foreground uppercase placeholder:text-text-secondary/60 focus:outline-none focus:border-[#ff4f87] transition-colors"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingPayout(false)}
+                          disabled={isSavingPayout}
+                          className="px-4 py-2.5 rounded-xl border border-border-theme text-xs font-semibold text-text-secondary hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSavePayoutDetails}
+                          disabled={isSavingPayout}
+                          className="btn-primary-anim px-5 py-2.5 rounded-xl bg-[#ff4f87] hover:bg-[#e84378] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {isSavingPayout ? "Saving..." : "Save Payout Details"}
+                        </button>
+                      </div>
+                    </div>
+                    )}
                   </div>
 
                 </div>

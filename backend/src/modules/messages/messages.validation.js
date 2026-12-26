@@ -1,7 +1,9 @@
 import mongoose from "mongoose";
 import createApiError from "../../utils/ApiError.js";
 
-// Validates send message request payload
+// Validates send message request payload.
+// bookingId and campaignId are optional for unified direct messaging; when supplied,
+// they must be valid ObjectIds and are strictly validated server-side.
 const validateSendMessage = (req, res, next) => {
     const { recipientId, bookingId, message, attachments, campaignId } = req.body;
 
@@ -12,31 +14,34 @@ const validateSendMessage = (req, res, next) => {
         );
     }
 
-    if (!bookingId || !mongoose.Types.ObjectId.isValid(bookingId)) {
+    if (bookingId !== undefined && bookingId !== null && bookingId !== "" && !mongoose.Types.ObjectId.isValid(bookingId)) {
         throw createApiError(
             400,
-            "Valid bookingId is required"
+            "Invalid bookingId format"
         );
     }
 
-    if (campaignId !== undefined && campaignId !== null && !mongoose.Types.ObjectId.isValid(campaignId)) {
+    if (campaignId !== undefined && campaignId !== null && campaignId !== "" && !mongoose.Types.ObjectId.isValid(campaignId)) {
         throw createApiError(
             400,
             "Invalid campaignId format"
         );
     }
 
-    if (!message || typeof message !== "string" || !message.trim()) {
-        throw createApiError(
-            400,
-            "Message content is required and cannot be empty"
-        );
-    }
+    const hasMessage = typeof message === "string" && message.trim().length > 0;
+    const hasAttachments = Array.isArray(attachments) && attachments.length > 0;
 
     if (attachments !== undefined && !Array.isArray(attachments)) {
         throw createApiError(
             400,
             "Attachments must be an array of file URLs"
+        );
+    }
+
+    if (!hasMessage && !hasAttachments) {
+        throw createApiError(
+            400,
+            "Message content is required and cannot be empty"
         );
     }
 

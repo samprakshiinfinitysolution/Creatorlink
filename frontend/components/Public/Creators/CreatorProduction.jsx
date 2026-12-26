@@ -190,7 +190,7 @@ export default function CreatorProduction({ data = creatorsProductionData } = {}
                       }}
                       onMouseEnter={() => setActiveStep(idx)}
                       onClick={() => setActiveStep(idx)}
-                      className="relative text-left cursor-pointer group pr-1"
+                      className="relative flex flex-col items-center text-center md:block md:text-left cursor-pointer group pr-1"
                     >
                       {/* Connector Line strictly BETWEEN badges */}
                       {!isLast && (

@@ -102,6 +102,7 @@ export default function CreatorIdentity({ data = creatorsIdentityData } = {}) {
                 src={card1.image || "https://res.cloudinary.com/atr5osne/image/upload/v1792054714/creatorlink/public/editorial/se3wpecdot8jphnowzci.webp"}
                 alt={card1.title || "Beauty & Wellness Content Sample"}
                 fill
+                unoptimized
                 sizes="(max-width: 640px) 100vw, 350px"
                 className="object-cover group-hover:scale-[1.05] transition-transform duration-500 ease-out"
               />

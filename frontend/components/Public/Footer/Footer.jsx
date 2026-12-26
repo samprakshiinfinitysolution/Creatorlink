@@ -112,6 +112,11 @@ export default function Footer({ data } = {}) {
                     <li key={`${link.label}-${linkIdx}`}>
                       <Link
                         href={link.href || "/"}
+                        onClick={() => {
+                          if (typeof window !== "undefined" && window.location.pathname === (link.href || "/")) {
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }
+                        }}
                         className="text-sm text-white/60 hover:text-white transition-colors duration-200 block font-sans"
                       >
                         {link.label}

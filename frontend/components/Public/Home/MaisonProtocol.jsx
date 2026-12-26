@@ -282,18 +282,29 @@ export default function MaisonProtocol({ data } = {}) {
             />
           </div>
 
-          {steps.map((step) => {
+          {steps.map((step, idx) => {
             const Icon = step.icon;
             return (
-              <div key={step.number} className="relative">
-                <div
+              <motion.div
+                key={step.number}
+                initial={{ opacity: 0, x: -18 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: false, amount: 0.2 }}
+                transition={{ duration: 0.45, delay: idx * 0.08, ease: "easeOut" }}
+                className="relative"
+              >
+                <motion.div
+                  initial={{ scale: 0.85, opacity: 0 }}
+                  whileInView={{ scale: 1, opacity: 1 }}
+                  viewport={{ once: false, amount: 0.2 }}
+                  transition={{ duration: 0.35, delay: idx * 0.08 + 0.05, ease: "easeOut" }}
                   className="absolute -left-12 top-0 w-10 h-10 rounded-xl bg-white flex items-center justify-center"
                   style={{
                     boxShadow: "0 10px 22px rgba(0, 0, 0, 0.25)",
                   }}
                 >
                   <Icon className="w-5 h-5" style={{ color: BLUE }} />
-                </div>
+                </motion.div>
 
                 <span
                   className="text-[10px] font-bold uppercase tracking-[0.16em]"
@@ -307,7 +318,7 @@ export default function MaisonProtocol({ data } = {}) {
                 <p className="text-xs text-white/80 leading-relaxed">
                   {step.description}
                 </p>
-              </div>
+              </motion.div>
             );
           })}
         </div>

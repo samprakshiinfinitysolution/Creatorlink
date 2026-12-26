@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Notification from "./notification.model.js";
 import Auth from "../auth/auth.model.js";
 import { emitNotificationToUser } from "../../socket/socket.js";
+import { sendPushNotification } from "../../utils/sendPushNotification.js";
 import createApiError from "../../utils/ApiError.js";
 import {
     getPagination,
@@ -114,6 +115,17 @@ const createNotificationService = async (payload) => {
 
         // Push real-time event to recipient's personal socket room (best-effort).
         emitNotificationToUser(recipient, socketPayload);
+
+        // Push FCM notification to recipient's registered devices (non-blocking).
+        sendPushNotification(recipient, {
+            title,
+            body: message,
+            data: {
+                type: String(entityType || type || "notification"),
+                entityId: String(entityId),
+                destination: String(destination || "")
+            }
+        }).catch(() => {});
     } catch (socketOrPopulateError) {
         console.error(
             "Non-fatal error preparing/emitting real-time notification:",

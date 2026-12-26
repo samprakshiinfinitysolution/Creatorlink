@@ -38,6 +38,18 @@ const messageSchema = new mongoose.Schema(
             }
         ],
 
+        // Optional original booking/campaign context preserved internally.
+        booking: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Booking",
+            default: null
+        },
+        campaign: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Campaign",
+            default: null
+        },
+
         // Read status indicator.
         isRead: {
             type: Boolean,

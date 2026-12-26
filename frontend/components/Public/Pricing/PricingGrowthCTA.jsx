@@ -40,22 +40,18 @@ export default function PricingGrowthCTA({ data = pricingGrowthCtaData } = {}) {
             {/* Two Buttons Row */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4 mb-6 sm:mb-8">
               {/* Brand CTA */}
-              {current.primaryCtaLink && current.primaryCtaLink !== "#" ? (
-                <Link
-                  href={current.primaryCtaLink}
-                  className="w-full sm:w-auto text-center bg-slate-900 dark:bg-white dark:text-slate-950 text-white font-sans font-semibold text-xs sm:text-sm px-8 py-3.5 rounded-full hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 cursor-pointer shadow-2xs"
-                >
-                  {current.primaryCtaText}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={scrollToPlans}
-                  className="w-full sm:w-auto text-center bg-slate-900 dark:bg-white dark:text-slate-950 text-white font-sans font-semibold text-xs sm:text-sm px-8 py-3.5 rounded-full hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 cursor-pointer shadow-2xs"
-                >
-                  {current.primaryCtaText}
-                </button>
-              )}
+              <Link
+                href={current.primaryCtaLink || "/pricing"}
+                onClick={(e) => {
+                  if (typeof window !== "undefined" && window.location.pathname === "/pricing") {
+                    e.preventDefault();
+                    scrollToPlans();
+                  }
+                }}
+                className="w-full sm:w-auto text-center bg-slate-900 dark:bg-white dark:text-slate-950 text-white font-sans font-semibold text-xs sm:text-sm px-8 py-3.5 rounded-full hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 cursor-pointer shadow-2xs"
+              >
+                {current.primaryCtaText}
+              </Link>
 
               {/* Creator CTA */}
               <Link

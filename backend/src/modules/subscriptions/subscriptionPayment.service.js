@@ -1482,7 +1482,7 @@ export const executeSubscriptionActivation = async ({
                 message: notifMsg,
                 entityType: "subscription",
                 entityId: result.subscription._id,
-                destination: isCreatorSub ? "/creator/dashboard" : "/brand/subscription",
+                destination: isCreatorSub ? "/creator/subscription" : "/brand/subscription",
                 metadata: {
                     planName: notificationPlanName,
                     billingCycle: result.payment.billingCycle,

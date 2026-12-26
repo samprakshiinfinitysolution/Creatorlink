@@ -24,10 +24,10 @@ const getRazorpayInstance = () => {
         );
     }
 
-    if (!key_id.startsWith("rzp_test_")) {
+    if (!key_id.startsWith("rzp_test_") && !key_id.startsWith("rzp_live_")) {
         throw createApiError(
             500,
-            "Razorpay integration is restricted to Test Mode. RAZORPAY_KEY_ID must start with 'rzp_test_'."
+            "Invalid RAZORPAY_KEY_ID format. It must start with 'rzp_test_' or 'rzp_live_'."
         );
     }
 
@@ -228,6 +228,7 @@ const createBrandPaymentOrderService = async (brandId, payload = {}) => {
             currency: currency,
             receipt: receipt,
             notes: {
+                type: "workspace_payout",
                 workspaceId: workspaceId.toString(),
                 brandId: brandId.toString(),
                 bookingId: workspace.booking.toString()

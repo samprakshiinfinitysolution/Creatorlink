@@ -289,10 +289,21 @@ const initializeSocket = (httpServer) => {
                     });
                 }
 
-                const conversation = await Conversation.findOne({
-                    _id: conversationId,
+                let conversation = await Conversation.findOne({
+                    $or: [
+                        { _id: conversationId },
+                        { legacyConversationIds: conversationId }
+                    ],
                     participants: socket.data.user.userId
-                }).select("_id");
+                }).select("_id mergedInto isArchived");
+
+                if (conversation && conversation.isArchived && conversation.mergedInto) {
+                    conversation = await Conversation.findOne({
+                        _id: conversation.mergedInto,
+                        participants: socket.data.user.userId,
+                        isArchived: { $ne: true }
+                    }).select("_id");
+                }
 
                 if (!conversation) {
                     return callback?.({
@@ -301,11 +312,12 @@ const initializeSocket = (httpServer) => {
                     });
                 }
 
-                await socket.join(`conversation:${conversationId}`);
+                const canonicalConversationId = conversation._id.toString();
+                await socket.join(`conversation:${canonicalConversationId}`);
 
                 callback?.({
                     success: true,
-                    conversationId
+                    conversationId: canonicalConversationId
                 });
             } catch (error) {
                 console.error("Conversation join failed:", error);

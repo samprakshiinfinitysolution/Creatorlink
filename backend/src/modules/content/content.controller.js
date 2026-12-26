@@ -15,7 +15,7 @@ export const getPublicPageContent = async (req, res, next) => {
         const doc = await getPublishedContent(pageSlug);
         res.setHeader("Cache-Control", "no-store");
         if (!doc) {
-            return res.status(404).json({ success: false, message: "Published content not found." });
+            return res.status(200).json({ success: true, data: null });
         }
 
         return res.status(200).json({ success: true, data: doc });

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useId } from "react";
 import Link from "next/link";
+import { registerWebPushToken, subscribeForegroundMessages } from "@/lib/firebaseMessaging";
 import { useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -147,6 +148,7 @@ export default function CreatorNotificationDropdown({
     }
 
     registerSocketConsumer(consumerId, currentUserId);
+    registerWebPushToken();
 
     const handleNewNotification = (notification) => {
       if (!notification || !notification._id) return;
@@ -179,7 +181,23 @@ export default function CreatorNotificationDropdown({
     socket.on("notification:new", handleNewNotification);
     socket.on("connect_error", handleConnectError);
 
+    let unsubscribeForeground = () => {};
+    let isMounted = true;
+    subscribeForegroundMessages(() => {
+      if (!isMounted) return;
+      dispatch(fetchCreatorUnreadNotificationCount());
+      dispatch(fetchCreatorDropdownNotifications());
+    }).then((unsub) => {
+      if (isMounted && typeof unsub === "function") {
+        unsubscribeForeground = unsub;
+      } else if (typeof unsub === "function") {
+        unsub();
+      }
+    });
+
     return () => {
+      isMounted = false;
+      unsubscribeForeground();
       unregisterSocketConsumer(consumerId);
       socket.off("connect", handleConnectSuccess);
       socket.off("notification:new", handleNewNotification);

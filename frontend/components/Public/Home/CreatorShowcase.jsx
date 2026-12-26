@@ -276,16 +276,23 @@ export default function CreatorShowcase({ data } = {}) {
 
         <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href="/creators"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold bg-[#0f172a] text-white dark:bg-white dark:text-[#111111] shadow-md hover:opacity-90 transition-opacity"
+            href={data?.primaryCtaLink || "/creators"}
+            className="group relative overflow-hidden inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold bg-[#0f172a] text-white dark:bg-white dark:text-[#111111] shadow-md transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-900/20 active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50"
           >
-            {data?.primaryCtaText || "Find Creators"} <span aria-hidden="true">→</span>
+            <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
+            <span className="relative z-10 inline-flex items-center gap-2">
+              <span>{data?.primaryCtaText || "Find Creators"}</span>
+              <span aria-hidden="true" className="transition-transform duration-300 ease-out group-hover:translate-x-1">→</span>
+            </span>
           </Link>
           <Link
-            href="/campaigns"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold bg-white dark:bg-white/10 text-slate-900 dark:text-white border border-black/10 dark:border-white/15 shadow-xs hover:bg-slate-50 dark:hover:bg-white/15 transition-colors"
+            href={data?.secondaryCtaLink || "/brands"}
+            className="group relative overflow-hidden inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold bg-white dark:bg-white/10 text-slate-900 dark:text-white border border-black/10 dark:border-white/15 shadow-xs transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md hover:shadow-rose-500/10 active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50"
           >
-            {data?.secondaryCtaText || "Explore Opportunities"}
+            <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-rose-50 via-pink-50/70 to-violet-50/70 dark:from-rose-500/10 dark:via-pink-500/10 dark:to-violet-500/10 transition-transform duration-300 ease-out group-hover:translate-x-0" />
+            <span className="relative z-10 transition-colors duration-200 group-hover:text-rose-600 dark:group-hover:text-rose-300">
+              {data?.secondaryCtaText || "Explore Opportunities"}
+            </span>
           </Link>
         </div>
       </ScrollReveal>

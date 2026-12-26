@@ -35,6 +35,7 @@ function getLocalDevOrigins() {
 const nextConfig = {
   allowedDevOrigins: getLocalDevOrigins(),
   images: {
+    unoptimized: true,
     minimumCacheTTL: 2592000, // 30 days
     formats: ["image/webp"],
     remotePatterns: [

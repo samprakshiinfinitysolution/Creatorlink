@@ -123,7 +123,25 @@ const authSchema = new mongoose.Schema(
         brandTrialUsedAt: {
             type: Date,
             default: null
-        }
+        },
+        fcmTokens: [
+            {
+                token: {
+                    type: String,
+                    required: true,
+                    trim: true
+                },
+                platform: {
+                    type: String,
+                    enum: ["android", "ios", "web"],
+                    default: "android"
+                },
+                updatedAt: {
+                    type: Date,
+                    default: Date.now
+                }
+            }
+        ]
     },
     {
         timestamps: true

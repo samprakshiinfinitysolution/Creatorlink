@@ -40,7 +40,7 @@ export default function AboutHorizon({ data = aboutHorizonData } = {}) {
             {/* Two Action Buttons */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-8 w-full sm:w-auto">
               <Link
-                href="/signup"
+                href={current.primaryCtaLink || "/signup"}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-slate-950 dark:bg-white dark:text-slate-950 text-white font-sans font-semibold text-xs tracking-wider uppercase shadow-md hover:bg-secondary dark:hover:bg-secondary dark:hover:text-white transition-all duration-300 hover:-translate-y-0.5 cursor-pointer"
               >
                 <span>{current.primaryCtaText}</span>
@@ -48,7 +48,7 @@ export default function AboutHorizon({ data = aboutHorizonData } = {}) {
               </Link>
 
               <Link
-                href="/how-it-works"
+                href={current.secondaryCtaLink || "/how-it-works"}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-surface border border-border-theme hover:border-secondary text-foreground font-sans font-semibold text-xs tracking-wider uppercase shadow-xs transition-all duration-300 hover:-translate-y-0.5 cursor-pointer"
               >
                 <span>{current.secondaryCtaText}</span>

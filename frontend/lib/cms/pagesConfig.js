@@ -7,6 +7,7 @@ import { BASELINE_FOOTER_SECTIONS } from "@/components/Public/Footer/footerData"
 import { BASELINE_PRIVACY_POLICY_SECTIONS } from "@/components/Public/PrivacyPolicy/privacyPolicyData";
 import { BASELINE_TERMS_CONDITIONS_SECTIONS } from "@/components/Public/Terms/termsConditionsData";
 import { BASELINE_HELP_SUPPORT_SECTIONS } from "@/components/Public/Support/helpSupportData";
+import { BASELINE_BLOGS_SECTIONS } from "@/components/Public/Blogs/blogsData";
 
 export const WEBSITE_CONTENT_PAGES = [
   {
@@ -44,7 +45,7 @@ export const WEBSITE_CONTENT_PAGES = [
         primaryCtaText: "Find Creators",
         primaryCtaLink: "/creators",
         secondaryCtaText: "Explore Opportunities",
-        secondaryCtaLink: "/campaigns",
+        secondaryCtaLink: "/brands",
       },
       maisonProtocol: {
         eyebrow: "COLLABORATION WORKFLOW",
@@ -178,6 +179,16 @@ export const WEBSITE_CONTENT_PAGES = [
     href: "/admin/website-content/help-and-support",
     sections: [{ id: "main", label: "1. Help & Support" }],
     baseline: BASELINE_HELP_SUPPORT_SECTIONS,
+  },
+  {
+    slug: "blogs",
+    label: "Blogs",
+    href: "/admin/website-content/blogs",
+    sections: [
+      { id: "hero", label: "1. Blogs Hero" },
+      { id: "posts", label: "2. Blog Cards" },
+    ],
+    baseline: BASELINE_BLOGS_SECTIONS,
   },
 ];
 

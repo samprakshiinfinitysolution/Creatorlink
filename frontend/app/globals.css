@@ -401,3 +401,31 @@ select option[selected] {
   background-color: #2e2c2d !important;
   color: #ffffff !important;
 }
+
+@layer components {
+  .btn-primary-anim {
+    @apply relative overflow-hidden transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-primary-anim::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: transform 0.7s ease-out;
+    pointer-events: none;
+  }
+
+  .btn-primary-anim:hover::before {
+    transform: translateX(100%);
+  }
+
+  .btn-secondary-anim {
+    @apply relative overflow-hidden transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md hover:shadow-rose-500/10 active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-action-anim {
+    @apply transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.95] disabled:pointer-events-none disabled:opacity-50;
+  }
+}

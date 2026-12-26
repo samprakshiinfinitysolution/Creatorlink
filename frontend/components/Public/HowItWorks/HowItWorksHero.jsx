@@ -72,14 +72,14 @@ export default function HowItWorksHero({ data = howItWorksHeroData } = {}) {
 
             <div className="flex flex-wrap items-center gap-3.5 mb-7">
               <Link
-                href="/creators"
+                href={current.primaryCtaLink || "/creators"}
                 className="inline-flex items-center justify-center gap-2 bg-[#ff4f87] hover:bg-[#d51662] text-white font-sans font-semibold text-xs sm:text-sm px-7 py-3.5 rounded-full shadow-md shadow-[#ff4f87]/25 hover:-translate-y-0.5 transition-all duration-300"
               >
                 <span>Explore Creators</span>
                 <span>→</span>
               </Link>
               <Link
-                href="/signup?role=creator"
+                href={current.secondaryCtaLink || "/signup?role=creator"}
                 className="inline-flex items-center justify-center bg-white dark:bg-white/10 hover:bg-rose-50 dark:hover:bg-white/15 text-slate-900 dark:text-foreground font-sans font-semibold text-xs sm:text-sm px-7 py-3.5 rounded-full border border-black/10 dark:border-white/15 shadow-xs transition-all duration-300"
               >
                 Join as a Creator

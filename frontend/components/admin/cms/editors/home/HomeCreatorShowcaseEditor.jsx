@@ -70,7 +70,7 @@ export default function HomeCreatorShowcaseEditor({ data = {}, onChange }) {
           <label className="block text-xs font-semibold text-gray-700 dark:text-foreground">Secondary CTA Link</label>
           <input
             type="text"
-            value={data.secondaryCtaLink || "/campaigns"}
+            value={data.secondaryCtaLink || "/brands"}
             onChange={(e) => update("secondaryCtaLink", e.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-border-theme text-xs bg-transparent"
           />
